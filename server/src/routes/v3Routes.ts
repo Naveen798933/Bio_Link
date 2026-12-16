@@ -310,6 +310,9 @@ v3Router.get('/v3/certificates/me', requireAuth, async (req, res, next) => {
       certificateName: profile.certificateName ?? null,
       certificateNameConfirmedAt: profile.certificateNameConfirmedAt ?? null,
       activeCertificate: active,
+      shouldTriggerReveal: Boolean(active && !active.revealSeenAt),
+      lockedMessage:
+        'Complete the 100 Days of Python Challenge and pass the Grand Test to unlock your certificate.',
       history: issuances,
       transcript,
     });
@@ -318,15 +321,42 @@ v3Router.get('/v3/certificates/me', requireAuth, async (req, res, next) => {
   }
 });
 
+v3Router.post(
+  '/v3/certificates/:code/mark-reveal-seen',
+  requireAuth,
+  async (req, res, next) => {
+    try {
+      const updated = await getRepository().markCertificateRevealSeen(
+        String(req.params.code),
+        req.authUser!.id
+      );
+      if (!updated) throw new HttpError(404, 'Certificate not found');
+      res.json({ revealSeenAt: updated.revealSeenAt ?? null });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 v3Router.get('/v3/certificates/verify/:code', async (req, res, next) => {
   try {
     const repo = getRepository();
     const code = String(req.params.code);
     const v3 = await repo.getV3CertificateByCode(code);
     if (v3) {
+      const issuanceType = v3.issuanceType ?? 'course_completion';
+      const isSpecial = issuanceType === 'admin_special_award';
       res.json({
         certificateCode: v3.certificateCode,
-        title: '100 Days of Python — Official Completion Certificate',
+        issuanceType,
+        classificationLabel: isSpecial
+          ? 'Special Recognition & Achievement Award (Admin Issued)'
+          : 'Official 100 Days of Python Completion',
+        title:
+          v3.awardTitle ||
+          (isSpecial
+            ? 'Python Mama Special Achievement Award'
+            : '100 Days of Python — Official Completion Certificate'),
         recipientName: v3.certificateNameSnapshot,
         badgeTier: v3.badgeTier,
         totalCoursePoints: v3.totalCoursePoints,
@@ -334,6 +364,7 @@ v3Router.get('/v3/certificates/verify/:code', async (req, res, next) => {
         grandTestScore: v3.grandTestScore,
         grandTestMax: v3.grandTestMax,
         grandTestPercentage: v3.grandTestPercentage,
+        assessmentApplicable: v3.assessmentApplicable ?? true,
         status: v3.status,
         revokedReason: v3.revokeReason ?? null,
         issuedAt: v3.issuedAt,
@@ -389,6 +420,9 @@ v3Router.get('/v3/certificates/:code/png', requireAuth, async (req, res, next) =
       issuedAt: cert.issuedAt,
       certificateCode: cert.certificateCode,
       verificationUrl: cert.verificationUrl,
+      issuanceType: cert.issuanceType,
+      awardTitle: cert.awardTitle,
+      assessmentApplicable: cert.assessmentApplicable,
       overlayConfig: template.overlayConfig,
     });
     res.setHeader('Content-Type', 'image/png');
@@ -432,6 +466,9 @@ v3Router.get('/v3/certificates/:code/pdf', requireAuth, async (req, res, next) =
       issuedAt: cert.issuedAt,
       certificateCode: cert.certificateCode,
       verificationUrl: cert.verificationUrl,
+      issuanceType: cert.issuanceType,
+      awardTitle: cert.awardTitle,
+      assessmentApplicable: cert.assessmentApplicable,
       overlayConfig: template.overlayConfig,
     });
     const pdf = await renderCertificatePdfBuffer(png, {
@@ -468,6 +505,9 @@ v3Router.get('/v3/certificates/:code/transcript', requireAuth, async (req, res, 
       grandTestPercentage: cert.grandTestPercentage,
       issuedAt: cert.issuedAt,
       verificationUrl: cert.verificationUrl,
+      issuanceType: cert.issuanceType,
+      awardTitle: cert.awardTitle,
+      assessmentApplicable: cert.assessmentApplicable,
       transcript: {
         dailyScores: transcript.dailyScores,
         sectionScores: transcript.sectionScores,

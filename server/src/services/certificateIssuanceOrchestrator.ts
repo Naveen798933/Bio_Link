@@ -16,6 +16,7 @@ import {
 import { COURSE_ID, MAX_COURSE_DAYS } from './officialCourseService.js';
 import type {
   BadgeTier,
+  CertificateIssuanceType,
   CertificateTranscriptRecord,
   GrandTestSectionScore,
   V3CertificateIssuance,
@@ -23,8 +24,12 @@ import type {
 
 export async function issueOfficialCertificateAndTranscript(params: {
   userId: string;
+  courseId?: string;
   grandTestAttemptId: string | null;
   certificateName: string;
+  issuanceType?: CertificateIssuanceType;
+  awardTitle?: string;
+  assessmentApplicable?: boolean;
   badgeTier: BadgeTier;
   totalCoursePoints: number;
   grandTestScore: number;
@@ -32,6 +37,7 @@ export async function issueOfficialCertificateAndTranscript(params: {
   grandTestPercentage: number;
   sectionScores: GrandTestSectionScore[];
   recipientEmail?: string;
+  skipEmail?: boolean;
 }): Promise<{
   issuance: V3CertificateIssuance;
   transcript: CertificateTranscriptRecord;
@@ -40,6 +46,16 @@ export async function issueOfficialCertificateAndTranscript(params: {
   transcriptPdfBuffer: Buffer;
 }> {
   const repo = getRepository();
+  const targetCourseId = params.courseId || COURSE_ID;
+  const issuanceType: CertificateIssuanceType =
+    params.issuanceType ?? 'course_completion';
+  const awardTitle =
+    params.awardTitle?.trim() ||
+    (issuanceType === 'admin_special_award'
+      ? 'Python Mama Special Achievement Award'
+      : '100 Days of Python Completion');
+  const assessmentApplicable = params.assessmentApplicable ?? true;
+
   const template = await repo.getActiveCertificateTemplate();
   const code = generateCertificateCode();
   const id = crypto.randomUUID();
@@ -54,15 +70,21 @@ export async function issueOfficialCertificateAndTranscript(params: {
     issuedAt,
     certificateCode: code,
     verificationUrl,
+    issuanceType,
+    awardTitle,
+    assessmentApplicable,
     overlayConfig: template.overlayConfig,
   });
 
   const pdfBuffer = await renderCertificatePdfBuffer(pngBuffer, {
-    title: `Python Mama Certificate — ${params.certificateName}`,
+    title: `${awardTitle} — ${params.certificateName}`,
     subject: `${params.badgeTier.toUpperCase()} Tier — ${code}`,
   });
 
-  const completions = await repo.getOfficialCompletions(params.userId, COURSE_ID);
+  const completions = await repo.getOfficialCompletions(
+    params.userId,
+    targetCourseId
+  );
   const compMap = new Map(completions.map((c) => [c.dayNumber, c]));
   const dailyScores = Array.from({ length: MAX_COURSE_DAYS }, (_, idx) => {
     const day = idx + 1;
@@ -75,7 +97,7 @@ export async function issueOfficialCertificateAndTranscript(params: {
       topic,
       score: comp?.officialScore ?? 0,
       maxScore: 10,
-      lockedAt: comp?.lockedAt ?? issuedAt,
+      lockedAt: comp?.lockedAt ?? '',
     };
   });
 
@@ -90,6 +112,9 @@ export async function issueOfficialCertificateAndTranscript(params: {
     grandTestPercentage: params.grandTestPercentage,
     issuedAt,
     verificationUrl,
+    issuanceType,
+    awardTitle,
+    assessmentApplicable,
     transcript: {
       dailyScores,
       sectionScores: params.sectionScores,
@@ -126,9 +151,13 @@ export async function issueOfficialCertificateAndTranscript(params: {
     id,
     certificateCode: code,
     userId: params.userId,
-    courseId: COURSE_ID,
+    courseId: targetCourseId,
     grandTestAttemptId: params.grandTestAttemptId,
     certificateNameSnapshot: params.certificateName,
+    issuanceType,
+    awardTitle,
+    assessmentApplicable,
+    revealSeenAt: null,
     badgeTier: params.badgeTier,
     totalCoursePoints: params.totalCoursePoints,
     maxCoursePoints: 1000,
@@ -149,15 +178,15 @@ export async function issueOfficialCertificateAndTranscript(params: {
     {
       issuanceId: id,
       userId: params.userId,
-      courseId: COURSE_ID,
+      courseId: targetCourseId,
       dailyScores,
       sectionScores: params.sectionScores,
       pdfStoragePath: transcriptStoragePath,
     }
   );
 
-  // Send transactional email via outbox if recipient email exists
-  if (params.recipientEmail) {
+  // Send transactional email via outbox if recipient email exists & not suppressed
+  if (params.recipientEmail && !params.skipEmail) {
     const templates = await repo.getEmailTemplates();
     const tpl = templates.find((t) => t.id === 'certificate_issued');
     const vars = {
@@ -165,7 +194,8 @@ export async function issueOfficialCertificateAndTranscript(params: {
       tier: params.badgeTier.toUpperCase(),
       certificateCode: code,
       points: params.totalCoursePoints,
-      percentage: params.grandTestPercentage,
+      percentage: assessmentApplicable ? params.grandTestPercentage : 'N/A',
+      awardTitle,
       verificationUrl,
     };
     const subject = tpl
@@ -175,38 +205,42 @@ export async function issueOfficialCertificateAndTranscript(params: {
       ? renderEmailTemplateString(tpl.htmlBody, vars)
       : `<p>Congratulations ${params.certificateName}! Certificate ${code} (${params.badgeTier.toUpperCase()}) is attached.</p>`;
 
+    const outboxKey = `cert_issue:${code}:${params.recipientEmail.toLowerCase()}`;
     const outbox = await repo.createEmailOutbox({
       userId: params.userId,
       recipientEmail: params.recipientEmail,
       templateId: 'certificate_issued',
       subject,
       payload: vars,
+      idempotencyKey: outboxKey,
       status: 'queued',
       providerMessageId: null,
       lastError: null,
     });
 
-    const delivery = await dispatchViaResend({
-      outbox,
-      htmlBody,
-      attachments: [
-        {
-          filename: `${code}-certificate.pdf`,
-          contentBase64: pdfBuffer.toString('base64'),
-        },
-        {
-          filename: `${code}-transcript.pdf`,
-          contentBase64: transcriptPdfBuffer.toString('base64'),
-        },
-      ],
-    });
+    if (outbox.status === 'queued') {
+      const delivery = await dispatchViaResend({
+        outbox,
+        htmlBody,
+        attachments: [
+          {
+            filename: `${code}-certificate.pdf`,
+            contentBase64: pdfBuffer.toString('base64'),
+          },
+          {
+            filename: `${code}-transcript.pdf`,
+            contentBase64: transcriptPdfBuffer.toString('base64'),
+          },
+        ],
+      });
 
-    await repo.updateEmailOutboxStatus(outbox.id, {
-      status: delivery.status,
-      providerMessageId: delivery.providerMessageId,
-      lastError: delivery.error ?? null,
-      sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
-    });
+      await repo.updateEmailOutboxStatus(outbox.id, {
+        status: delivery.status,
+        providerMessageId: delivery.providerMessageId,
+        lastError: delivery.error ?? null,
+        sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
+      });
+    }
   }
 
   return { issuance, transcript, pngBuffer, pdfBuffer, transcriptPdfBuffer };

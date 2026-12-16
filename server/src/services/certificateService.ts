@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import sharp from 'sharp';
 import type {
   BadgeTier,
+  CertificateIssuanceType,
   CertificateOverlayConfig,
   CertificateTranscriptRecord,
   GrandTestSectionScore,
@@ -180,6 +181,9 @@ export async function renderCertificatePngBuffer(params: {
   issuedAt: string;
   certificateCode: string;
   verificationUrl: string;
+  issuanceType?: CertificateIssuanceType;
+  awardTitle?: string;
+  assessmentApplicable?: boolean;
   overlayConfig?: CertificateOverlayConfig;
   templatePath?: string;
 }): Promise<Buffer> {
@@ -241,8 +245,16 @@ export async function renderCertificatePngBuffer(params: {
 
   // Render strictly the numeric value into Total Points (/ 1000 is printed on template)
   // and Final Quiz Score (% is printed on template) -> zero duplication!
+  // For admin special awards without an applicable assessment score, show N/A honestly.
+  const isSpecialAward = params.issuanceType === 'admin_special_award';
+  const showScoreNumber = params.assessmentApplicable !== false;
   const pointsNumericText = String(Math.round(params.totalCoursePoints));
-  const scoreNumericText = formatScoreNumberForOverlay(params.grandTestPercentage);
+  const scoreNumericText = showScoreNumber
+    ? formatScoreNumberForOverlay(params.grandTestPercentage)
+    : 'N/A';
+  const idFooterText = isSpecialAward
+    ? `Special Recognition Award  •  ID: ${params.certificateCode}  |  Verify at pythonmama.in`
+    : `Certificate ID: ${params.certificateCode}  |  Verify at pythonmama.in`;
 
   const svgOverlay = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
     <text x="${cfg.nameBox.x}" y="${cfg.nameBox.y}"
@@ -280,7 +292,7 @@ export async function renderCertificatePngBuffer(params: {
       font-weight="600"
       font-size="${cfg.certIdLabel.fontSize}"
       letter-spacing="0.8"
-      fill="${cfg.certIdLabel.color}">${escapeXml(`Certificate ID: ${params.certificateCode}  |  Verify at pythonmama.in`)}</text>
+      fill="${cfg.certIdLabel.color}">${escapeXml(idFooterText)}</text>
   </svg>`;
 
   return sharp(tplPath)
@@ -341,6 +353,9 @@ export async function renderTranscriptPdfBuffer(params: {
   grandTestPercentage: number;
   issuedAt: string;
   verificationUrl: string;
+  issuanceType?: CertificateIssuanceType;
+  awardTitle?: string;
+  assessmentApplicable?: boolean;
   transcript: Pick<CertificateTranscriptRecord, 'dailyScores' | 'sectionScores'>;
 }): Promise<Buffer> {
   const qrBuffer = await QRCode.toBuffer(params.verificationUrl, {
@@ -390,27 +405,43 @@ export async function renderTranscriptPdfBuffer(params: {
     };
 
     // Page 1: Summary + Grand Test Section Breakdown + Days 01-35
-    drawHeader('100 Days of Python Course & Grand Final Assessment Record');
+    const isSpecial = params.issuanceType === 'admin_special_award';
+    drawHeader(
+      isSpecial
+        ? `${params.awardTitle || 'Admin Special Recognition Award'} — Official Record`
+        : '100 Days of Python Course & Grand Final Assessment Record'
+    );
 
     doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(13).text('Candidate Record', 36, 102);
     doc.font('Helvetica').fontSize(10).fillColor('#1E293B');
     doc.text(`Certificate Holder: ${params.certificateName}`, 36, 122);
     doc.text(`Certificate ID: ${params.certificateCode}`, 36, 138);
-    doc.text(`Badge Tier: ${params.badgeTier.toUpperCase()}`, 36, 154);
     doc.text(
-      `Course Learning Points: ${params.totalCoursePoints} / ${params.maxCoursePoints}`,
+      `Classification: ${
+        isSpecial
+          ? `${params.awardTitle || 'Special Recognition Award'} (Admin Issued)`
+          : '100 Days of Python Official Completion'
+      }`,
       36,
-      170
+      154
     );
+    doc.text(`Badge Tier: ${params.badgeTier.toUpperCase()}`, 36, 170);
     doc.text(
-      `Grand Final Assessment: ${params.grandTestScore} / ${params.grandTestMax} (${formatScoreNumberForOverlay(params.grandTestPercentage)}%)`,
+      `Awarded Course Points: ${params.totalCoursePoints} / ${params.maxCoursePoints}`,
       36,
       186
     );
     doc.text(
-      `Issued Date: ${new Date(params.issuedAt).toLocaleDateString('en-IN')}`,
+      params.assessmentApplicable === false
+        ? 'Assessment Score: N/A (Special Recognition Award — Grand Test Not Substituted)'
+        : `Assessment Score: ${params.grandTestScore} / ${params.grandTestMax} (${formatScoreNumberForOverlay(params.grandTestPercentage)}%)`,
       36,
       202
+    );
+    doc.text(
+      `Issued Date: ${new Date(params.issuedAt).toLocaleDateString('en-IN')}`,
+      36,
+      218
     );
 
     doc.image(qrBuffer, 470, 102, { width: 88, height: 88 });
@@ -424,9 +455,15 @@ export async function renderTranscriptPdfBuffer(params: {
       .fillColor('#0F172A')
       .font('Helvetica-Bold')
       .fontSize(12)
-      .text('Grand Final Assessment Section Breakdown', 36, 228);
+      .text(
+        isSpecial
+          ? 'Genuine Course Breakdown & Assessment Summary'
+          : 'Grand Final Assessment Section Breakdown',
+        36,
+        240
+      );
 
-    let y = 248;
+    let y = 260;
     params.transcript.sectionScores.forEach((sec: GrandTestSectionScore) => {
       doc.rect(36, y, 523, 22).fill('#F8FAFC');
       doc

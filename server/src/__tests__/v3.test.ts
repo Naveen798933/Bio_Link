@@ -339,4 +339,219 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     });
     expect(transcriptPdf.subarray(0, 5).toString('utf8')).toBe('%PDF-');
   });
+
+  it('keeps student certificates locked by default, enforces RBAC, supports Super Admin manual override & preserves genuine scores', async () => {
+    const repo = getRepository();
+    const targetUserId = 'v3-override-student-1';
+    const otherUserId = 'v3-override-student-2';
+    const adminUserId = 'v3-super-admin-override';
+    const studentHeaders = { 'x-test-user-id': targetUserId, 'x-test-roles': 'student' };
+    const otherHeaders = { 'x-test-user-id': otherUserId, 'x-test-roles': 'student' };
+    const adminHeaders = { 'x-test-user-id': adminUserId, 'x-test-roles': 'super_admin' };
+
+    const prof1 = await repo.getOrCreateProfile(targetUserId, 'Priya Nair', ['student']);
+    await repo.updateCertificateName(targetUserId, 'Priya K. Nair');
+    prof1.displayName = 'Priya Nair';
+    prof1.totalXp = 45;
+    prof1.currentStreak = 2;
+    await repo.getOrCreateProfile(otherUserId, 'Other Student', ['student']);
+
+    // Give student 1 genuine Day 1 completion (7/10) — manual override must NEVER inflate this or leaderboard
+    await repo.lockOfficialDailyCompletion({
+      userId: targetUserId,
+      courseId: COURSE_ID,
+      dayNumber: 1,
+      officialScore: 7,
+      passingAttemptId: 'genuine-attempt-day1',
+    });
+
+    // 1. New student certificate is locked by default with exact message
+    const lockedWallet = await request(app).get('/api/v3/certificates/me').set(studentHeaders);
+    expect(lockedWallet.status).toBe(200);
+    expect(lockedWallet.body.activeCertificate).toBeNull();
+    expect(lockedWallet.body.shouldTriggerReveal).toBe(false);
+    expect(lockedWallet.body.lockedMessage).toBe(
+      'Complete the 100 Days of Python Challenge and pass the Grand Test to unlock your certificate.'
+    );
+
+    // 2. Unauthorized student cannot search students or manually issue certificates
+    const studentLookupDenied = await request(app)
+      .get('/api/admin/students/lookup?q=priya')
+      .set(studentHeaders);
+    expect(studentLookupDenied.status).toBe(403);
+
+    const studentIssueDenied = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(studentHeaders)
+      .send({
+        userId: targetUserId,
+        badgeTier: 'gold',
+        awardedPoints: 850,
+        internalAdminReason: 'Unauthorized attempt',
+      });
+    expect(studentIssueDenied.status).toBe(403);
+
+    // 3. Super admin searches student by UUID, email, full name & certificate name
+    for (const q of [targetUserId, `${targetUserId}@test.local`, 'Priya Nair', 'Priya K. Nair']) {
+      const lookupRes = await request(app)
+        .get(`/api/admin/students/lookup?q=${encodeURIComponent(q)}`)
+        .set(adminHeaders);
+      expect(lookupRes.status).toBe(200);
+      expect(lookupRes.body.students.some((s: { id: string }) => s.id === targetUserId)).toBe(true);
+    }
+
+    // 4. Super admin previews manual special award PNG
+    const previewRes = await request(app)
+      .post('/api/admin/certificates/manual-preview')
+      .set(adminHeaders)
+      .send({
+        certificateName: 'Priya K. Nair',
+        badgeTier: 'gold',
+        awardedPoints: 850,
+        assessmentApplicable: false,
+      });
+    expect(previewRes.status).toBe(200);
+    expect(previewRes.headers['content-type']).toContain('image/png');
+
+    // 5. Super admin issues special award before 100-day completion
+    const issueRes = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(adminHeaders)
+      .send({
+        userId: targetUserId,
+        certificateName: 'Priya K. Nair',
+        awardTitle: 'Python Mama Excellence Special Award',
+        badgeTier: 'gold',
+        awardedPoints: 850,
+        assessmentApplicable: false,
+        internalAdminReason: 'Outstanding mentorship & project showcase contribution',
+        mode: 'issue',
+        sendEmail: true,
+        recipientEmail: 'priya.override@pythonmama.in',
+      });
+    expect(issueRes.status).toBe(201);
+    const certCode: string = issueRes.body.issuance.certificateCode;
+    expect(certCode).toMatch(/^PM-\d{4}-/);
+    expect(issueRes.body.issuance.issuanceType).toBe('admin_special_award');
+    expect(issueRes.body.issuance.assessmentApplicable).toBe(false);
+
+    // 6. Duplicate active issuance in mode='issue' is rejected with 409 (prevents duplicate certs & emails)
+    const dupRes = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(adminHeaders)
+      .send({
+        userId: targetUserId,
+        certificateName: 'Priya K. Nair',
+        badgeTier: 'gold',
+        awardedPoints: 850,
+        assessmentApplicable: false,
+        internalAdminReason: 'Duplicate check',
+        mode: 'issue',
+      });
+    expect(dupRes.status).toBe(409);
+
+    // 7. Genuine progress, XP, streaks, Grand Test results & leaderboard are NOT inflated!
+    const profileAfter = platformStore.profiles.get(targetUserId);
+    expect(profileAfter?.totalXp).toBe(45);
+    expect(profileAfter?.currentStreak).toBe(2);
+    const completionsAfter = await repo.getOfficialCompletions(targetUserId, COURSE_ID);
+    expect(completionsAfter).toHaveLength(1);
+    expect(completionsAfter[0].officialScore).toBe(7);
+    const grandAfter = await repo.getGrandTestResults(targetUserId, COURSE_ID);
+    expect(grandAfter).toHaveLength(0);
+    const leaderboardRes = await request(app)
+      .get('/api/v3/leaderboard/official')
+      .set(studentHeaders);
+    expect(leaderboardRes.status).toBe(200);
+    const entry = leaderboardRes.body.entries.find(
+      (r: { displayName: string }) => r.displayName === 'Priya K. Nair'
+    );
+    expect(entry?.totalOfficialPoints).toBe(7);
+    expect(entry?.completedDays).toBe(1);
+
+    // 8. Student Certificate Wallet unlocks award + shouldTriggerReveal flips false once marked seen
+    const unlockedWallet = await request(app).get('/api/v3/certificates/me').set(studentHeaders);
+    expect(unlockedWallet.status).toBe(200);
+    expect(unlockedWallet.body.activeCertificate?.certificateCode).toBe(certCode);
+    expect(unlockedWallet.body.activeCertificate?.issuanceType).toBe('admin_special_award');
+    expect(unlockedWallet.body.shouldTriggerReveal).toBe(true);
+    // Confidential internal reason must NEVER appear in student wallet payload
+    expect(JSON.stringify(unlockedWallet.body)).not.toContain('Outstanding mentorship');
+
+    const markSeen = await request(app)
+      .post(`/api/v3/certificates/${certCode}/mark-reveal-seen`)
+      .set(studentHeaders);
+    expect(markSeen.status).toBe(200);
+    expect(markSeen.body.revealSeenAt).toBeTruthy();
+
+    const walletAfterSeen = await request(app).get('/api/v3/certificates/me').set(studentHeaders);
+    expect(walletAfterSeen.body.shouldTriggerReveal).toBe(false);
+
+    // 9. Authorized owner can download PNG/PDF/Transcript; other student gets 403
+    const [pngRes, pdfRes, txRes, otherPdfRes] = await Promise.all([
+      request(app).get(`/api/v3/certificates/${certCode}/png`).set(studentHeaders),
+      request(app).get(`/api/v3/certificates/${certCode}/pdf`).set(studentHeaders),
+      request(app).get(`/api/v3/certificates/${certCode}/transcript`).set(studentHeaders),
+      request(app).get(`/api/v3/certificates/${certCode}/pdf`).set(otherHeaders),
+    ]);
+    expect(pngRes.status).toBe(200);
+    expect(pngRes.headers['content-type']).toContain('image/png');
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers['content-type']).toContain('application/pdf');
+    expect(txRes.status).toBe(200);
+    expect(txRes.headers['content-type']).toContain('application/pdf');
+    expect(otherPdfRes.status).toBe(403);
+
+    // 10. Public QR verification reveals classification & hides private admin notes
+    const publicVerify = await request(app).get(`/api/v3/certificates/verify/${certCode}`);
+    expect(publicVerify.status).toBe(200);
+    expect(publicVerify.body.issuanceType).toBe('admin_special_award');
+    expect(publicVerify.body.assessmentApplicable).toBe(false);
+    expect(publicVerify.body.status).toBe('active');
+    expect(publicVerify.body.classificationLabel).toContain('Special Recognition');
+    expect(JSON.stringify(publicVerify.body)).not.toContain('Outstanding mentorship');
+    expect(JSON.stringify(publicVerify.body)).not.toContain(adminUserId);
+
+    // 11. Email outbox created once & deduplicated on matching idempotencyKey
+    const outboxBefore = await repo.listEmailOutbox();
+    const matchingEmails = outboxBefore.filter((e) =>
+      e.idempotencyKey?.startsWith(`cert_issue:${certCode}:`)
+    );
+    expect(matchingEmails).toHaveLength(1);
+    await repo.createEmailOutbox({
+      userId: targetUserId,
+      recipientEmail: 'priya.override@pythonmama.in',
+      templateId: 'certificate_issued',
+      subject: 'Duplicate test',
+      payload: {},
+      providerMessageId: null,
+      lastError: null,
+      status: 'queued',
+      idempotencyKey: matchingEmails[0].idempotencyKey,
+    });
+    const outboxAfter = await repo.listEmailOutbox();
+    expect(
+      outboxAfter.filter((e) => e.idempotencyKey === matchingEmails[0].idempotencyKey)
+    ).toHaveLength(1);
+
+    // 12. Super admin revokes the override certificate & public verification updates cleanly
+    const revokeRes = await request(app)
+      .post(`/api/admin/certificates/${certCode}/revoke`)
+      .set(adminHeaders)
+      .send({ reason: 'Administrative revocation check' });
+    expect(revokeRes.status).toBe(200);
+
+    const verifyAfterRevoke = await request(app).get(`/api/v3/certificates/verify/${certCode}`);
+    expect(verifyAfterRevoke.status).toBe(200);
+    expect(verifyAfterRevoke.body.status).toBe('revoked');
+
+    // Audit log recorded for super_admin only
+    const lookupPostRevoke = await request(app)
+      .get(`/api/admin/students/lookup?q=${targetUserId}`)
+      .set(adminHeaders);
+    const targetEntry = lookupPostRevoke.body.students.find(
+      (s: { id: string }) => s.id === targetUserId
+    );
+    expect(targetEntry.overrideAudits.length).toBeGreaterThanOrEqual(2);
+  });
 });

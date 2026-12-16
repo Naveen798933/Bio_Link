@@ -362,6 +362,8 @@ export interface CertificateTemplateRecord {
   updatedAt: string;
 }
 
+export type CertificateIssuanceType = 'course_completion' | 'admin_special_award';
+
 export interface V3CertificateIssuance {
   id: string;
   certificateCode: string;
@@ -369,6 +371,10 @@ export interface V3CertificateIssuance {
   courseId: string;
   grandTestAttemptId: string | null;
   certificateNameSnapshot: string;
+  issuanceType?: CertificateIssuanceType;
+  awardTitle?: string;
+  assessmentApplicable?: boolean;
+  revealSeenAt?: string | null;
   badgeTier: BadgeTier;
   totalCoursePoints: number;
   maxCoursePoints: number;
@@ -385,6 +391,25 @@ export interface V3CertificateIssuance {
   revokedAt?: string | null;
   revokeReason?: string | null;
   supersededById?: string | null;
+}
+
+export interface CertificateOverrideAuditRecord {
+  id: string;
+  issuanceId: string | null;
+  studentUserId: string;
+  adminUserId: string;
+  actionType: 'issue' | 'reissue' | 'revoke' | 'correct';
+  courseId: string;
+  awardTitle: string;
+  badgeTier: BadgeTier | null;
+  awardedPoints: number;
+  assessmentApplicable: boolean;
+  manualAssessmentMarks?: number | null;
+  manualAssessmentMax?: number | null;
+  manualAssessmentPercentage?: number | null;
+  internalAdminReason: string;
+  changes: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface CertificateTranscriptRecord {
@@ -434,6 +459,7 @@ export interface EmailOutboxRecord {
   templateId: string | null;
   subject: string;
   payload: Record<string, unknown>;
+  idempotencyKey?: string | null;
   status: 'queued' | 'sent' | 'failed' | 'disabled';
   providerMessageId: string | null;
   attempts: number;

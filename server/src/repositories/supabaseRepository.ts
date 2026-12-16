@@ -8,6 +8,8 @@ import type {
   AnnouncementRecord,
   BadgeTier,
   CertificateCorrectionRequest,
+  CertificateIssuanceType,
+  CertificateOverrideAuditRecord,
   CertificateOverlayConfig,
   CertificateTemplateRecord,
   CertificateTranscriptRecord,
@@ -2113,6 +2115,17 @@ export class SupabasePlatformRepository implements PlatformRepository {
       courseId: String(r.course_id),
       grandTestAttemptId: r.grand_test_attempt_id ? String(r.grand_test_attempt_id) : null,
       certificateNameSnapshot: String(r.certificate_name_snapshot),
+      issuanceType: (r.issuance_type
+        ? String(r.issuance_type)
+        : 'course_completion') as CertificateIssuanceType,
+      awardTitle: r.award_title
+        ? String(r.award_title)
+        : '100 Days of Python Completion',
+      assessmentApplicable:
+        r.assessment_applicable === undefined
+          ? true
+          : Boolean(r.assessment_applicable),
+      revealSeenAt: r.reveal_seen_at ? String(r.reveal_seen_at) : null,
       badgeTier: String(r.badge_tier) as BadgeTier,
       totalCoursePoints: Number(r.total_course_points),
       maxCoursePoints: Number(r.max_course_points),
@@ -2197,6 +2210,10 @@ export class SupabasePlatformRepository implements PlatformRepository {
         course_id: record.courseId,
         grand_test_attempt_id: record.grandTestAttemptId,
         certificate_name_snapshot: record.certificateNameSnapshot,
+        issuance_type: record.issuanceType ?? 'course_completion',
+        award_title: record.awardTitle ?? '100 Days of Python Completion',
+        assessment_applicable: record.assessmentApplicable ?? true,
+        reveal_seen_at: record.revealSeenAt ?? null,
         badge_tier: record.badgeTier,
         total_course_points: record.totalCoursePoints,
         max_course_points: record.maxCoursePoints,
@@ -2260,6 +2277,189 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .select()
       .maybeSingle();
     return data ? this.mapV3CertificateRow(data as Record<string, unknown>) : null;
+  }
+
+  async markCertificateRevealSeen(
+    code: string,
+    userId: string
+  ): Promise<V3CertificateIssuance | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_issuances')
+      .update({ reveal_seen_at: new Date().toISOString() })
+      .eq('certificate_code', code)
+      .eq('user_id', userId)
+      .is('reveal_seen_at', null)
+      .select()
+      .maybeSingle();
+    if (data) return this.mapV3CertificateRow(data as Record<string, unknown>);
+    return this.getV3CertificateByCode(code);
+  }
+
+  async logCertificateOverrideAudit(
+    entry: Omit<CertificateOverrideAuditRecord, 'id' | 'createdAt'>
+  ): Promise<CertificateOverrideAuditRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('certificate_override_audit')
+      .insert({
+        issuance_id: entry.issuanceId,
+        student_user_id: entry.studentUserId,
+        admin_user_id: entry.adminUserId,
+        action_type: entry.actionType,
+        course_id: entry.courseId,
+        award_title: entry.awardTitle,
+        badge_tier: entry.badgeTier,
+        awarded_points: entry.awardedPoints,
+        assessment_applicable: entry.assessmentApplicable,
+        manual_assessment_marks: entry.manualAssessmentMarks ?? null,
+        manual_assessment_max: entry.manualAssessmentMax ?? null,
+        manual_assessment_percentage: entry.manualAssessmentPercentage ?? null,
+        internal_admin_reason: entry.internalAdminReason,
+        changes: entry.changes,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`logCertificateOverrideAudit failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      issuanceId: data.issuance_id ? String(data.issuance_id) : null,
+      studentUserId: String(data.student_user_id),
+      adminUserId: String(data.admin_user_id),
+      actionType: String(data.action_type) as CertificateOverrideAuditRecord['actionType'],
+      courseId: String(data.course_id),
+      awardTitle: String(data.award_title),
+      badgeTier: (data.badge_tier as BadgeTier | null) ?? null,
+      awardedPoints: Number(data.awarded_points),
+      assessmentApplicable: Boolean(data.assessment_applicable),
+      manualAssessmentMarks:
+        data.manual_assessment_marks !== null
+          ? Number(data.manual_assessment_marks)
+          : null,
+      manualAssessmentMax:
+        data.manual_assessment_max !== null
+          ? Number(data.manual_assessment_max)
+          : null,
+      manualAssessmentPercentage:
+        data.manual_assessment_percentage !== null
+          ? Number(data.manual_assessment_percentage)
+          : null,
+      internalAdminReason: String(data.internal_admin_reason),
+      changes: (data.changes as Record<string, unknown>) ?? {},
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async listCertificateOverrideAudits(
+    studentUserId?: string
+  ): Promise<CertificateOverrideAuditRecord[]> {
+    const db = getDb();
+    let q = db
+      .from('certificate_override_audit')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (studentUserId) q = q.eq('student_user_id', studentUserId);
+    const { data } = await q;
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      issuanceId: row.issuance_id ? String(row.issuance_id) : null,
+      studentUserId: String(row.student_user_id),
+      adminUserId: String(row.admin_user_id),
+      actionType: String(row.action_type) as CertificateOverrideAuditRecord['actionType'],
+      courseId: String(row.course_id),
+      awardTitle: String(row.award_title),
+      badgeTier: (row.badge_tier as BadgeTier | null) ?? null,
+      awardedPoints: Number(row.awarded_points),
+      assessmentApplicable: Boolean(row.assessment_applicable),
+      manualAssessmentMarks:
+        row.manual_assessment_marks !== null
+          ? Number(row.manual_assessment_marks)
+          : null,
+      manualAssessmentMax:
+        row.manual_assessment_max !== null
+          ? Number(row.manual_assessment_max)
+          : null,
+      manualAssessmentPercentage:
+        row.manual_assessment_percentage !== null
+          ? Number(row.manual_assessment_percentage)
+          : null,
+      internalAdminReason: String(row.internal_admin_reason),
+      changes: (row.changes as Record<string, unknown>) ?? {},
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async searchStudentsForAdmin(query: string) {
+    const db = getDb();
+    const trimmed = query.trim();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        trimmed
+      );
+
+    // Fetch auth users (bounded pages) so super_admin can match registered email or UUID cleanly
+    const emailById = new Map<string, string | null>();
+    const matchingAuthIds = new Set<string>();
+    const { data: authList } = await db.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    for (const u of authList?.users ?? []) {
+      emailById.set(u.id, u.email ?? null);
+      if (
+        trimmed &&
+        ((u.email && u.email.toLowerCase().includes(trimmed.toLowerCase())) ||
+          u.id.toLowerCase() === trimmed.toLowerCase())
+      ) {
+        matchingAuthIds.add(u.id);
+      }
+    }
+
+    let profQuery = db.from('profiles').select('*').limit(40);
+    if (isUuid) {
+      profQuery = profQuery.eq('id', trimmed);
+    } else if (trimmed) {
+      const safe = trimmed.replace(/[%_]/g, '');
+      const orFilters = [
+        `display_name.ilike.%${safe}%`,
+        `certificate_name.ilike.%${safe}%`,
+      ];
+      if (matchingAuthIds.size > 0) {
+        orFilters.push(`id.in.(${Array.from(matchingAuthIds).join(',')})`);
+      }
+      profQuery = profQuery.or(orFilters.join(','));
+    }
+
+    const { data: profiles } = await profQuery;
+    const ids = (profiles ?? []).map((p) => String(p.id));
+    const { data: rolesRows } = ids.length
+      ? await db.from('user_roles').select('user_id, role').in('user_id', ids)
+      : { data: [] };
+
+    const roleMap = new Map<string, UserRole[]>();
+    for (const rr of rolesRows ?? []) {
+      const uid = String(rr.user_id);
+      const list = roleMap.get(uid) ?? [];
+      list.push(rr.role as UserRole);
+      roleMap.set(uid, list);
+    }
+
+    return (profiles ?? []).map((p) => {
+      const uid = String(p.id);
+      return {
+        id: uid,
+        email: emailById.get(uid) ?? null,
+        displayName: String(p.display_name || 'Learner'),
+        certificateName: p.certificate_name ? String(p.certificate_name) : null,
+        certificateNameConfirmedAt: p.certificate_name_confirmed_at
+          ? String(p.certificate_name_confirmed_at)
+          : null,
+        roles: roleMap.get(uid) ?? ['student'],
+        totalXp: Number(p.total_xp ?? 0),
+        currentLevel: Number(p.current_level ?? 1),
+      };
+    });
   }
 
   async getTranscriptByIssuanceId(
@@ -2444,6 +2644,35 @@ export class SupabasePlatformRepository implements PlatformRepository {
     entry: Omit<EmailOutboxRecord, 'id' | 'createdAt' | 'sentAt' | 'attempts'>
   ): Promise<EmailOutboxRecord> {
     const db = getDb();
+    if (entry.idempotencyKey) {
+      const { data: existing } = await db
+        .from('email_outbox')
+        .select('*')
+        .eq('idempotency_key', entry.idempotencyKey)
+        .maybeSingle();
+      if (existing) {
+        return {
+          id: String(existing.id),
+          userId: existing.user_id ? String(existing.user_id) : null,
+          recipientEmail: String(existing.recipient_email),
+          templateId: existing.template_id ? String(existing.template_id) : null,
+          subject: String(existing.subject),
+          payload: (existing.payload as Record<string, unknown>) ?? {},
+          idempotencyKey: existing.idempotency_key
+            ? String(existing.idempotency_key)
+            : null,
+          status: String(existing.status) as EmailOutboxRecord['status'],
+          providerMessageId: existing.provider_message_id
+            ? String(existing.provider_message_id)
+            : null,
+          attempts: Number(existing.attempts),
+          lastError: existing.last_error ? String(existing.last_error) : null,
+          createdAt: String(existing.created_at),
+          sentAt: existing.sent_at ? String(existing.sent_at) : null,
+        };
+      }
+    }
+
     const { data, error } = await db
       .from('email_outbox')
       .insert({
@@ -2452,6 +2681,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
         template_id: entry.templateId,
         subject: entry.subject,
         payload: entry.payload,
+        idempotency_key: entry.idempotencyKey ?? null,
         status: entry.status,
         provider_message_id: entry.providerMessageId,
         last_error: entry.lastError,
@@ -2468,6 +2698,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
       templateId: data.template_id ? String(data.template_id) : null,
       subject: String(data.subject),
       payload: (data.payload as Record<string, unknown>) ?? {},
+      idempotencyKey: data.idempotency_key ? String(data.idempotency_key) : null,
       status: String(data.status) as EmailOutboxRecord['status'],
       providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
       attempts: Number(data.attempts),

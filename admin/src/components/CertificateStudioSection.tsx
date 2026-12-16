@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Eye, Save } from 'lucide-react';
 import { adminFetch, adminFetchBlob } from '../lib/adminApi';
+import { ManualCertificateIssuancePanel } from './ManualCertificateIssuancePanel';
 
 interface OverlayConfig {
   nameBox: {
@@ -24,6 +25,7 @@ export function CertificateStudioSection({
 }: {
   onToast: (msg: string) => void;
 }) {
+  const [studioMode, setStudioMode] = useState<'calibration' | 'manual'>('manual');
   const [overlay, setOverlay] = useState<OverlayConfig | null>(null);
   const [version, setVersion] = useState(1);
   const [testName, setTestName] = useState('Kota Naveen Kumar');
@@ -98,30 +100,61 @@ export function CertificateStudioSection({
             Certificate Studio (v{version})
           </h2>
           <p className="text-xs text-slate-400">
-            Calibrate exact overlay coordinates on the 1536×1024 official Python Mama template and preview all badge tiers.
+            Calibrate official certificate coordinates or issue confidential Super Admin Special Achievement Awards.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={loadingPreview}
-            onClick={() => generatePreview(overlay)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-2 text-xs font-semibold text-[#38BDF8]"
-          >
-            <Eye className="h-4 w-4" />
-            {loadingPreview ? 'Rendering...' : 'Render Live Preview'}
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] px-4 py-2 text-xs font-bold text-[#080F20]"
-          >
-            <Save className="h-4 w-4" /> Save Version
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-white/15 bg-[#080F20] p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setStudioMode('manual')}
+              className={`rounded-lg px-3 py-1.5 font-semibold ${
+                studioMode === 'manual'
+                  ? 'bg-[#3776AB] text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Manual Certificate Issuance
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode('calibration')}
+              className={`rounded-lg px-3 py-1.5 font-semibold ${
+                studioMode === 'calibration'
+                  ? 'bg-[#3776AB] text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Template Calibration
+            </button>
+          </div>
+          {studioMode === 'calibration' && (
+            <>
+              <button
+                type="button"
+                disabled={loadingPreview}
+                onClick={() => generatePreview(overlay)}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-2 text-xs font-semibold text-[#38BDF8]"
+              >
+                <Eye className="h-4 w-4" />
+                {loadingPreview ? 'Rendering...' : 'Render Live Preview'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] px-4 py-2 text-xs font-bold text-[#080F20]"
+              >
+                <Save className="h-4 w-4" /> Save Version
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-12">
+      {studioMode === 'manual' ? (
+        <ManualCertificateIssuancePanel onToast={onToast} />
+      ) : (
+        <div className="grid gap-6 xl:grid-cols-12">
         <div className="xl:col-span-4 space-y-4 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4 text-xs">
           <h3 className="font-bold text-[#FFD343] uppercase tracking-wider">
             Preview Sample Data
@@ -329,6 +362,7 @@ export function CertificateStudioSection({
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

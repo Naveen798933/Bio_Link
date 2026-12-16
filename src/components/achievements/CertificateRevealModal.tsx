@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { Award, Download, ExternalLink, X } from 'lucide-react';
+import { Award, Download, ExternalLink, Share2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { PythonMascot } from '../mascot/PythonMascot';
@@ -14,6 +14,9 @@ interface CertificateRevealModalProps {
   badgeTier: 'bronze' | 'silver' | 'gold' | 'platinum';
   totalCoursePoints: number;
   grandTestPercentage: number;
+  issuanceType?: 'course_completion' | 'admin_special_award';
+  awardTitle?: string;
+  assessmentApplicable?: boolean;
   onDownloadPng: () => void;
   onDownloadPdf: () => void;
   onDownloadTranscript: () => void;
@@ -27,6 +30,9 @@ export function CertificateRevealModal({
   badgeTier,
   totalCoursePoints,
   grandTestPercentage,
+  issuanceType = 'course_completion',
+  awardTitle,
+  assessmentApplicable = true,
   onDownloadPng,
   onDownloadPdf,
   onDownloadTranscript,
@@ -106,7 +112,9 @@ export function CertificateRevealModal({
             Congratulations, {certificateName}!
           </h2>
           <p className="pm-reveal-item mt-1 text-xs sm:text-sm text-slate-300">
-            Official 100 Days of Python Graduate • {totalCoursePoints} / 1000 Points • {grandTestPercentage}% Grand Score
+            {issuanceType === 'admin_special_award'
+              ? `${awardTitle || 'Python Mama Special Achievement Award'} • ${totalCoursePoints} / 1000 Points${assessmentApplicable ? ` • ${grandTestPercentage}%` : ''}`
+              : `Official 100 Days of Python Graduate • ${totalCoursePoints} / 1000 Points • ${grandTestPercentage}% Grand Score`}
           </p>
 
           <div className="pm-reveal-item mt-3">
@@ -133,7 +141,24 @@ export function CertificateRevealModal({
               onClick={onDownloadTranscript}
               className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
             >
-              <Download className="h-3.5 w-3.5" /> 100-Day Transcript PDF
+              <Download className="h-3.5 w-3.5" /> Official Record PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}/certificate/verify/${certificateCode}`;
+                if (navigator.share) {
+                  navigator.share({
+                    title: `${certificateName} — Python Mama Certificate`,
+                    url,
+                  }).catch(() => {});
+                } else {
+                  navigator.clipboard?.writeText(url).catch(() => {});
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#FFD343]/40 bg-[#FFD343]/10 px-4 py-2 text-xs font-semibold text-[#FFD343]"
+            >
+              <Share2 className="h-3.5 w-3.5" /> Share Award
             </button>
             <Link
               to={`/certificate/verify/${certificateCode}`}

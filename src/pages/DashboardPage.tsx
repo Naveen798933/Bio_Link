@@ -8,8 +8,10 @@ import {
   Flame,
   History,
   KeyRound,
+  Lock,
   LogOut,
   Settings,
+  Share2,
   ShieldCheck,
   Sparkles,
   Swords,
@@ -37,6 +39,7 @@ import { useLearningProgress } from '../hooks/useLearningProgress';
 import { useSavedJobs } from '../hooks/useSavedItems';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { getAllNotes } from '../services/contentService';
+import { CertificateRevealModal } from '../components/achievements/CertificateRevealModal';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
 import { CourseRoadmapPanel } from '../components/course/CourseRoadmapPanel';
 import { PythonMascot } from '../components/mascot/PythonMascot';
@@ -80,10 +83,15 @@ interface DashboardPayload {
 interface V3WalletPayload {
   certificateName: string | null;
   certificateNameConfirmedAt: string | null;
+  shouldTriggerReveal?: boolean;
+  lockedMessage?: string;
   activeCertificate: {
     id: string;
     certificateCode: string;
     certificateNameSnapshot: string;
+    issuanceType?: 'course_completion' | 'admin_special_award';
+    awardTitle?: string;
+    assessmentApplicable?: boolean;
     badgeTier: 'bronze' | 'silver' | 'gold' | 'platinum';
     totalCoursePoints: number;
     maxCoursePoints: number;
@@ -131,6 +139,7 @@ export function DashboardPage() {
   const [certConfirmedCheck, setCertConfirmedCheck] = useState(false);
   const [correctionReason, setCorrectionReason] = useState('');
   const [certStatusMsg, setCertStatusMsg] = useState<string | null>(null);
+  const [walletRevealOpen, setWalletRevealOpen] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -150,6 +159,13 @@ export function DashboardPage() {
           setCertName((prev) => prev || res.certificateName!);
         } else if (fallbackMetaName) {
           setCertName((prev) => prev || fallbackMetaName);
+        }
+        if (res.shouldTriggerReveal && res.activeCertificate) {
+          setWalletRevealOpen(true);
+          apiRequest(
+            `/api/v3/certificates/${res.activeCertificate.certificateCode}/mark-reveal-seen`,
+            { method: 'POST' }
+          ).catch(() => {});
         }
       })
       .catch(() => {});
@@ -488,11 +504,22 @@ export function DashboardPage() {
                   <span className="font-bold uppercase text-[#FFD343]">
                     {wallet.activeCertificate.badgeTier.toUpperCase()} TIER CERTIFIED
                   </span>
+                  {wallet.activeCertificate.issuanceType === 'admin_special_award' && (
+                    <span className="ml-2 rounded-full bg-[#A78BFA]/20 px-2 py-0.5 text-[10px] font-semibold text-[#A78BFA]">
+                      Special Award
+                    </span>
+                  )}
                   <h3 className="text-sm font-bold text-white">
                     {wallet.activeCertificate.certificateNameSnapshot}
                   </h3>
+                  <p className="text-[11px] text-slate-300">
+                    {wallet.activeCertificate.awardTitle || '100 Days of Python Completion'}
+                  </p>
                   <p className="font-mono text-[11px] text-[#38BDF8]">
                     {wallet.activeCertificate.certificateCode} • {wallet.activeCertificate.totalCoursePoints}/1000 pts
+                    {wallet.activeCertificate.assessmentApplicable !== false
+                      ? ` • ${wallet.activeCertificate.grandTestPercentage}%`
+                      : ''}
                   </p>
                 </div>
                 <img
@@ -536,7 +563,29 @@ export function DashboardPage() {
                   }
                   className="inline-flex items-center gap-1 rounded-full border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white"
                 >
-                  <Download className="h-3 w-3" /> Transcript PDF
+                  <Download className="h-3 w-3" /> Official Record PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWalletRevealOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#FFD343]/40 px-3 py-1.5 text-[11px] font-semibold text-[#FFD343]"
+                >
+                  <Award className="h-3 w-3" /> Celebrate Award
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/certificate/verify/${wallet.activeCertificate!.certificateCode}`;
+                    if (navigator.share) {
+                      navigator.share({ title: 'Python Mama Certificate', url }).catch(() => {});
+                    } else {
+                      navigator.clipboard?.writeText(url).catch(() => {});
+                      setCertStatusMsg('Verification link copied to clipboard.');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/20 px-3 py-1.5 text-[11px] font-semibold text-white"
+                >
+                  <Share2 className="h-3 w-3" /> Share
                 </button>
                 <button
                   type="button"
@@ -550,7 +599,7 @@ export function DashboardPage() {
               </div>
               <div className="pt-2 border-t border-white/10 space-y-2">
                 <p className="text-[11px] text-slate-400">
-                  Need a name correction on this issued certificate?
+                  Need a spelling correction on this issued certificate?
                 </p>
                 <div className="flex flex-col gap-1.5 sm:flex-row">
                   <input
@@ -578,10 +627,17 @@ export function DashboardPage() {
               </div>
             </div>
           ) : (
-            <div className="space-y-2.5">
-              <p className="text-xs text-slate-300">
-                Complete all 100 official daily quizzes (&gt;= 600 points) and pass the 40-question Grand Final Assessment (&gt;= 24/40) to earn Bronze, Silver, Gold, or Platinum certification.
-              </p>
+            <div className="space-y-3">
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs text-amber-100">
+                <Lock className="h-4 w-4 shrink-0 mt-0.5 text-[#FFD343]" />
+                <div>
+                  <p className="font-bold text-[#FFD343]">Certificate Locked</p>
+                  <p className="mt-0.5 leading-relaxed">
+                    {wallet?.lockedMessage ||
+                      'Complete the 100 Days of Python Challenge and pass the Grand Test to unlock your certificate.'}
+                  </p>
+                </div>
+              </div>
               {user && (
                 <div className="space-y-2 rounded-2xl border border-white/10 bg-[#080F20]/70 p-3.5 text-xs">
                   <p className="font-semibold text-[#FFD343]">
@@ -769,6 +825,39 @@ export function DashboardPage() {
         </div>
         <PythonMascot state="idle" compact />
       </section>
+
+      {wallet?.activeCertificate && (
+        <CertificateRevealModal
+          open={walletRevealOpen}
+          onClose={() => setWalletRevealOpen(false)}
+          certificateCode={wallet.activeCertificate.certificateCode}
+          certificateName={wallet.activeCertificate.certificateNameSnapshot}
+          badgeTier={wallet.activeCertificate.badgeTier}
+          totalCoursePoints={wallet.activeCertificate.totalCoursePoints}
+          grandTestPercentage={wallet.activeCertificate.grandTestPercentage}
+          issuanceType={wallet.activeCertificate.issuanceType}
+          awardTitle={wallet.activeCertificate.awardTitle}
+          assessmentApplicable={wallet.activeCertificate.assessmentApplicable}
+          onDownloadPng={() =>
+            downloadAuthenticatedFile(
+              `/api/v3/certificates/${wallet.activeCertificate!.certificateCode}/png`,
+              `${wallet.activeCertificate!.certificateCode}.png`
+            )
+          }
+          onDownloadPdf={() =>
+            downloadAuthenticatedFile(
+              `/api/v3/certificates/${wallet.activeCertificate!.certificateCode}/pdf`,
+              `${wallet.activeCertificate!.certificateCode}.pdf`
+            )
+          }
+          onDownloadTranscript={() =>
+            downloadAuthenticatedFile(
+              `/api/v3/certificates/${wallet.activeCertificate!.certificateCode}/transcript`,
+              `${wallet.activeCertificate!.certificateCode}-transcript.pdf`
+            )
+          }
+        />
+      )}
     </div>
   );
 }

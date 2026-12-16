@@ -14,6 +14,7 @@ import type {
   AdminAuditLog,
   AnnouncementRecord,
   CertificateCorrectionRequest,
+  CertificateOverrideAuditRecord,
   CertificateOverlayConfig,
   CertificateTemplateRecord,
   CertificateTranscriptRecord,
@@ -60,6 +61,7 @@ export class TestMemoryRepository implements PlatformRepository {
   };
   private v3Certs = new Map<string, V3CertificateIssuance>();
   private transcripts = new Map<string, CertificateTranscriptRecord>();
+  private overrideAudits: CertificateOverrideAuditRecord[] = [];
   private correctionRequests: CertificateCorrectionRequest[] = [];
   private emailTemplates: EmailTemplateRecord[] = [
     {
@@ -745,6 +747,56 @@ export class TestMemoryRepository implements PlatformRepository {
     return cert;
   }
 
+  async markCertificateRevealSeen(code: string, userId: string) {
+    const cert = this.v3Certs.get(code);
+    if (!cert || cert.userId !== userId) return null;
+    if (!cert.revealSeenAt) cert.revealSeenAt = new Date().toISOString();
+    return cert;
+  }
+
+  async logCertificateOverrideAudit(
+    entry: Omit<CertificateOverrideAuditRecord, 'id' | 'createdAt'>
+  ): Promise<CertificateOverrideAuditRecord> {
+    const rec: CertificateOverrideAuditRecord = {
+      id: crypto.randomUUID(),
+      ...entry,
+      createdAt: new Date().toISOString(),
+    };
+    this.overrideAudits.unshift(rec);
+    return rec;
+  }
+
+  async listCertificateOverrideAudits(studentUserId?: string) {
+    if (studentUserId) {
+      return this.overrideAudits.filter((a) => a.studentUserId === studentUserId);
+    }
+    return this.overrideAudits;
+  }
+
+  async searchStudentsForAdmin(query: string) {
+    const q = query.trim().toLowerCase();
+    const all = Array.from(platformStore.profiles.values());
+    const filtered = q
+      ? all.filter(
+          (p) =>
+            p.id.toLowerCase().includes(q) ||
+            p.displayName.toLowerCase().includes(q) ||
+            (p.certificateName || '').toLowerCase().includes(q) ||
+            `${p.id}@test.local`.toLowerCase().includes(q)
+        )
+      : all;
+    return filtered.slice(0, 25).map((p) => ({
+      id: p.id,
+      email: `${p.id}@test.local`,
+      displayName: p.displayName,
+      certificateName: p.certificateName ?? null,
+      certificateNameConfirmedAt: p.certificateNameConfirmedAt ?? null,
+      roles: p.roles,
+      totalXp: p.totalXp,
+      currentLevel: p.currentLevel,
+    }));
+  }
+
   async getTranscriptByIssuanceId(issuanceId: string) {
     return this.transcripts.get(issuanceId) ?? null;
   }
@@ -808,6 +860,12 @@ export class TestMemoryRepository implements PlatformRepository {
   async createEmailOutbox(
     entry: Omit<EmailOutboxRecord, 'id' | 'createdAt' | 'sentAt' | 'attempts'>
   ) {
+    if (entry.idempotencyKey) {
+      const existing = this.emailOutbox.find(
+        (e) => e.idempotencyKey === entry.idempotencyKey
+      );
+      if (existing) return existing;
+    }
     const rec: EmailOutboxRecord = {
       id: crypto.randomUUID(),
       ...entry,

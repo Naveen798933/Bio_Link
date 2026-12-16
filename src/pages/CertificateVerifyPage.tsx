@@ -8,6 +8,8 @@ import { BrandLogo } from '../components/common/BrandLogo';
 
 interface VerifiedV3Certificate {
   certificateCode: string;
+  issuanceType?: 'course_completion' | 'admin_special_award';
+  classificationLabel?: string;
   title: string;
   recipientName: string;
   badgeTier?: 'bronze' | 'silver' | 'gold' | 'platinum';
@@ -16,6 +18,7 @@ interface VerifiedV3Certificate {
   grandTestScore?: number;
   grandTestMax?: number;
   grandTestPercentage?: number;
+  assessmentApplicable?: boolean;
   status: 'active' | 'revoked' | 'superseded' | 'valid';
   revokedReason: string | null;
   issuedAt: string;
@@ -115,8 +118,13 @@ export function CertificateVerifyPage() {
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 text-xs">
           <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 p-3.5">
-            <span className="text-slate-400">Credential</span>
+            <span className="text-slate-400">Credential &amp; Classification</span>
             <strong className="mt-1 block text-sm text-white">{cert.title}</strong>
+            {cert.classificationLabel && (
+              <span className="mt-1 inline-block rounded-full bg-[#38BDF8]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">
+                {cert.classificationLabel}
+              </span>
+            )}
           </div>
           <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 p-3.5">
             <span className="text-slate-400">Certificate ID</span>
@@ -126,20 +134,26 @@ export function CertificateVerifyPage() {
           </div>
           {typeof cert.totalCoursePoints === 'number' && (
             <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 p-3.5">
-              <span className="text-slate-400">Course Learning Points</span>
+              <span className="text-slate-400">
+                {cert.issuanceType === 'admin_special_award'
+                  ? 'Awarded Points'
+                  : 'Course Learning Points'}
+              </span>
               <strong className="mt-1 block text-sm text-[#FFD343]">
                 {cert.totalCoursePoints} / {cert.maxCoursePoints ?? 1000}
               </strong>
             </div>
           )}
-          {typeof cert.grandTestPercentage === 'number' && (
-            <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 p-3.5">
-              <span className="text-slate-400">Grand Final Assessment</span>
-              <strong className="mt-1 block text-sm text-emerald-300">
-                {cert.grandTestScore}/{cert.grandTestMax} ({cert.grandTestPercentage}%)
-              </strong>
-            </div>
-          )}
+          <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 p-3.5">
+            <span className="text-slate-400">Assessment Record</span>
+            <strong className="mt-1 block text-sm text-emerald-300">
+              {cert.assessmentApplicable === false
+                ? 'N/A — Special Achievement Award'
+                : typeof cert.grandTestPercentage === 'number'
+                  ? `${cert.grandTestScore}/${cert.grandTestMax} (${cert.grandTestPercentage}%)`
+                  : 'Recorded'}
+            </strong>
+          </div>
         </div>
 
         {isRevoked && cert.revokedReason && (

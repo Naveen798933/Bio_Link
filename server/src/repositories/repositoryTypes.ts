@@ -2,6 +2,7 @@ import type {
   AdminAuditLog,
   AnnouncementRecord,
   CertificateCorrectionRequest,
+  CertificateOverrideAuditRecord,
   CertificateOverlayConfig,
   CertificateTemplateRecord,
   CertificateTranscriptRecord,
@@ -239,6 +240,25 @@ export interface PlatformRepository {
     transcript: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>
   ): Promise<{ issuance: V3CertificateIssuance; transcript: CertificateTranscriptRecord }>;
   revokeV3Certificate(code: string, reason: string): Promise<V3CertificateIssuance | null>;
+  markCertificateRevealSeen(code: string, userId: string): Promise<V3CertificateIssuance | null>;
+  logCertificateOverrideAudit(
+    entry: Omit<CertificateOverrideAuditRecord, 'id' | 'createdAt'>
+  ): Promise<CertificateOverrideAuditRecord>;
+  listCertificateOverrideAudits(
+    studentUserId?: string
+  ): Promise<CertificateOverrideAuditRecord[]>;
+  searchStudentsForAdmin(query: string): Promise<
+    Array<{
+      id: string;
+      email: string | null;
+      displayName: string;
+      certificateName: string | null;
+      certificateNameConfirmedAt: string | null;
+      roles: UserRole[];
+      totalXp: number;
+      currentLevel: number;
+    }>
+  >;
   getTranscriptByIssuanceId(issuanceId: string): Promise<CertificateTranscriptRecord | null>;
   listTranscripts(): Promise<CertificateTranscriptRecord[]>;
   createCorrectionRequest(input: {

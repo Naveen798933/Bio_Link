@@ -24,6 +24,12 @@ Run these two files **in order** inside your Supabase Dashboard → **SQL Editor
    - Locks `public.question_answer_keys` and raw `public.grand_test_attempts` from direct student Data API access (`super_admin` / `service_role` only); students interact strictly through sanitized backend endpoints (`/api/grand-test/*`).
    - Enforces ownership and initial `'pending'` / `reviewed_by IS NULL` checks on `public.certificate_correction_requests` inserts and restricts approvals/updates strictly to `super_admin` (`service_role` / `private.v3_has_any_role(array['super_admin'])`).
 
+3. **Super Admin Certificate Override Migration (`004_v3_manual_certificate_override.sql`)**
+   - Path: [004_v3_manual_certificate_override.sql](file:///Users/kotanaveen/Downloads/Bio%20website/supabase/migrations/004_v3_manual_certificate_override.sql)
+   - Adds `issuance_type` (`'course_completion'` | `'admin_special_award'`), `award_title`, `assessment_applicable`, and `reveal_seen_at` to `public.certificate_issuances`.
+   - Adds `idempotency_key` unique index on `public.email_outbox` to prevent duplicate email sends.
+   - Creates confidential `public.certificate_override_audit` (revoked from `anon`/`authenticated`, `SELECT` strictly `super_admin`-only via `private.v3_has_any_role`) so internal administrative reasons are never leaked publicly or to students.
+
 ## Data API Exposure Check
 In Supabase Dashboard → **Settings** → **API** → **Exposed schemas**:
 - Verify that `private` is **not** in the exposed schemas list (default: `public`, `graphql_public`).

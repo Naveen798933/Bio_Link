@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { z } from 'zod';
 import { getRepository } from '../repositories/index.js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { requireRoles } from '../middleware/auth.js';
@@ -660,6 +661,209 @@ adminRouter.get('/transcripts', async (_req, res, next) => {
   }
 });
 
+const manualCertSchema = z.object({
+  userId: z.string().min(1),
+  courseId: z.string().min(1).default(COURSE_ID),
+  certificateName: z.string().min(2).max(72).optional(),
+  awardTitle: z
+    .string()
+    .min(3)
+    .max(120)
+    .default('Python Mama Special Achievement Award'),
+  badgeTier: z.enum(['bronze', 'silver', 'gold', 'platinum']),
+  awardedPoints: z.number().int().min(0).max(1000),
+  assessmentApplicable: z.boolean().default(false),
+  manualAssessmentMarks: z.number().int().min(0).max(40).optional(),
+  manualAssessmentMax: z.number().int().min(1).max(100).default(40),
+  manualAssessmentPercentage: z.number().min(0).max(100).optional(),
+  internalAdminReason: z.string().min(5).max(500),
+  mode: z.enum(['issue', 'reissue']).default('issue'),
+  sendEmail: z.boolean().default(true),
+  recipientEmail: z.string().email().optional(),
+});
+
+adminRouter.get('/students/lookup', async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '');
+    const repo = getRepository();
+    const matches = await repo.searchStudentsForAdmin(q);
+
+    const enriched = await Promise.all(
+      matches.map(async (student) => {
+        const [completions, grandResults, certs, audits] = await Promise.all([
+          repo.getOfficialCompletions(student.id, COURSE_ID),
+          repo.getGrandTestResults(student.id, COURSE_ID),
+          repo.listV3Certificates({ userId: student.id }),
+          repo.listCertificateOverrideAudits(student.id),
+        ]);
+        const genuineOfficialPoints = completions.reduce(
+          (sum, c) => sum + c.officialScore,
+          0
+        );
+        return {
+          ...student,
+          genuineCompletedDays: completions.length,
+          genuineOfficialPoints,
+          genuineGrandTestPassed: grandResults.some((r) => r.passed),
+          genuineLatestGrandScore: grandResults[0]
+            ? {
+                marksObtained: grandResults[0].marksObtained,
+                maximumMarks: grandResults[0].maximumMarks,
+                percentage: grandResults[0].percentage,
+              }
+            : null,
+          activeCertificate: certs.find((c) => c.status === 'active') ?? null,
+          certificateHistory: certs,
+          overrideAudits: audits,
+        };
+      })
+    );
+
+    res.json({ students: enriched });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/certificates/manual-preview', async (req, res, next) => {
+  try {
+    const template = await getRepository().getActiveCertificateTemplate();
+    const tier = String(req.body?.badgeTier || 'gold') as BadgeTier;
+    const certName = String(req.body?.certificateName || 'Kota Naveen Kumar');
+    const awardedPoints = Number(req.body?.awardedPoints ?? 750);
+    const assessmentApplicable = Boolean(req.body?.assessmentApplicable);
+    const pct = Number(req.body?.manualAssessmentPercentage ?? 0);
+    const awardTitle = String(
+      req.body?.awardTitle || 'Python Mama Special Achievement Award'
+    );
+
+    const png = await renderCertificatePngBuffer({
+      certificateName: certName,
+      badgeTier: tier,
+      totalCoursePoints: awardedPoints,
+      grandTestPercentage: assessmentApplicable ? pct : 0,
+      issuedAt: new Date().toISOString(),
+      certificateCode: 'PM-SPECIAL-PREVIEW',
+      verificationUrl:
+        'https://pythonmama.in/certificate/verify/PM-SPECIAL-PREVIEW',
+      issuanceType: 'admin_special_award',
+      awardTitle,
+      assessmentApplicable,
+      overlayConfig: template.overlayConfig,
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.send(png);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
+  try {
+    const body = manualCertSchema.parse(req.body);
+    const repo = getRepository();
+
+    const matches = await repo.searchStudentsForAdmin(body.userId);
+    const student = matches.find((s) => s.id === body.userId);
+    if (!student) {
+      throw new HttpError(404, 'Target student profile not found');
+    }
+
+    const existingActive = await repo.getActiveV3Certificate(
+      body.userId,
+      body.courseId
+    );
+    if (existingActive && body.mode === 'issue') {
+      throw new HttpError(
+        409,
+        `Student already has an active certificate (${existingActive.certificateCode}). Use Reissue or Revoke first to prevent duplicates.`
+      );
+    }
+
+    const rawName =
+      body.certificateName ||
+      student.certificateName ||
+      student.displayName ||
+      'Python Mama Learner';
+    const check = sanitizeCertificateName(rawName);
+    if (!check.valid) {
+      throw new HttpError(400, check.error || 'Invalid certificate name');
+    }
+
+    const marks = body.assessmentApplicable
+      ? (body.manualAssessmentMarks ?? 0)
+      : 0;
+    const maxMarks = body.assessmentApplicable
+      ? body.manualAssessmentMax
+      : 40;
+    const pct = body.assessmentApplicable
+      ? (body.manualAssessmentPercentage ??
+          Number(((marks / maxMarks) * 100).toFixed(1)))
+      : 0;
+
+    const outcome = await issueOfficialCertificateAndTranscript({
+      userId: body.userId,
+      courseId: body.courseId,
+      grandTestAttemptId: null,
+      certificateName: check.sanitized,
+      issuanceType: 'admin_special_award',
+      awardTitle: body.awardTitle,
+      assessmentApplicable: body.assessmentApplicable,
+      badgeTier: body.badgeTier,
+      totalCoursePoints: body.awardedPoints,
+      grandTestScore: marks,
+      grandTestMax: maxMarks,
+      grandTestPercentage: pct,
+      sectionScores: [],
+      recipientEmail: body.recipientEmail || student.email || undefined,
+      skipEmail: !body.sendEmail,
+    });
+
+    await repo.logCertificateOverrideAudit({
+      issuanceId: outcome.issuance.id,
+      studentUserId: body.userId,
+      adminUserId: req.authUser!.id,
+      actionType: body.mode === 'reissue' ? 'reissue' : 'issue',
+      courseId: body.courseId,
+      awardTitle: body.awardTitle,
+      badgeTier: body.badgeTier,
+      awardedPoints: body.awardedPoints,
+      assessmentApplicable: body.assessmentApplicable,
+      manualAssessmentMarks: body.assessmentApplicable ? marks : null,
+      manualAssessmentMax: body.assessmentApplicable ? maxMarks : null,
+      manualAssessmentPercentage: body.assessmentApplicable ? pct : null,
+      internalAdminReason: body.internalAdminReason,
+      changes: {
+        certificateCode: outcome.issuance.certificateCode,
+        supersededCode: existingActive?.certificateCode ?? null,
+      },
+    });
+
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action:
+        body.mode === 'reissue'
+          ? 'manual_reissue_special_award'
+          : 'manual_issue_special_award',
+      targetTable: 'certificate_issuances',
+      targetId: outcome.issuance.certificateCode,
+      changes: {
+        studentUserId: body.userId,
+        awardedPoints: body.awardedPoints,
+        badgeTier: body.badgeTier,
+        awardTitle: body.awardTitle,
+      },
+    });
+
+    res.status(201).json({
+      issuance: outcome.issuance,
+      transcript: outcome.transcript,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.post('/certificates/:code/revoke', async (req, res, next) => {
   try {
     const repo = getRepository();
@@ -667,6 +871,19 @@ adminRouter.post('/certificates/:code/revoke', async (req, res, next) => {
     const reason = String(req.body?.reason || 'Revoked by administrator');
     const v3Cert = await repo.revokeV3Certificate(code, reason);
     if (v3Cert) {
+      await repo.logCertificateOverrideAudit({
+        issuanceId: v3Cert.id,
+        studentUserId: v3Cert.userId,
+        adminUserId: req.authUser!.id,
+        actionType: 'revoke',
+        courseId: v3Cert.courseId,
+        awardTitle: v3Cert.awardTitle || '100 Days of Python Completion',
+        badgeTier: v3Cert.badgeTier,
+        awardedPoints: v3Cert.totalCoursePoints,
+        assessmentApplicable: v3Cert.assessmentApplicable ?? true,
+        internalAdminReason: reason,
+        changes: { revokedCode: v3Cert.certificateCode },
+      });
       await repo.logAdminAction({
         adminUserId: req.authUser!.id,
         action: 'revoke_v3_certificate',
@@ -713,8 +930,12 @@ adminRouter.post('/certificates/:code/reissue', async (req, res, next) => {
     const prevTranscript = await repo.getTranscriptByIssuanceId(prev.id);
     const outcome = await issueOfficialCertificateAndTranscript({
       userId: prev.userId,
+      courseId: prev.courseId,
       grandTestAttemptId: prev.grandTestAttemptId,
       certificateName: requestedName.sanitized,
+      issuanceType: prev.issuanceType,
+      awardTitle: prev.awardTitle,
+      assessmentApplicable: prev.assessmentApplicable,
       badgeTier: prev.badgeTier,
       totalCoursePoints: prev.totalCoursePoints,
       grandTestScore: prev.grandTestScore,
@@ -768,6 +989,7 @@ adminRouter.post('/correction-requests/:id/review', async (req, res, next) => {
           const prevTranscript = await repo.getTranscriptByIssuanceId(target.id);
           await issueOfficialCertificateAndTranscript({
             userId: target.userId,
+            courseId: target.courseId,
             grandTestAttemptId: target.grandTestAttemptId,
             certificateName: reviewed.requestedName,
             badgeTier: target.badgeTier,
@@ -776,6 +998,9 @@ adminRouter.post('/correction-requests/:id/review', async (req, res, next) => {
             grandTestMax: target.grandTestMax,
             grandTestPercentage: target.grandTestPercentage,
             sectionScores: prevTranscript?.sectionScores ?? [],
+            issuanceType: target.issuanceType,
+            awardTitle: target.awardTitle,
+            assessmentApplicable: target.assessmentApplicable,
           });
         }
       }
