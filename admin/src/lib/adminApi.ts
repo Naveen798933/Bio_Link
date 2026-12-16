@@ -1,15 +1,41 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const SUPABASE_URL = import.meta.env?.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = import.meta.env?.VITE_SUPABASE_ANON_KEY || '';
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000'
+  import.meta.env?.VITE_API_BASE_URL || 'http://localhost:4000'
 ).replace(/\/$/, '');
+
+export const ADMIN_PRODUCTION_REDIRECT_URL =
+  import.meta.env?.VITE_ADMIN_REDIRECT_URL || 'https://python-mama-admin.vercel.app';
+
+export type AdminApiErrorCode =
+  | 'UNAUTHORIZED'
+  | 'FORBIDDEN'
+  | 'NETWORK_OR_CORS'
+  | 'SERVER_ERROR'
+  | 'HTTP_ERROR';
+
+export class AdminApiError extends Error {
+  code: AdminApiErrorCode;
+  status?: number;
+
+  constructor(code: AdminApiErrorCode, message: string, status?: number) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
 
 export const adminSupabase =
   SUPABASE_URL && SUPABASE_ANON_KEY
     ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true },
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
       })
     : null;
 
@@ -17,6 +43,47 @@ async function getAccessToken(): Promise<string | null> {
   if (!adminSupabase) return null;
   const { data } = await adminSupabase.auth.getSession();
   return data.session?.access_token ?? null;
+}
+
+function buildHttpError(status: number, bodyMessage?: string): AdminApiError {
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'this origin';
+  if (status === 401) {
+    return new AdminApiError(
+      'UNAUTHORIZED',
+      bodyMessage || 'Your authentication session is invalid or expired. Please sign in again.',
+      401
+    );
+  }
+  if (status === 403) {
+    return new AdminApiError(
+      'FORBIDDEN',
+      'Access denied: Your account does not have Super Admin permissions. You have been signed out of the Admin Panel.',
+      403
+    );
+  }
+  if (status >= 500) {
+    return new AdminApiError(
+      'SERVER_ERROR',
+      bodyMessage ||
+        `Backend API returned server error (${status}). Verify the Render backend and Supabase service status.`,
+      status
+    );
+  }
+  return new AdminApiError(
+    'HTTP_ERROR',
+    bodyMessage || `Request to ${origin} failed (${status}).`,
+    status
+  );
+}
+
+function buildNetworkOrCorsError(apiBaseUrl: string): AdminApiError {
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'this domain';
+  return new AdminApiError(
+    'NETWORK_OR_CORS',
+    `Unable to connect to the backend API (${apiBaseUrl}). This may be caused by a backend connection outage or CORS policy rejecting ${origin} (ensure ADMIN_ORIGIN allows this URL).`
+  );
 }
 
 export async function adminFetch<T>(
@@ -30,14 +97,21 @@ export async function adminFetch<T>(
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw buildNetworkOrCorsError(API_BASE_URL);
+  }
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(body.error || `Request failed (${res.status})`);
+    const body = await res
+      .json()
+      .catch(() => ({ error: res.statusText })) as { error?: string };
+    throw buildHttpError(res.status, body.error);
   }
   return res.json() as Promise<T>;
 }
@@ -52,14 +126,21 @@ export async function adminFetchBlob(
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw buildNetworkOrCorsError(API_BASE_URL);
+  }
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(body.error || `Download failed (${res.status})`);
+    const body = await res
+      .json()
+      .catch(() => ({ error: res.statusText })) as { error?: string };
+    throw buildHttpError(res.status, body.error);
   }
   return res.blob();
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Award,
   BookOpen,
@@ -17,6 +17,12 @@ import {
   Users,
 } from 'lucide-react';
 import { adminFetch, adminSupabase } from './lib/adminApi';
+import {
+  classifyAdminAuthError,
+  triggerAdminGoogleOAuth,
+  verifyAndEnforceSuperAdminSession,
+  type AdminSessionResponse,
+} from './lib/adminAuth';
 import { NotesManagerSection } from './components/NotesManagerSection';
 import { CertificateStudioSection } from './components/CertificateStudioSection';
 import { StudentsAndCertsSection } from './components/StudentsAndCertsSection';
@@ -60,56 +66,78 @@ export function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [overview, setOverview] = useState<OverviewStats | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const verifyingRef = useRef(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 4000);
   };
 
-  const verifySuperAdmin = async () => {
+  const verifySuperAdmin = useCallback(async () => {
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
     setCheckingAuth(true);
-    setAuthError(null);
+
     try {
-      if (!adminSupabase) {
-        setAuthorizedUser(null);
-        setAuthError('Supabase environment variables are missing in admin/.env.');
-        return;
+      const outcome = await verifyAndEnforceSuperAdminSession({
+        supabase: adminSupabase,
+        fetchSession: () => adminFetch<AdminSessionResponse>('/api/admin/session'),
+      });
+
+      if (
+        typeof window !== 'undefined' &&
+        (window.location.search.includes('code=') ||
+          window.location.search.includes('error') ||
+          window.location.hash.includes('access_token=') ||
+          window.location.hash.includes('error'))
+      ) {
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
-      const { data } = await adminSupabase.auth.getSession();
-      if (!data.session) {
+
+      if (outcome.authorized && outcome.user) {
+        setAuthorizedUser(outcome.user);
+        setAuthError(null);
+      } else {
         setAuthorizedUser(null);
-        return;
+        if (outcome.error) {
+          setAuthError(outcome.error);
+        }
       }
-      const res = await adminFetch<{
-        authorized: boolean;
-        user: { email: string | null; displayName: string };
-      }>('/api/admin/session');
-      setAuthorizedUser(res.user);
-    } catch (e) {
-      setAuthorizedUser(null);
-      setAuthError(
-        e instanceof Error
-          ? e.message
-          : 'Super Admin role verification failed.'
-      );
     } finally {
+      verifyingRef.current = false;
       setCheckingAuth(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     verifySuperAdmin();
-  }, []);
+    if (!adminSupabase) return;
+
+    const { data: authListener } = adminSupabase.auth.onAuthStateChange(
+      (event) => {
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          verifySuperAdmin();
+        } else if (event === 'SIGNED_OUT') {
+          setAuthorizedUser(null);
+        }
+      }
+    );
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, [verifySuperAdmin]);
 
   useEffect(() => {
     if (!authorizedUser || tab !== 'overview') return;
     adminFetch<OverviewStats>('/api/admin/overview')
       .then(setOverview)
-      .catch((e) => showToast(e.message));
+      .catch((e) => showToast(e instanceof Error ? e.message : 'Failed to load metrics'));
   }, [authorizedUser, tab]);
 
   const handleLogin = async (e: FormEvent) => {
@@ -125,13 +153,31 @@ export function App() {
       if (error) throw error;
       await verifySuperAdmin();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Login failed');
+      setAuthError(classifyAdminAuthError(err));
     } finally {
       setSigningIn(false);
     }
   };
 
+  const handleGoogleLogin = async () => {
+    setGoogleLoading(true);
+    setAuthError(null);
+    try {
+      const res = await triggerAdminGoogleOAuth({
+        supabase: adminSupabase,
+      });
+      if (!res.started && res.error) {
+        setAuthError(res.error);
+        setGoogleLoading(false);
+      }
+    } catch (err) {
+      setAuthError(classifyAdminAuthError(err));
+      setGoogleLoading(false);
+    }
+  };
+
   const handleLogout = async () => {
+    setAuthError(null);
     if (adminSupabase) await adminSupabase.auth.signOut();
     setAuthorizedUser(null);
   };
@@ -166,13 +212,51 @@ export function App() {
           </div>
 
           {authError && (
-            <div className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3 text-xs text-rose-200">
+            <div
+              role="alert"
+              className="mt-4 flex items-start gap-2 rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3 text-xs text-rose-200"
+            >
               <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{authError}</span>
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="mt-5 space-y-3">
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={signingIn || googleLoading}
+            className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-white py-2.5 px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:opacity-60"
+          >
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <span>
+              {googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}
+            </span>
+          </button>
+
+          <div className="my-4 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="h-px flex-1 bg-white/10" />
+            OR ADMIN EMAIL
+            <div className="h-px flex-1 bg-white/10" />
+          </div>
+
+          <form onSubmit={handleLogin} className="space-y-3">
             <label className="block text-xs text-slate-300">
               Administrator Email
               <input
@@ -195,12 +279,17 @@ export function App() {
             </label>
             <button
               type="submit"
-              disabled={signingIn}
+              disabled={signingIn || googleLoading}
               className="mt-2 w-full rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] py-2.5 text-sm font-bold text-[#080F20] disabled:opacity-60"
             >
               {signingIn ? 'Verifying...' : 'Sign in as Super Admin'}
             </button>
           </form>
+          <p className="mt-4 text-center text-[11px] text-slate-400">
+            Google sign-in never auto-grants admin rights. Only existing{' '}
+            <span className="font-semibold text-[#FFD343]">super_admin</span>{' '}
+            accounts are authorized.
+          </p>
         </div>
       </div>
     );
