@@ -30,6 +30,13 @@ import type {
   RevisionConceptStat,
 } from '../data/store.js';
 
+export interface AuthIdentity {
+  id: string;
+  displayName: string;
+  roles: UserRole[];
+  accountStatus: 'active' | 'suspended';
+}
+
 export interface PlatformRepository {
   // Curriculum & Notes
   getPublishedNoteDays(): Promise<number[]>;
@@ -47,6 +54,11 @@ export interface PlatformRepository {
   upsertOpportunity(opportunity: Record<string, unknown>): Promise<Record<string, unknown>>;
 
   // Profiles, Progress & Bookmarks
+  getAuthIdentity(
+    userId: string,
+    displayName?: string,
+    defaultRoles?: UserRole[]
+  ): Promise<AuthIdentity>;
   getOrCreateProfile(
     userId: string,
     displayName?: string,

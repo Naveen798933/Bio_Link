@@ -19,7 +19,7 @@ export function errorHandler(
 ): void {
   void next;
   if (err instanceof ZodError) {
-    const details = err.errors.map((e) => ({
+    const details = err.issues.map((e) => ({
       path: e.path.join('.'),
       message: e.message,
     }));

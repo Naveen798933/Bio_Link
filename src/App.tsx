@@ -15,6 +15,7 @@ import {
 } from './utils/storage';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { useAuthStore } from './stores/useAuthStore';
+import { useTurnstileStore } from './stores/useTurnstileStore';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AppLayout } from './components/layout/AppLayout';
 import { CinematicIntro } from './components/intro/CinematicIntro';
@@ -102,6 +103,11 @@ const DisclaimerPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
+const TurnstileChallengeModal = lazy(() =>
+  import('./components/security/TurnstileChallengeModal').then((m) => ({
+    default: m.TurnstileChallengeModal,
+  }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -117,6 +123,7 @@ function AppRouter() {
   const reducedMotion = useReducedMotion();
   const initAuth = useAuthStore((s) => s.init);
   const passwordRecoveryActive = useAuthStore((s) => s.passwordRecoveryActive);
+  const turnstileOpen = useTurnstileStore((s) => s.isOpen);
 
   useEffect(() => {
     initAuth();
@@ -191,6 +198,11 @@ function AppRouter() {
           </PageTransition>
         </Suspense>
       </AppLayout>
+      {turnstileOpen && (
+        <Suspense fallback={null}>
+          <TurnstileChallengeModal />
+        </Suspense>
+      )}
     </>
   );
 }

@@ -40,6 +40,23 @@ Run these two files **in order** inside your Supabase Dashboard → **SQL Editor
    - Adds `public.v3_issue_certificate_atomic(...)` PL/pgSQL transaction function (`SECURITY DEFINER`, `SET search_path = ''`) using `pg_advisory_xact_lock` + `FOR UPDATE` row locking to supersede prior active certificates, insert the replacement certificate, link `superseded_by_id` after the replacement row exists, and insert the transcript atomically.
    - Revokes execute from `public, anon, authenticated` and grants strictly to `service_role`.
 
+6. **Additive Performance Indexes (`007_v3_performance_indexes.sql`)**
+   - Path: [007_v3_performance_indexes.sql](file:///Users/kotanaveen/Downloads/Bio%20website/supabase/migrations/007_v3_performance_indexes.sql)
+   - Purely additive `CREATE INDEX IF NOT EXISTS` statements across `quiz_results`, `quiz_attempts`, `quiz_attempt_questions`, `coding_submissions`, `note_progress`, `bookmarks`, `saved_opportunities`, `user_badges`, `profiles`, `certificate_issuances`, `certificate_correction_requests`, and `analytics_events`.
+   - Safe on live production data: zero table drops, truncates, or row mutations.
+   - **How to apply cleanly in Supabase SQL Editor**:
+     1. Ensure migrations `001` through `006` are already applied.
+     2. Open **Supabase Dashboard → SQL Editor → New Query**, paste the contents of `supabase/migrations/007_v3_performance_indexes.sql`, and click **Run**.
+     3. *(Optional zero-write-lock mode for high-traffic production hours)*: Run each statement individually with `CONCURRENTLY` added after `CREATE INDEX` (e.g., `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_quiz_results_user_created ON public.quiz_results(user_id, created_at DESC);`), one statement at a time, since PostgreSQL forbids `CONCURRENTLY` inside a multi-statement transaction block.
+     4. Verify indexes exist by running:
+        ```sql
+        SELECT indexname, tablename
+        FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND indexname LIKE 'idx_%'
+        ORDER BY tablename, indexname;
+        ```
+
 ## Data API Exposure Check
 In Supabase Dashboard → **Settings** → **API** → **Exposed schemas**:
 - Verify that `private` is **not** in the exposed schemas list (default: `public`, `graphql_public`).

@@ -152,6 +152,24 @@ export class TestMemoryRepository implements PlatformRepository {
     return opportunity;
   }
 
+  async getAuthIdentity(
+    userId: string,
+    displayName = 'Test Student',
+    defaultRoles: UserRole[] = ['student']
+  ) {
+    const profile = platformStore.getOrCreateProfile(
+      userId,
+      displayName,
+      defaultRoles
+    );
+    return {
+      id: profile.id,
+      displayName: profile.displayName,
+      roles: profile.roles,
+      accountStatus: profile.accountStatus,
+    };
+  }
+
   async getOrCreateProfile(
     userId: string,
     displayName = 'Test Student',

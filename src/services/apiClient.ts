@@ -1,4 +1,5 @@
 import { useAuthStore } from '../stores/useAuthStore';
+import { requestTurnstileToken } from '../stores/useTurnstileStore';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(
   /\/$/,
@@ -30,7 +31,7 @@ function parseRetryAfterSeconds(res: Response): number | undefined {
 }
 
 function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+  return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
 }
 
 async function fetchWithTimeout(
@@ -48,11 +49,11 @@ async function fetchWithTimeout(
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } finally {
-    window.clearTimeout(timer);
+    globalThis.clearTimeout(timer);
     if (externalSignal) {
       externalSignal.removeEventListener('abort', onExternalAbort);
     }
@@ -108,6 +109,35 @@ export async function apiRequest<T>(
 
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
+        const turnstileFlagged =
+          response.status === 403 &&
+          ((payload as { turnstileRequired?: boolean }).turnstileRequired === true ||
+            response.headers.get('x-turnstile-required') === 'true') &&
+          !headers['x-turnstile-token'];
+
+        if (turnstileFlagged) {
+          const baseMsg = (payload as { error?: string }).error;
+          const turnstileToken = await requestTurnstileToken(baseMsg);
+          const replayRes = await fetchWithTimeout(`${API_BASE}${path}`, {
+            ...options,
+            headers: {
+              ...headers,
+              'x-turnstile-token': turnstileToken,
+            },
+          });
+          const replayPayload = await replayRes.json().catch(() => ({}));
+          if (replayRes.ok) {
+            return replayPayload as T;
+          }
+          const replayRetry = parseRetryAfterSeconds(replayRes);
+          throw new ApiError(
+            replayRes.status,
+            (replayPayload as { error?: string }).error ||
+              `Request failed (${replayRes.status})`,
+            replayRetry
+          );
+        }
+
         const retryAfterSeconds = parseRetryAfterSeconds(response);
         const baseError =
           (payload as { error?: string }).error ||

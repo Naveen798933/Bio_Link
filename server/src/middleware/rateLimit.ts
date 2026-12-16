@@ -13,6 +13,10 @@ export function buildClientRateKey(req: Request): string {
   return `ip:${ip}`;
 }
 
+export function buildIpRateKey(req: Request): string {
+  return `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+}
+
 function createRateLimitHandler(windowMs: number, message: string) {
   const retrySeconds = Math.max(1, Math.ceil(windowMs / 1000));
   return (_req: Request, res: Response) => {
@@ -23,6 +27,23 @@ function createRateLimitHandler(windowMs: number, message: string) {
     });
   };
 }
+
+/**
+ * Fast pre-authentication IP flood guard mounted BEFORE `optionalAuth` so
+ * anonymous bursts or forged Bearer tokens never hammer Supabase Auth or Postgres.
+ */
+export const preAuthIpLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: buildIpRateKey,
+  skip: (req) => req.path === '/health' || req.path === '/api/health',
+  handler: createRateLimitHandler(
+    60 * 1000,
+    'Too many requests from this IP address. Please wait a minute before retrying.'
+  ),
+});
 
 export const standardApiLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -85,10 +106,52 @@ export const adminApiLimiter = rateLimit({
   ),
 });
 
+// ============================================================================
+// Adaptive Cloudflare Turnstile Verification
+// ============================================================================
+
+const BURST_WINDOW_MS = 30 * 1000;
+const PASS_TTL_MS = 5 * 60 * 1000;
+const MAX_TRACKER_KEYS = 2500;
+
+const suspiciousBurstTracker = new Map<
+  string,
+  { count: number; resetAt: number }
+>();
+const verifiedTurnstilePasses = new Map<string, number>();
+
+export function resetAdaptiveTurnstileState(): void {
+  suspiciousBurstTracker.clear();
+  verifiedTurnstilePasses.clear();
+}
+
+function getTurnstileBurstThreshold(): number {
+  const parsed = Number(process.env.TURNSTILE_BURST_THRESHOLD || 6);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 6;
+}
+
+function pruneBoundedMap<V>(map: Map<string, V>, isExpired: (v: V) => boolean) {
+  if (map.size < MAX_TRACKER_KEYS) return;
+  for (const [k, v] of map.entries()) {
+    if (isExpired(v)) map.delete(k);
+  }
+  if (map.size >= MAX_TRACKER_KEYS) {
+    const first = map.keys().next().value;
+    if (first) map.delete(first);
+  }
+}
+
+export function extractTurnstileToken(req: Request): string {
+  return String(
+    req.headers['x-turnstile-token'] ||
+      (req.body as { turnstileToken?: string } | undefined)?.turnstileToken ||
+      ''
+  ).trim();
+}
+
 /**
  * Server-side Cloudflare Turnstile token verification.
- * When TURNSTILE_SECRET_KEY is configured, adaptive/high-risk flows can require
- * `x-turnstile-token` or `body.turnstileToken`. Never trusts client-side alone.
+ * When TURNSTILE_SECRET_KEY is configured, verifies `token` against Cloudflare siteverify.
  */
 export async function verifyTurnstileToken(
   token: string,
@@ -136,6 +199,9 @@ export async function verifyTurnstileToken(
   }
 }
 
+/**
+ * Strict Turnstile guard (requires valid token whenever TURNSTILE_SECRET_KEY is set).
+ */
 export async function requireTurnstileIfConfigured(
   req: Request,
   res: Response,
@@ -146,23 +212,93 @@ export async function requireTurnstileIfConfigured(
     next();
     return;
   }
-  // Allow authenticated trusted admins or verified test runs cleanly
-  if (process.env.NODE_ENV === 'test') {
-    next();
-    return;
-  }
-  const token = String(
-    req.headers['x-turnstile-token'] ||
-      (req.body as { turnstileToken?: string } | undefined)?.turnstileToken ||
-      ''
-  ).trim();
+  const token = extractTurnstileToken(req);
   const verified = await verifyTurnstileToken(token, req.ip);
   if (!verified.success) {
+    res.setHeader('X-Turnstile-Required', 'true');
     res.status(403).json({
-      error: 'Security verification failed. Please complete the Cloudflare Turnstile check and try again.',
+      error:
+        'Security verification failed. Please complete the Cloudflare Turnstile check and try again.',
+      turnstileRequired: true,
       codes: verified.errorCodes,
     });
     return;
   }
+  next();
+}
+
+/**
+ * Adaptive Turnstile guard: normal legitimate traffic proceeds with zero CAPTCHA friction.
+ * Only enforces Turnstile challenge when a client exhibits suspicious high-frequency bursts
+ * (or when explicitly flagged) and `TURNSTILE_SECRET_KEY` is configured.
+ */
+export async function adaptiveTurnstileGuard(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  if (!secret) {
+    next();
+    return;
+  }
+
+  const key = buildClientRateKey(req);
+  const now = Date.now();
+  const existingPass = verifiedTurnstilePasses.get(key);
+  if (existingPass && existingPass > now) {
+    next();
+    return;
+  }
+
+  const forceChallengeInTest =
+    process.env.NODE_ENV === 'test' && req.headers['x-force-turnstile'] === '1';
+
+  const current = suspiciousBurstTracker.get(key);
+  const activeBucket =
+    current && current.resetAt > now
+      ? { count: current.count + 1, resetAt: current.resetAt }
+      : { count: 1, resetAt: now + BURST_WINDOW_MS };
+
+  pruneBoundedMap(suspiciousBurstTracker, (v) => v.resetAt <= now);
+  suspiciousBurstTracker.set(key, activeBucket);
+
+  const token = extractTurnstileToken(req);
+  const needsChallenge =
+    forceChallengeInTest ||
+    activeBucket.count > getTurnstileBurstThreshold() ||
+    token.length > 0;
+
+  if (!needsChallenge) {
+    next();
+    return;
+  }
+
+  if (!token) {
+    res.setHeader('X-Turnstile-Required', 'true');
+    res.status(403).json({
+      error:
+        'Unusual traffic pace detected. Please complete the quick Cloudflare Turnstile verification to continue.',
+      turnstileRequired: true,
+      codes: ['missing-input-response'],
+    });
+    return;
+  }
+
+  const verified = await verifyTurnstileToken(token, req.ip);
+  if (!verified.success) {
+    res.setHeader('X-Turnstile-Required', 'true');
+    res.status(403).json({
+      error:
+        'Security check could not be verified. Please retry the Cloudflare Turnstile verification.',
+      turnstileRequired: true,
+      codes: verified.errorCodes,
+    });
+    return;
+  }
+
+  pruneBoundedMap(verifiedTurnstilePasses, (exp) => exp <= now);
+  verifiedTurnstilePasses.set(key, now + PASS_TTL_MS);
+  suspiciousBurstTracker.delete(key);
   next();
 }

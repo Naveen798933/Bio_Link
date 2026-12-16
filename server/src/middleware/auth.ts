@@ -45,8 +45,20 @@ export async function optionalAuth(
       const displayName = String(
         req.headers['x-test-user-name'] || 'Test Student'
       );
-      await getRepository().getOrCreateProfile(testId, displayName, roles);
-      req.authUser = { id: testId, displayName, roles };
+      const identity = await getRepository().getAuthIdentity(
+        testId,
+        displayName,
+        roles
+      );
+      if (identity.accountStatus === 'suspended') {
+        next();
+        return;
+      }
+      req.authUser = {
+        id: testId,
+        displayName: identity.displayName,
+        roles: identity.roles,
+      };
       next();
       return;
     }
@@ -82,13 +94,13 @@ export async function optionalAuth(
       data.user.email?.split('@')[0] ||
       'Python Learner';
 
-    const profile = await getRepository().getOrCreateProfile(
+    const identity = await getRepository().getAuthIdentity(
       userId,
       displayName,
       ['student']
     );
 
-    if (profile.accountStatus === 'suspended') {
+    if (identity.accountStatus === 'suspended') {
       next();
       return;
     }
@@ -96,8 +108,8 @@ export async function optionalAuth(
     req.authUser = {
       id: userId,
       email: data.user.email,
-      displayName: profile.displayName || displayName,
-      roles: profile.roles.length > 0 ? profile.roles : ['student'],
+      displayName: identity.displayName || displayName,
+      roles: identity.roles.length > 0 ? identity.roles : ['student'],
     };
     next();
   } catch {

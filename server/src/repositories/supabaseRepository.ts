@@ -232,6 +232,74 @@ export class SupabasePlatformRepository implements PlatformRepository {
   // PROFILES, ROLES, PROGRESS & BOOKMARKS
   // --------------------------------------------------------------------------
 
+  async getAuthIdentity(
+    userId: string,
+    displayName = 'Python Learner',
+    defaultRoles: UserRole[] = ['student']
+  ) {
+    const db = getDb();
+    let [
+      { data: profileRow, error: pErr },
+      { data: roleRows },
+    ] = await Promise.all([
+      db
+        .from('profiles')
+        .select('id, display_name, account_status')
+        .eq('id', userId)
+        .maybeSingle(),
+      db.from('user_roles').select('role').eq('user_id', userId),
+    ]);
+
+    if (pErr) throw new Error(`getAuthIdentity failed: ${pErr.message}`);
+
+    if (!profileRow) {
+      await db.from('profiles').upsert(
+        { id: userId, display_name: displayName },
+        { onConflict: 'id', ignoreDuplicates: true }
+      );
+      if (defaultRoles.length > 0) {
+        await db.from('user_roles').upsert(
+          defaultRoles.map((role) => ({ user_id: userId, role })),
+          { onConflict: 'user_id,role', ignoreDuplicates: true }
+        );
+      }
+      await db.from('learning_streaks').upsert(
+        { user_id: userId, current_streak: 0, longest_streak: 0 },
+        { onConflict: 'user_id', ignoreDuplicates: true }
+      );
+
+      [
+        { data: profileRow, error: pErr },
+        { data: roleRows },
+      ] = await Promise.all([
+        db
+          .from('profiles')
+          .select('id, display_name, account_status')
+          .eq('id', userId)
+          .single(),
+        db.from('user_roles').select('role').eq('user_id', userId),
+      ]);
+      if (pErr || !profileRow) {
+        throw new Error(`getAuthIdentity provision failed: ${pErr?.message}`);
+      }
+    }
+
+    const roles: UserRole[] =
+      roleRows && roleRows.length > 0
+        ? roleRows.map((r) => r.role as UserRole)
+        : ['student'];
+
+    return {
+      id: String(profileRow.id),
+      displayName: String(profileRow.display_name || displayName),
+      roles,
+      accountStatus:
+        profileRow.account_status === 'suspended'
+          ? ('suspended' as const)
+          : ('active' as const),
+    };
+  }
+
   async getOrCreateProfile(
     userId: string,
     displayName = 'Python Learner',

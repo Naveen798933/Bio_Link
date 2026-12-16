@@ -5,9 +5,12 @@ interface CacheEntry<T> {
 
 export class TtlCache {
   private readonly store = new Map<string, CacheEntry<unknown>>();
+  private readonly inFlight = new Map<string, Promise<unknown>>();
   private readonly maxEntries: number;
+  private generation = 0;
   private hits = 0;
   private misses = 0;
+  private coalescedHits = 0;
 
   constructor(maxEntries = 250) {
     this.maxEntries = maxEntries;
@@ -25,22 +28,43 @@ export class TtlCache {
       return existing.value as T;
     }
 
-    this.misses += 1;
-    const fresh = await loader();
-    if (this.store.size >= this.maxEntries) {
-      for (const [k, v] of this.store.entries()) {
-        if (v.expiresAt <= now) this.store.delete(k);
-      }
-      if (this.store.size >= this.maxEntries) {
-        const oldestKey = this.store.keys().next().value;
-        if (oldestKey) this.store.delete(oldestKey);
-      }
+    const pending = this.inFlight.get(key);
+    if (pending) {
+      this.coalescedHits += 1;
+      return pending as Promise<T>;
     }
-    this.store.set(key, { value: fresh, expiresAt: now + ttlMs });
-    return fresh;
+
+    this.misses += 1;
+    const startGeneration = this.generation;
+    const promise = Promise.resolve()
+      .then(() => loader())
+      .then((fresh) => {
+        // Guard against writing stale reads if cache was invalidated while in flight
+        if (this.generation === startGeneration) {
+          const writeNow = Date.now();
+          if (this.store.size >= this.maxEntries) {
+            for (const [k, v] of this.store.entries()) {
+              if (v.expiresAt <= writeNow) this.store.delete(k);
+            }
+            if (this.store.size >= this.maxEntries) {
+              const oldestKey = this.store.keys().next().value;
+              if (oldestKey) this.store.delete(oldestKey);
+            }
+          }
+          this.store.set(key, { value: fresh, expiresAt: writeNow + ttlMs });
+        }
+        return fresh;
+      })
+      .finally(() => {
+        this.inFlight.delete(key);
+      });
+
+    this.inFlight.set(key, promise);
+    return promise;
   }
 
   invalidate(prefix?: string): void {
+    this.generation += 1;
     if (!prefix) {
       this.store.clear();
       return;
@@ -60,8 +84,10 @@ export class TtlCache {
     }
     return {
       activeEntries,
+      inFlightKeys: this.inFlight.size,
       hits: this.hits,
       misses: this.misses,
+      coalescedHits: this.coalescedHits,
     };
   }
 }
@@ -69,12 +95,13 @@ export class TtlCache {
 const sharedPublicCache = new TtlCache(250);
 
 function isCacheDisabled(): boolean {
+  if (process.env.DISABLE_PUBLIC_CACHE === 'false') return false;
   return process.env.NODE_ENV === 'test' || process.env.DISABLE_PUBLIC_CACHE === 'true';
 }
 
 /**
- * Lightweight bounded in-memory TTL cache strictly for public, unpersonalized endpoints.
- * Never store per-user responses or private tokens in this cache.
+ * Lightweight bounded in-memory TTL cache with concurrent request deduplication
+ * strictly for public, unpersonalized endpoints.
  */
 export async function getOrSetPublicCache<T>(
   key: string,

@@ -6,6 +6,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     chunkSizeWarningLimit: 600,
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        // Keep heavy Three.js out of initial mobile <link rel="modulepreload">;
+        // AmbientScene3D loads on demand only for non-low-perf WebGL desktops.
+        return deps.filter((dep) => !dep.includes('three-vendor'));
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {

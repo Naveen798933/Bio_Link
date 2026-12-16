@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { XP_CONFIG } from '../data/store.js';
 import { getRepository } from '../repositories/index.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { adaptiveTurnstileGuard } from '../middleware/rateLimit.js';
 import {
   sanitizeAttemptQuestionFromMap,
   selectRandomizedQuestions,
@@ -93,7 +94,7 @@ quizRouter.get('/', async (_req, res, next) => {
   }
 });
 
-quizRouter.post('/start', async (req, res, next) => {
+quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
   try {
     const repo = getRepository();
     const body = startQuizSchema.parse(req.body);

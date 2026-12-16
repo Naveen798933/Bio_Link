@@ -3,7 +3,11 @@ import { getRepository } from '../repositories/index.js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
-import { certificateLimiter, quizMutationLimiter } from '../middleware/rateLimit.js';
+import {
+  adaptiveTurnstileGuard,
+  certificateLimiter,
+  quizMutationLimiter,
+} from '../middleware/rateLimit.js';
 import { getOrSetPublicCache } from '../services/publicCache.js';
 import {
   renderCertificatePdfBuffer,
@@ -93,7 +97,12 @@ v3Router.get('/course/correction-requests', requireAuth, async (req, res, next) 
   }
 });
 
-v3Router.post('/course/correction-requests', requireAuth, async (req, res, next) => {
+v3Router.post(
+  '/course/correction-requests',
+  requireAuth,
+  certificateLimiter,
+  adaptiveTurnstileGuard,
+  async (req, res, next) => {
   try {
     const check = sanitizeCertificateName(String(req.body?.requestedName || ''));
     if (!check.valid) {
@@ -150,7 +159,12 @@ v3Router.get('/grand-test/eligibility', requireAuth, async (req, res, next) => {
   }
 });
 
-v3Router.post('/grand-test/start', quizMutationLimiter, requireAuth, async (req, res, next) => {
+v3Router.post(
+  '/grand-test/start',
+  quizMutationLimiter,
+  adaptiveTurnstileGuard,
+  requireAuth,
+  async (req, res, next) => {
   try {
     const attempt = await startGrandTestAttemptForUser(req.authUser!.id);
     const allQuestions = await getRepository().getQuestions({});
@@ -346,7 +360,11 @@ v3Router.post(
   }
 );
 
-v3Router.get('/v3/certificates/verify/:code', certificateLimiter, async (req, res, next) => {
+v3Router.get(
+  '/v3/certificates/verify/:code',
+  certificateLimiter,
+  adaptiveTurnstileGuard,
+  async (req, res, next) => {
   try {
     const repo = getRepository();
     const code = String(req.params.code);

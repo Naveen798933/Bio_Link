@@ -4,7 +4,10 @@ import { XP_CONFIG } from '../data/store.js';
 import { getRepository } from '../repositories/index.js';
 import { evaluateCodeAgainstTests } from '../grading/sandboxClient.js';
 import { HttpError } from '../middleware/errorHandler.js';
-import { codeExecutionLimiter } from '../middleware/rateLimit.js';
+import {
+  adaptiveTurnstileGuard,
+  codeExecutionLimiter,
+} from '../middleware/rateLimit.js';
 import { codeExecutionSchema } from '../validators/schemas.js';
 
 export const codingRouter = Router();
@@ -49,7 +52,11 @@ codingRouter.post('/run', codeExecutionLimiter, async (req, res, next) => {
   }
 });
 
-codingRouter.post('/submit', codeExecutionLimiter, async (req, res, next) => {
+codingRouter.post(
+  '/submit',
+  codeExecutionLimiter,
+  adaptiveTurnstileGuard,
+  async (req, res, next) => {
   try {
     const repo = getRepository();
     const body = codeExecutionSchema.parse(req.body);
