@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <radialGradient id="bgGlow1" cx="28%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#3776AB" stop-opacity="0.42" />
+      <stop offset="100%" stop-color="#050914" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bgGlow2" cx="76%" cy="72%" r="50%">
+      <stop offset="0%" stop-color="#FFD43B" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#050914" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="pillStroke" x1="120" y1="160" x2="1080" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.7" />
+      <stop offset="50%" stop-color="#3776AB" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#FFD43B" stop-opacity="0.7" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#050914" />
+  <rect width="1200" height="630" fill="url(#bgGlow1)" />
+  <rect width="1200" height="630" fill="url(#bgGlow2)" />
+  <rect x="96" y="135" width="1008" height="360" rx="180" fill="#0A1128" fill-opacity="0.75" stroke="url(#pillStroke)" stroke-width="2.5" />
+  <circle cx="290" cy="315" r="88" fill="#0F172A" stroke="#38BDF8" stroke-opacity="0.6" stroke-width="3" />
+  <text x="290" y="330" text-anchor="middle" fill="#FFD43B" font-family="system-ui, sans-serif" font-size="52" font-weight="700">PM</text>
+  <text x="425" y="292" fill="#F8FAFC" font-family="system-ui, sans-serif" font-size="68" font-weight="700" letter-spacing="3">PYTHON MAMA</text>
+  <text x="428" y="352" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="30" font-weight="600" letter-spacing="6">CODE. LEARN. GROW.</text>
+  <text x="428" y="408" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="22">100 Days of Python Notes • Tech Jobs &amp; Internships</text>
+</svg>

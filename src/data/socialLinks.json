@@ -1,0 +1,38 @@
+{
+  "instagram": {
+    "handle": "@_python_mama",
+    "url": "https://www.instagram.com/_python_mama/",
+    "latestPostUrl": "https://www.instagram.com/_python_mama/"
+  },
+  "youtube": {
+    "handle": "@python_mamaa",
+    "url": "https://youtube.com/@python_mamaa",
+    "latestVideoUrl": "https://youtube.com/@python_mamaa"
+  },
+  "share": {
+    "title": "Python Mama — Code. Learn. Grow.",
+    "text": "Learn Python from Zero to Advanced and discover tech jobs & internships on Python Mama!",
+    "url": "https://pythonmama.in"
+  },
+  "popups": {
+    "instagram": {
+      "title": "Learning Something New?",
+      "description": "Follow Python Mama for coding lessons, daily job updates and internship opportunities.",
+      "cta": "Follow on Instagram"
+    },
+    "youtube": {
+      "title": "Level Up Your Coding Skills!",
+      "description": "Subscribe to Python Mama and continue your programming journey.",
+      "cta": "Subscribe on YouTube"
+    },
+    "notes": {
+      "title": "Enjoying Our Free Notes?",
+      "description": "Follow Python Mama and share these notes with your friends."
+    },
+    "jobs": {
+      "title": "Don't Miss the Next Opportunity!",
+      "description": "Follow Python Mama for more job alerts and internship updates."
+    },
+    "commentPrompt": "Have a question? Comment on our latest relevant Instagram post or YouTube video."
+  }
+}

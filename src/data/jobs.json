@@ -1,0 +1,620 @@
+[
+  {
+    "id": "demo-amazon-sde",
+    "slug": "amazon-software-development-engineer-demo",
+    "companyId": "amazon",
+    "role": "Software Development Engineer",
+    "opportunityType": "job",
+    "location": "Bengaluru / Hyderabad, India",
+    "workMode": "Hybrid",
+    "experience": "0–2 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2024", "2025", "2026"],
+    "qualification": "B.E. / B.Tech / M.Tech in Computer Science or related field",
+    "branches": ["CSE", "IT", "ECE", "Related Engineering"],
+    "skills": ["Python", "Data Structures", "Algorithms", "System Design", "AWS"],
+    "preferredSkills": ["Distributed Systems", "REST APIs", "Linux"],
+    "description": "Illustrative preview role demonstrating how full-time software engineering opportunities appear on Python Mama. Verify live vacancies directly on Amazon's official careers portal.",
+    "responsibilities": [
+      "Design, develop, and maintain scalable backend services and APIs",
+      "Write clean, well-tested code in Python, Java, or C++",
+      "Collaborate with cross-functional engineering teams on system reliability"
+    ],
+    "requirements": [
+      "Strong foundation in Data Structures, Algorithms, and Problem Solving",
+      "Proficiency in at least one modern programming language such as Python",
+      "Understanding of databases and object-oriented design"
+    ],
+    "selectionProcess": [
+      "Online Coding Assessment",
+      "Technical Interviews (DSA & Design)",
+      "Bar Raiser / Leadership Principles Round"
+    ],
+    "additionalRequirements": [
+      "Illustrative demonstration listing — configure genuine job URLs in src/data/jobs.json"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Amazon Jobs (Official Portal)",
+    "sourceUrl": "https://www.amazon.jobs",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": true
+  },
+  {
+    "id": "demo-amazon-ba",
+    "slug": "amazon-business-analyst-demo",
+    "companyId": "amazon",
+    "role": "Business Analyst",
+    "opportunityType": "job",
+    "location": "Bengaluru, India",
+    "workMode": "Hybrid",
+    "experience": "0–2 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2024", "2025", "2026"],
+    "qualification": "Bachelor's degree in Quantitative, Engineering, or Business discipline",
+    "branches": ["All Branches"],
+    "skills": ["SQL", "Python", "Excel", "Data Visualization", "Analytics"],
+    "preferredSkills": ["QuickSight", "Tableau", "Statistical Modeling"],
+    "description": "Illustrative preview role showing analytics job presentation. Always check Amazon's official careers portal for current openings.",
+    "responsibilities": [
+      "Analyze operational datasets using SQL and Python to surface business insights",
+      "Build automated reporting dashboards for stakeholders",
+      "Partner with product and operations teams on KPI tracking"
+    ],
+    "requirements": [
+      "Strong SQL querying and analytical problem-solving skills",
+      "Familiarity with Python scripting for data cleaning and reporting"
+    ],
+    "selectionProcess": [
+      "SQL & Aptitude Assessment",
+      "Technical & Case Study Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Amazon Jobs (Official Portal)",
+    "sourceUrl": "https://www.amazon.jobs",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-amazon-sde-intern",
+    "slug": "amazon-sde-intern-demo",
+    "companyId": "amazon",
+    "role": "Software Development Engineer Intern",
+    "opportunityType": "internship",
+    "location": "Bengaluru / Chennai, India",
+    "workMode": "On-site",
+    "experience": "Students / Freshers",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2026", "2027"],
+    "qualification": "Currently pursuing B.Tech / B.E. / M.Tech / MCA",
+    "branches": ["CSE", "IT", "ECE"],
+    "skills": ["Python", "DSA", "OOP", "Git"],
+    "preferredSkills": ["Cloud Fundamentals", "Unit Testing"],
+    "description": "Illustrative internship preview card demonstrating student internship details on Python Mama.",
+    "responsibilities": [
+      "Work alongside senior engineers on production microservices",
+      "Implement features with automated tests and code reviews"
+    ],
+    "requirements": [
+      "Currently enrolled in an accredited Computer Science or engineering degree",
+      "Hands-on coding experience in Python, Java, or C++"
+    ],
+    "selectionProcess": [
+      "Online Coding Test",
+      "Technical Interview"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Amazon Jobs (Official Portal)",
+    "sourceUrl": "https://www.amazon.jobs",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": true
+  },
+  {
+    "id": "demo-amazon-da-intern",
+    "slug": "amazon-data-analyst-intern-demo",
+    "companyId": "amazon",
+    "role": "Data Analyst Intern",
+    "opportunityType": "internship",
+    "location": "Hyderabad, India",
+    "workMode": "Hybrid",
+    "experience": "Students / Freshers",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2026", "2027"],
+    "qualification": "Pursuing Bachelor's or Master's in Data Science, CS, or Analytics",
+    "branches": ["CSE", "IT", "Data Science", "Mathematics"],
+    "skills": ["Python", "SQL", "Pandas", "Excel"],
+    "preferredSkills": ["Data Storytelling", "Statistics"],
+    "description": "Illustrative internship preview card for aspiring data analysts.",
+    "responsibilities": [
+      "Clean and analyze structured datasets using Python and SQL",
+      "Support reporting automation for operations metrics"
+    ],
+    "requirements": [
+      "Working knowledge of SQL and Python data libraries",
+      "Strong analytical communication skills"
+    ],
+    "selectionProcess": [
+      "Analytics Screening",
+      "Technical Discussion"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Amazon Jobs (Official Portal)",
+    "sourceUrl": "https://www.amazon.jobs",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-google-swe",
+    "slug": "google-software-engineer-demo",
+    "companyId": "google",
+    "role": "Software Engineer, Early Career",
+    "opportunityType": "job",
+    "location": "Bengaluru / Hyderabad, India",
+    "workMode": "Hybrid",
+    "experience": "0–2 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2025", "2026"],
+    "qualification": "Bachelor's degree or equivalent practical experience",
+    "branches": ["CSE", "IT", "ECE", "All Technical Streams"],
+    "skills": ["Python", "Algorithms", "Data Structures", "Distributed Systems"],
+    "description": "Illustrative preview card for early-career software engineering roles. Check Google Careers for genuine live openings.",
+    "responsibilities": [
+      "Build scalable services powering consumer and cloud platforms",
+      "Write clean, modular code and collaborate through design reviews"
+    ],
+    "requirements": [
+      "Proficiency in Python, C++, Go, or Java",
+      "Solid understanding of algorithms and software engineering fundamentals"
+    ],
+    "selectionProcess": [
+      "Online Coding Challenge",
+      "Algorithmic & Googleyness Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Google Careers",
+    "sourceUrl": "https://www.google.com/about/careers/applications/",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": true
+  },
+  {
+    "id": "demo-google-step-intern",
+    "slug": "google-software-engineering-intern-demo",
+    "companyId": "google",
+    "role": "Software Engineering Intern",
+    "opportunityType": "internship",
+    "location": "Bengaluru, India",
+    "workMode": "On-site",
+    "experience": "Students",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2026", "2027"],
+    "qualification": "Currently enrolled in B.Tech / B.E. / Dual Degree",
+    "branches": ["CSE", "IT", "ECE"],
+    "skills": ["Python", "DSA", "Problem Solving"],
+    "description": "Illustrative student internship preview card.",
+    "responsibilities": [
+      "Contribute to production engineering projects with mentorship",
+      "Write unit tests and technical documentation"
+    ],
+    "requirements": [
+      "Experience coding in Python, C++, or Java",
+      "Strong academic fundamentals in data structures"
+    ],
+    "selectionProcess": [
+      "Resume Screening",
+      "Technical Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Google Careers",
+    "sourceUrl": "https://www.google.com/about/careers/applications/",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-microsoft-swe",
+    "slug": "microsoft-software-engineer-demo",
+    "companyId": "microsoft",
+    "role": "Software Engineer",
+    "opportunityType": "job",
+    "location": "Hyderabad / Noida, India",
+    "workMode": "Hybrid",
+    "experience": "0–3 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2024", "2025", "2026"],
+    "qualification": "B.Tech / M.Tech / MCA in Computer Science or equivalent",
+    "branches": ["CSE", "IT", "ECE"],
+    "skills": ["Python", "TypeScript", "Azure", "System Design"],
+    "description": "Illustrative preview card demonstrating Microsoft software role formatting.",
+    "responsibilities": [
+      "Architect and deliver cloud-native services on Azure",
+      "Collaborate with product managers and designers on user-facing workflows"
+    ],
+    "requirements": [
+      "Solid coding skills in Python, C#, or TypeScript",
+      "Understanding of cloud architectures and APIs"
+    ],
+    "selectionProcess": [
+      "Online Assessment",
+      "Technical & Design Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Microsoft Careers",
+    "sourceUrl": "https://careers.microsoft.com",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": true
+  },
+  {
+    "id": "demo-microsoft-intern",
+    "slug": "microsoft-swe-intern-demo",
+    "companyId": "microsoft",
+    "role": "Software Engineering Intern",
+    "opportunityType": "internship",
+    "location": "Remote / Hyderabad",
+    "workMode": "Remote",
+    "experience": "Students",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2026", "2027"],
+    "qualification": "Pursuing B.E. / B.Tech / M.Tech",
+    "branches": ["CSE", "IT", "ECE"],
+    "skills": ["Python", "DSA", "Git", "APIs"],
+    "description": "Illustrative remote-capable internship preview card.",
+    "responsibilities": [
+      "Build and test engineering prototypes with a mentorship team"
+    ],
+    "requirements": [
+      "Strong problem-solving foundation and Python/C++ fluency"
+    ],
+    "selectionProcess": [
+      "Coding Assessment",
+      "Technical Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Microsoft Careers",
+    "sourceUrl": "https://careers.microsoft.com",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-deloitte-analyst",
+    "slug": "deloitte-technology-analyst-demo",
+    "companyId": "deloitte",
+    "role": "Analyst — Technology & Cloud",
+    "opportunityType": "job",
+    "location": "Hyderabad / Bengaluru / Mumbai",
+    "workMode": "Hybrid",
+    "experience": "0–2 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2025", "2026"],
+    "qualification": "B.Tech / B.E. / MCA",
+    "branches": ["All Engineering Branches"],
+    "skills": ["Python", "SQL", "Cloud Basics", "Communication"],
+    "description": "Illustrative consulting & technology analyst preview card.",
+    "responsibilities": [
+      "Support enterprise cloud transformation and Python automation engagements"
+    ],
+    "requirements": [
+      "Analytical mindset with Python or SQL programming skills"
+    ],
+    "selectionProcess": [
+      "Aptitude & Coding Test",
+      "Technical + HR Interview"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Deloitte Careers",
+    "sourceUrl": "https://www2.deloitte.com/global/en/careers/job-search.html",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-accenture-ase",
+    "slug": "accenture-associate-software-engineer-demo",
+    "companyId": "accenture",
+    "role": "Associate Software Engineer",
+    "opportunityType": "job",
+    "location": "Pan India",
+    "workMode": "Hybrid",
+    "experience": "0–1 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2024", "2025", "2026"],
+    "qualification": "B.E. / B.Tech / M.E. / M.Tech / MCA",
+    "branches": ["All Streams"],
+    "skills": ["Python", "Java", "SQL", "SDLC"],
+    "description": "Illustrative entry-level engineering role preview card.",
+    "responsibilities": [
+      "Develop, test, and support enterprise software applications"
+    ],
+    "requirements": [
+      "Strong fundamentals in programming, SQL, and logical reasoning"
+    ],
+    "selectionProcess": [
+      "Cognitive & Technical Assessment",
+      "Coding Round",
+      "Interview"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Accenture Careers",
+    "sourceUrl": "https://www.accenture.com/in-en/careers",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-siemens-python",
+    "slug": "siemens-python-automation-engineer-demo",
+    "companyId": "siemens",
+    "role": "Python Software Engineer (Industrial IoT)",
+    "opportunityType": "job",
+    "location": "Bengaluru / Pune, India",
+    "workMode": "Hybrid",
+    "experience": "1–3 Years",
+    "isFresherEligible": false,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2022", "2023", "2024"],
+    "qualification": "B.E. / B.Tech in CS, ECE, or Electrical",
+    "branches": ["CSE", "ECE", "EEE"],
+    "skills": ["Python", "FastAPI", "Docker", "MQTT", "Linux"],
+    "description": "Illustrative experienced Python engineering role preview card.",
+    "responsibilities": [
+      "Build industrial telemetry ingestion pipelines and Python automation tools"
+    ],
+    "requirements": [
+      "1+ year building production Python services and containerized apps"
+    ],
+    "selectionProcess": [
+      "Technical Screening",
+      "System & Code Walkthrough"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Siemens Careers",
+    "sourceUrl": "https://www.siemens.com/global/en/company/jobs.html",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-jio-sde",
+    "slug": "jio-graduate-engineer-trainee-demo",
+    "companyId": "jio",
+    "role": "Graduate Engineer Trainee (Python & Backend)",
+    "opportunityType": "job",
+    "location": "Navi Mumbai / Bengaluru",
+    "workMode": "On-site",
+    "experience": "0–1 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2025", "2026"],
+    "qualification": "B.E. / B.Tech in CS, IT, or Electronics",
+    "branches": ["CSE", "IT", "ECE"],
+    "skills": ["Python", "REST APIs", "MySQL", "Linux"],
+    "description": "Illustrative graduate trainee role preview card.",
+    "responsibilities": [
+      "Assist in developing scalable backend APIs for digital services"
+    ],
+    "requirements": [
+      "Hands-on Python programming knowledge and database fundamentals"
+    ],
+    "selectionProcess": [
+      "Online Assessment",
+      "Technical & HR Rounds"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Jio Careers",
+    "sourceUrl": "https://careers.jio.com",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-phonepe-intern",
+    "slug": "phonepe-software-intern-demo",
+    "companyId": "phonepe",
+    "role": "Backend Engineering Intern",
+    "opportunityType": "internship",
+    "location": "Bengaluru, India",
+    "workMode": "On-site",
+    "experience": "Students / Freshers",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2026", "2027"],
+    "qualification": "Final / Pre-final year Engineering student",
+    "branches": ["CSE", "IT"],
+    "skills": ["Python", "Java", "Data Structures", "SQL"],
+    "description": "Illustrative fintech internship preview card.",
+    "responsibilities": [
+      "Work on high-throughput fintech backend tooling and automated testing"
+    ],
+    "requirements": [
+      "Strong DSA fundamentals and practical API development experience"
+    ],
+    "selectionProcess": [
+      "Coding Challenge",
+      "Engineering Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "PhonePe Careers",
+    "sourceUrl": "https://www.phonepe.com/careers/",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-infosys-sp",
+    "slug": "infosys-specialist-programmer-demo",
+    "companyId": "infosys",
+    "role": "Specialist Programmer",
+    "opportunityType": "job",
+    "location": "Bengaluru / Pune / Mysuru",
+    "workMode": "Hybrid",
+    "experience": "0–2 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2025", "2026"],
+    "qualification": "B.E. / B.Tech / M.Tech / MCA",
+    "branches": ["CSE", "IT", "All Engineering"],
+    "skills": ["Python", "DSA", "Full-Stack", "Cloud"],
+    "description": "Illustrative specialist engineering preview card.",
+    "responsibilities": [
+      "Build full-stack and Python-driven enterprise modules"
+    ],
+    "requirements": [
+      "Strong competitive coding and software engineering aptitude"
+    ],
+    "selectionProcess": [
+      "HackWithInfy / Coding Test",
+      "Technical Interview"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Infosys Careers",
+    "sourceUrl": "https://www.infosys.com/careers/",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-tcs-prime",
+    "slug": "tcs-digital-python-developer-demo",
+    "companyId": "tcs",
+    "role": "Python Developer (Digital / Prime)",
+    "opportunityType": "job",
+    "location": "Pan India",
+    "workMode": "On-site",
+    "experience": "0–2 Years",
+    "isFresherEligible": true,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2025", "2026"],
+    "qualification": "B.E. / B.Tech / M.E. / M.Tech / MCA / M.Sc",
+    "branches": ["All Streams"],
+    "skills": ["Python", "SQL", "Data Engineering", "APIs"],
+    "description": "Illustrative TCS career preview card.",
+    "responsibilities": [
+      "Implement Python automation scripts and data integration pipelines"
+    ],
+    "requirements": [
+      "Solid programming fundamentals in Python and SQL"
+    ],
+    "selectionProcess": [
+      "NQT Assessment",
+      "Technical & Managerial Interview"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "TCS NextStep / Careers",
+    "sourceUrl": "https://www.tcs.com/careers",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  },
+  {
+    "id": "demo-rockwell-automation",
+    "slug": "rockwell-automation-software-engineer-demo",
+    "companyId": "rockwell-automation",
+    "role": "Software Test & Automation Engineer (Python)",
+    "opportunityType": "job",
+    "location": "Pune / Noida, India",
+    "workMode": "Hybrid",
+    "experience": "1–3 Years",
+    "isFresherEligible": false,
+    "employmentType": "Full-Time",
+    "salary": null,
+    "stipend": null,
+    "eligibleBatches": ["2022", "2023", "2024"],
+    "qualification": "B.E. / B.Tech in Computer Science, Electronics, or Instrumentation",
+    "branches": ["CSE", "ECE", "E&I"],
+    "skills": ["Python", "PyTest", "CI/CD", "Automation"],
+    "description": "Illustrative industrial automation software role preview card.",
+    "responsibilities": [
+      "Develop Python-based automated verification suites for industrial control systems"
+    ],
+    "requirements": [
+      "Hands-on Python test automation experience with PyTest or similar frameworks"
+    ],
+    "selectionProcess": [
+      "Technical Assessment",
+      "Panel Interviews"
+    ],
+    "applyUrl": null,
+    "applicationPlatform": "Rockwell Automation Careers",
+    "sourceUrl": "https://www.rockwellautomation.com/en-us/company/careers.html",
+    "postedDate": null,
+    "expiryDate": null,
+    "lastVerifiedAt": null,
+    "status": "demo_preview",
+    "featured": false
+  }
+]

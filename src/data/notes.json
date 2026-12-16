@@ -1,0 +1,313 @@
+[
+  {
+    "id": "day-01",
+    "day": 1,
+    "title": "Introduction to Python",
+    "description": "What Python is, why developers love it, and where it powers real-world AI, web, and automation systems.",
+    "summary": "Python is a high-level, interpreted, general-purpose programming language designed for readability and rapid development. Created by Guido van Rossum, it powers web backends, data science, artificial intelligence, scripting, and automation.",
+    "keyTakeaways": [
+      "Readable, English-like syntax reduces boilerplate code",
+      "Interpreted execution makes testing and debugging fast",
+      "Massive ecosystem across AI/ML, backend APIs, and automation",
+      "Cross-platform compatibility across Windows, macOS, and Linux"
+    ],
+    "codeSnippet": {
+      "title": "Python readability at a glance",
+      "code": "languages = [\"Python\", \"Java\", \"C\"]\nfor lang in languages:\n    print(f\"Learning {lang} with Python Mama!\")",
+      "output": "Learning Python with Python Mama!\nLearning Java with Python Mama!\nLearning C with Python Mama!"
+    },
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": "2026-01-01",
+    "status": "published",
+    "tags": ["fundamentals", "overview", "beginner"]
+  },
+  {
+    "id": "day-02",
+    "day": 2,
+    "title": "Python Installation & VS Code Setup",
+    "description": "Step-by-step installation of Python 3, PATH setup, and configuring VS Code with the Python extension.",
+    "summary": "Setting up a clean coding environment ensures smooth execution. Install Python 3 from python.org, verify it in your terminal, and configure Visual Studio Code with the official Microsoft Python extension.",
+    "keyTakeaways": [
+      "Check 'Add Python to PATH' during Windows installation",
+      "Verify installation using python --version or python3 --version",
+      "Install VS Code and add the Python extension for IntelliSense",
+      "Run scripts cleanly from the integrated VS Code terminal"
+    ],
+    "codeSnippet": {
+      "title": "Verify your Python installation in terminal",
+      "code": "# Run in terminal / command prompt\npython --version\n# or on macOS / Linux\npython3 --version",
+      "output": "Python 3.13.0"
+    },
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": "2026-01-02",
+    "status": "published",
+    "tags": ["setup", "vscode", "environment"]
+  },
+  {
+    "id": "day-03",
+    "day": 3,
+    "title": "First Program: Hello World",
+    "description": "Write and execute your very first Python script using the built-in print() function.",
+    "summary": "Every programming journey begins with outputting text to the console. Python's print() function displays strings, numbers, and evaluated expressions in a single line.",
+    "keyTakeaways": [
+      "Save Python files with the .py extension (e.g., hello.py)",
+      "Use print() with single or double quotes for text",
+      "Python executes instructions sequentially from top to bottom"
+    ],
+    "codeSnippet": {
+      "title": "hello.py",
+      "code": "print(\"Hello, World!\")\nprint(\"Welcome to Python Mama — Code. Learn. Grow.\")",
+      "output": "Hello, World!\nWelcome to Python Mama — Code. Learn. Grow."
+    },
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": "2026-01-03",
+    "status": "published",
+    "tags": ["hello-world", "print", "beginner"]
+  },
+  {
+    "id": "day-04",
+    "day": 4,
+    "title": "Variables",
+    "description": "Learn how Python stores data in memory using dynamic variables and clean naming conventions.",
+    "summary": "Variables act as labeled containers for data values. Python uses dynamic typing, meaning you do not need to declare a variable type explicitly before assigning a value.",
+    "keyTakeaways": [
+      "Variable names start with a letter or underscore, never a digit",
+      "Python variables are case-sensitive (age and Age are different)",
+      "Use snake_case (e.g., user_name) per PEP 8 style guidelines"
+    ],
+    "codeSnippet": {
+      "title": "Creating and reassigning variables",
+      "code": "brand_name = \"Python Mama\"\nday_number = 4\nis_beginner_friendly = True\nprint(brand_name, day_number, is_beginner_friendly)",
+      "output": "Python Mama 4 True"
+    },
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["variables", "memory", "pep8"]
+  },
+  {
+    "id": "day-05",
+    "day": 5,
+    "title": "Data Types",
+    "description": "Understand core Python data types including int, float, str, bool, and inspecting types with type().",
+    "summary": "Data types define what operations can be performed on a value. Mastering integers, floats, strings, and booleans lays the groundwork for collections and algorithms.",
+    "keyTakeaways": [
+      "int for whole numbers, float for decimal numbers",
+      "str for text sequences, bool for True or False",
+      "Inspect any value's type at runtime with type(value)"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["data-types", "int", "str", "bool"]
+  },
+  {
+    "id": "day-06",
+    "day": 6,
+    "title": "Type Conversion",
+    "description": "Convert values safely between strings, integers, and floats using implicit and explicit casting.",
+    "summary": "Type conversion lets you transform one data type into another using built-in functions like int(), float(), str(), and bool().",
+    "keyTakeaways": [
+      "Implicit conversion happens automatically in safe numeric expressions",
+      "Explicit casting uses int(), float(), str(), and bool()",
+      "Handle invalid string-to-number casts carefully"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["casting", "conversion", "types"]
+  },
+  {
+    "id": "day-07",
+    "day": 7,
+    "title": "Input & Output",
+    "description": "Build interactive CLI programs using input() and formatted print() options like sep and end.",
+    "summary": "Interactive programs accept user input via input(), which always returns a string, and format output cleanly with print() arguments.",
+    "keyTakeaways": [
+      "input() pauses execution and returns user text as a str",
+      "Combine int(input()) when reading numeric user input",
+      "Customize print() output with sep and end parameters"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["input", "output", "cli"]
+  },
+  {
+    "id": "day-08",
+    "day": 8,
+    "title": "Comments & Indentation",
+    "description": "Write maintainable Python code with single-line comments, docstrings, and proper 4-space indentation.",
+    "summary": "Unlike languages that use curly braces, Python defines code blocks through indentation. Clean comments explain why code exists.",
+    "keyTakeaways": [
+      "Use # for single-line comments ignored by the interpreter",
+      "Standard indentation is 4 spaces per block level",
+      "Consistent indentation prevents IndentationError"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["comments", "indentation", "clean-code"]
+  },
+  {
+    "id": "day-09",
+    "day": 9,
+    "title": "Arithmetic Operators",
+    "description": "Perform mathematical calculations with +, -, *, /, //, %, and ** exponentiation.",
+    "summary": "Python supports standard arithmetic plus floor division (//), modulo remainder (%), and exponentiation (**) out of the box.",
+    "keyTakeaways": [
+      "/ always returns a float, while // performs floor division",
+      "% returns the remainder, ideal for even/odd checks",
+      "** computes powers, following standard operator precedence"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["operators", "math", "arithmetic"]
+  },
+  {
+    "id": "day-10",
+    "day": 10,
+    "title": "Comparison Operators",
+    "description": "Compare values and build conditional logic using ==, !=, >, <, >=, and <=.",
+    "summary": "Comparison operators evaluate two operands and return a boolean (True or False), powering decision-making statements.",
+    "keyTakeaways": [
+      "Use == for equality checks and = for assignment",
+      "Python supports chained comparisons like 10 < x < 20",
+      "All comparisons return a bool result"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["operators", "comparison", "boolean"]
+  },
+  {
+    "id": "day-11",
+    "day": 11,
+    "title": "Logical Operators",
+    "description": "Combine multiple conditions cleanly using and, or, and not with short-circuit evaluation.",
+    "summary": "Logical operators combine boolean expressions so programs can check compound conditions accurately and efficiently.",
+    "keyTakeaways": [
+      "and requires all conditions to be True",
+      "or succeeds if at least one condition is True",
+      "not inverts a boolean value"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["operators", "logic", "conditions"]
+  },
+  {
+    "id": "day-12",
+    "day": 12,
+    "title": "Assignment Operators",
+    "description": "Update variables concisely using compound assignments like +=, -=, *=, /=, and //=.",
+    "summary": "Compound assignment operators modify a variable in place with shorter, cleaner syntax.",
+    "keyTakeaways": [
+      "score += 10 is shorthand for score = score + 10",
+      "Works across arithmetic operators (+=, -=, *=, /=, %=)",
+      "Improves readability in counters and loops"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["operators", "assignment", "shorthand"]
+  },
+  {
+    "id": "day-13",
+    "day": 13,
+    "title": "Membership & Identity Operators",
+    "description": "Check sequence membership with in / not in and object identity with is / is not.",
+    "summary": "Membership operators check whether an element exists inside a sequence, while identity operators compare memory references.",
+    "keyTakeaways": [
+      "Use in and not in to search inside strings, lists, and sets",
+      "Use is None instead of == None in idiomatic Python",
+      "== checks value equality; is checks object identity"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["operators", "membership", "identity"]
+  },
+  {
+    "id": "day-14",
+    "day": 14,
+    "title": "Strings",
+    "description": "Work with text sequences, multiline strings, escape characters, and string immutability.",
+    "summary": "Strings are immutable sequences of Unicode characters. Learn single, double, and triple-quoted strings along with escape sequences.",
+    "keyTakeaways": [
+      "Strings in Python are immutable once created",
+      "Triple quotes (''' or \"\"\") create multiline strings",
+      "Escape characters like \\n and \\t format text output"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["strings", "text", "immutability"]
+  },
+  {
+    "id": "day-15",
+    "day": 15,
+    "title": "String Indexing & Slicing",
+    "description": "Extract characters and substrings precisely using zero-based indexing, negative indices, and [start:stop:step].",
+    "summary": "Python's slice notation makes extracting substrings, reversing strings, and stepping through characters effortless.",
+    "keyTakeaways": [
+      "Positive indices start at 0 from the left; -1 starts from the end",
+      "Slice syntax s[start:stop:step] excludes the stop index",
+      "s[::-1] reverses a string cleanly"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["strings", "indexing", "slicing"]
+  },
+  {
+    "id": "day-16",
+    "day": 16,
+    "title": "String Methods",
+    "description": "Transform, clean, search, and split text with upper(), strip(), replace(), split(), and join().",
+    "summary": "Python ships with powerful built-in string methods that return transformed strings without mutating the original.",
+    "keyTakeaways": [
+      "strip(), lstrip(), and rstrip() remove whitespace cleanly",
+      "split() breaks text into a list; join() combines items back",
+      "find(), count(), startswith(), and replace() simplify parsing"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["strings", "methods", "parsing"]
+  },
+  {
+    "id": "day-17",
+    "day": 17,
+    "title": "String Formatting & F-Strings",
+    "description": "Format dynamic text, decimals, and alignment cleanly using modern Python f-strings.",
+    "summary": "F-strings (formatted string literals) evaluate expressions directly inside curly braces, providing fast, readable output formatting.",
+    "keyTakeaways": [
+      "Prefix strings with f\"...\" and embed variables inside { }",
+      "Format decimals cleanly with {value:.2f}",
+      "Supports inline expressions and alignment specifiers"
+    ],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": null,
+    "status": "coming_soon",
+    "tags": ["strings", "f-strings", "formatting"]
+  }
+]

@@ -1,0 +1,145 @@
+import type { HomepageSectionItem, PrimaryNavItem } from '../types/content';
+
+export const primaryNavigation: PrimaryNavItem[] = [
+  { id: 'home', label: 'Home', route: '/', icon: 'home' },
+  { id: 'notes', label: 'Notes', route: '/notes', icon: 'book' },
+  { id: 'careers', label: 'Careers', route: '/careers', icon: 'briefcase' },
+  { id: 'saved', label: 'Saved', route: '/saved', icon: 'bookmark' },
+];
+
+export const footerNavigation = [
+  { label: 'About', route: '/about' },
+  { label: 'Privacy', route: '/privacy' },
+  { label: 'Disclaimer', route: '/disclaimer' },
+];
+
+/**
+ * Extensible homepage navigation cards.
+ * Initially only "Python Notes" and "Jobs & Internships" are enabled.
+ * Enable any future section below without redesigning the homepage.
+ */
+export const homepageSections: HomepageSectionItem[] = [
+  {
+    id: 'python-notes',
+    title: 'Python Notes',
+    subtitle: 'Learn Python from Zero to Advanced.',
+    cta: 'Explore Notes',
+    route: '/notes',
+    icon: 'code',
+    accent: 'blue',
+    enabled: true,
+    badge: '100 Days Series',
+  },
+  {
+    id: 'jobs-internships',
+    title: 'Jobs & Internships',
+    subtitle: 'Discover career opportunities.',
+    cta: 'Explore Opportunities',
+    route: '/careers',
+    icon: 'briefcase',
+    accent: 'yellow',
+    enabled: true,
+    badge: 'Tech Careers',
+  },
+  // Future extensible sections (set enabled: true when ready)
+  {
+    id: 'java-notes',
+    title: 'Java Notes',
+    subtitle: 'Master object-oriented programming and backend fundamentals.',
+    cta: 'Explore Java',
+    route: '/notes',
+    icon: 'coffee',
+    accent: 'yellow',
+    enabled: false,
+  },
+  {
+    id: 'c-notes',
+    title: 'C Programming Notes',
+    subtitle: 'Build strong core logic, pointers, and memory fundamentals.',
+    cta: 'Explore C',
+    route: '/notes',
+    icon: 'terminal',
+    accent: 'blue',
+    enabled: false,
+  },
+  {
+    id: 'js-notes',
+    title: 'JavaScript Notes',
+    subtitle: 'Modern ES6+, DOM mastery, and async web development.',
+    cta: 'Explore JS',
+    route: '/notes',
+    icon: 'sparkles',
+    accent: 'yellow',
+    enabled: false,
+  },
+  {
+    id: 'interview-prep',
+    title: 'Interview Preparation',
+    subtitle: 'DSA patterns, HR questions, and technical round guides.',
+    cta: 'Start Prep',
+    route: '/careers',
+    icon: 'help-circle',
+    accent: 'blue',
+    enabled: false,
+  },
+  {
+    id: 'daily-quizzes',
+    title: 'Daily Quizzes',
+    subtitle: 'Quick 60-second coding checks to sharpen your basics.',
+    cta: 'Take Quiz',
+    route: '/notes',
+    icon: 'zap',
+    accent: 'yellow',
+    enabled: false,
+  },
+  {
+    id: 'coding-challenges',
+    title: 'Coding Challenges',
+    subtitle: 'Hands-on problem statements from beginner to intermediate.',
+    cta: 'Solve Challenges',
+    route: '/notes',
+    icon: 'code',
+    accent: 'blue',
+    enabled: false,
+  },
+  {
+    id: 'resume-templates',
+    title: 'Resume Templates',
+    subtitle: 'ATS-friendly templates tailored for freshers and interns.',
+    cta: 'View Templates',
+    route: '/careers',
+    icon: 'file-text',
+    accent: 'yellow',
+    enabled: false,
+  },
+  {
+    id: 'free-courses',
+    title: 'Free Courses',
+    subtitle: 'Curated structured learning playlists from Python Mama.',
+    cta: 'Browse Courses',
+    route: '/notes',
+    icon: 'graduation-cap',
+    accent: 'blue',
+    enabled: false,
+  },
+  {
+    id: 'certificates',
+    title: 'Certificates',
+    subtitle: 'Track milestones and verified skill assessments.',
+    cta: 'View Certificates',
+    route: '/notes',
+    icon: 'award',
+    accent: 'yellow',
+    enabled: false,
+  },
+  {
+    id: 'project-ideas',
+    title: 'Project Ideas',
+    subtitle: 'Portfolio-ready Python projects with step-by-step blueprints.',
+    cta: 'Explore Projects',
+    route: '/notes',
+    icon: 'folder-git',
+    accent: 'blue',
+    enabled: false,
+  },
+];
