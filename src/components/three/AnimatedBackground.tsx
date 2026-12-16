@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { useLowPerformanceMode } from '../../hooks/useLowPerformanceMode';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useTabVisibility } from '../../hooks/useTabVisibility';
@@ -17,20 +17,37 @@ export function AnimatedBackground() {
   const reducedMotion = useReducedMotion();
   const { isLowPerf, canUseWebGL } = useLowPerformanceMode();
   const isTabVisible = useTabVisibility();
-  const [cursor, setCursor] = useState({ x: 50, y: 28 });
+  const spotlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (reducedMotion || isLowPerf) return;
     if (typeof window === 'undefined' || window.innerWidth < 768) return;
 
+    let rafId = 0;
+    let nextX = 50;
+    let nextY = 28;
+
+    const applyPosition = () => {
+      rafId = 0;
+      if (spotlightRef.current) {
+        spotlightRef.current.style.setProperty('--pm-cursor-x', `${nextX}%`);
+        spotlightRef.current.style.setProperty('--pm-cursor-y', `${nextY}%`);
+      }
+    };
+
     const handlePointerMove = (event: PointerEvent) => {
-      const x = (event.clientX / window.innerWidth) * 100;
-      const y = (event.clientY / window.innerHeight) * 100;
-      setCursor({ x, y });
+      nextX = (event.clientX / window.innerWidth) * 100;
+      nextY = (event.clientY / window.innerHeight) * 100;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(applyPosition);
+      }
     };
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
-    return () => window.removeEventListener('pointermove', handlePointerMove);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [reducedMotion, isLowPerf]);
 
   const shouldRender3D = !reducedMotion && !isLowPerf && canUseWebGL;
@@ -49,12 +66,14 @@ export function AnimatedBackground() {
         }}
       />
 
-      {/* Desktop cursor-reactive subtle ambient illumination */}
+      {/* Desktop cursor-reactive subtle ambient illumination (zero React re-renders) */}
       {!reducedMotion && !isLowPerf && (
         <div
+          ref={spotlightRef}
           className="hidden md:block absolute inset-0 transition-opacity duration-500"
           style={{
-            background: `radial-gradient(520px circle at ${cursor.x}% ${cursor.y}%, rgba(56, 189, 248, 0.11), transparent 60%)`,
+            background:
+              'radial-gradient(520px circle at var(--pm-cursor-x, 50%) var(--pm-cursor-y, 28%), rgba(56, 189, 248, 0.11), transparent 60%)',
           }}
         />
       )}

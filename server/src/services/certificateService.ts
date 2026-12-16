@@ -4,6 +4,7 @@ import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import sharp from 'sharp';
+import { certificateRenderSemaphore } from './concurrencyGuard.js';
 import type {
   BadgeTier,
   CertificateIssuanceType,
@@ -187,6 +188,7 @@ export async function renderCertificatePngBuffer(params: {
   overlayConfig?: CertificateOverlayConfig;
   templatePath?: string;
 }): Promise<Buffer> {
+  return certificateRenderSemaphore.run(async () => {
   const root = resolveWorkspaceRoot();
   const tplPath =
     params.templatePath ??
@@ -315,13 +317,16 @@ export async function renderCertificatePngBuffer(params: {
     ])
     .png({ compressionLevel: 9 })
     .toBuffer();
+  });
 }
 
 export async function renderCertificatePdfBuffer(
   pngBuffer: Buffer,
   meta?: { title?: string; subject?: string }
 ): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
+  return certificateRenderSemaphore.run(
+    () =>
+      new Promise((resolve, reject) => {
     // 1536x1024 at 2x ratio -> 768x512 PDF points (landscape aspect preserved cleanly)
     const doc = new PDFDocument({
       size: [768, 512],
@@ -339,7 +344,8 @@ export async function renderCertificatePdfBuffer(
 
     doc.image(pngBuffer, 0, 0, { width: 768, height: 512 });
     doc.end();
-  });
+      })
+  );
 }
 
 export async function renderTranscriptPdfBuffer(params: {
@@ -358,6 +364,7 @@ export async function renderTranscriptPdfBuffer(params: {
   assessmentApplicable?: boolean;
   transcript: Pick<CertificateTranscriptRecord, 'dailyScores' | 'sectionScores'>;
 }): Promise<Buffer> {
+  return certificateRenderSemaphore.run(async () => {
   const qrBuffer = await QRCode.toBuffer(params.verificationUrl, {
     width: 110,
     margin: 1,
@@ -525,5 +532,6 @@ export async function renderTranscriptPdfBuffer(params: {
     }
 
     doc.end();
+  });
   });
 }

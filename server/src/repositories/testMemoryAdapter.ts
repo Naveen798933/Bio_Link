@@ -280,7 +280,12 @@ export class TestMemoryRepository implements PlatformRepository {
     evaluation: CodingEvaluationResult;
   }): Promise<void> {
     this.codingSubs.set(record.id, {
+      id: record.id,
       submissionId: record.id,
+      userId: record.userId ?? null,
+      attemptId: record.attemptId ?? null,
+      questionId: record.questionId,
+      mode: record.mode,
       ...record.evaluation,
       createdAt: new Date().toISOString(),
     });

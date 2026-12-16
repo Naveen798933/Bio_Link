@@ -5,6 +5,7 @@ import { getRepository } from '../repositories/index.js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { requireRoles } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { invalidatePublicCache } from '../services/publicCache.js';
 import {
   escapeCsvCell,
   renderCertificatePngBuffer,
@@ -92,6 +93,7 @@ adminRouter.patch('/notes/:day/publish', async (req, res, next) => {
     }
 
     const publishedDays = await repo.setNoteDayPublished(day, publish);
+    invalidatePublicCache('notes:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: publish ? 'publish_note_day' : 'unpublish_note_day',
@@ -137,6 +139,7 @@ adminRouter.put('/notes/:day', async (req, res, next) => {
       status: req.body?.status ? String(req.body.status) : undefined,
       scheduledPublishAt: req.body?.scheduledPublishAt ?? null,
     });
+    invalidatePublicCache('notes:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'upsert_note_topic',
@@ -165,6 +168,7 @@ adminRouter.post('/notes/:day/assets', async (req, res, next) => {
       imageUrl,
       req.body?.caption ? String(req.body.caption) : undefined
     );
+    invalidatePublicCache('notes:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'add_note_asset',
@@ -185,6 +189,7 @@ adminRouter.put('/notes/:day/assets/reorder', async (req, res, next) => {
       ? req.body.orderedAssetIds.map(String)
       : [];
     await getRepository().reorderNoteAssets(day, orderedAssetIds);
+    invalidatePublicCache('notes:');
     res.json({ reordered: true });
   } catch (err) {
     next(err);
@@ -194,6 +199,7 @@ adminRouter.put('/notes/:day/assets/reorder', async (req, res, next) => {
 adminRouter.delete('/notes/assets/:assetId', async (req, res, next) => {
   try {
     await getRepository().deleteNoteAsset(String(req.params.assetId));
+    invalidatePublicCache('notes:');
     res.json({ deleted: true });
   } catch (err) {
     next(err);
@@ -333,6 +339,7 @@ adminRouter.post('/companies', async (req, res, next) => {
   try {
     const repo = getRepository();
     const company = await repo.upsertCompany(req.body);
+    invalidatePublicCache('careers:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'upsert_company',
@@ -358,6 +365,7 @@ adminRouter.post('/opportunities', async (req, res, next) => {
   try {
     const repo = getRepository();
     const opp = await repo.upsertOpportunity(req.body);
+    invalidatePublicCache('careers:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'upsert_opportunity',
@@ -913,6 +921,7 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
         { expiresAt: Date.now() + 5 * 60 * 1000, payload: responsePayload }
       );
     }
+    invalidatePublicCache('leaderboard:');
 
     res.status(201).json(responsePayload);
   } catch (err) {
@@ -947,6 +956,7 @@ adminRouter.post('/certificates/:code/revoke', async (req, res, next) => {
         targetId: v3Cert.certificateCode,
         changes: { reason },
       });
+      invalidatePublicCache('leaderboard:');
       res.json(v3Cert);
       return;
     }
@@ -1395,6 +1405,7 @@ adminRouter.post('/announcements', async (req, res, next) => {
       placement: (req.body?.placement ?? 'homepage'),
       isActive: Boolean(req.body?.isActive),
     });
+    invalidatePublicCache('announcements:');
     res.status(201).json(ann);
   } catch (err) {
     next(err);

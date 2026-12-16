@@ -3,8 +3,13 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { getAllowedOrigins } from './config/env.js';
 import { optionalAuth } from './middleware/auth.js';
-import { standardApiLimiter } from './middleware/rateLimit.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import {
+  adminApiLimiter,
+  codeExecutionLimiter,
+  quizMutationLimiter,
+  standardApiLimiter,
+} from './middleware/rateLimit.js';
 import { contentRouter } from './routes/contentRoutes.js';
 import { quizRouter } from './routes/quizRoutes.js';
 import { codingRouter } from './routes/codingRoutes.js';
@@ -21,7 +26,10 @@ export function createApp() {
   const app = express();
   const allowedOrigins = getAllowedOrigins();
 
-  app.use(helmet());
+  // Behind Render / reverse proxy: trust first proxy hop for accurate req.ip & rate-limit keys
+  app.set('trust proxy', 1);
+
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(
     cors({
       origin(origin, callback) {
@@ -35,18 +43,38 @@ export function createApp() {
     })
   );
   app.use(express.json({ limit: '1mb' }));
-  app.use(standardApiLimiter);
+
+  // Bound request lifecycle so hung upstreams cannot exhaust Render dyno sockets
+  app.use((req, res, next) => {
+    res.setTimeout(30_000, () => {
+      if (!res.headersSent) {
+        res.status(504).json({ error: 'Request timed out. Please retry.' });
+      }
+    });
+    if (
+      req.path.startsWith('/api/student') ||
+      req.path.startsWith('/api/admin') ||
+      req.path.startsWith('/api/grand-test') ||
+      req.path.startsWith('/api/quizzes/attempt')
+    ) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  });
+
+  // Authenticate optional user first so rate limiters key by verified userId when present
   app.use(optionalAuth);
+  app.use(standardApiLimiter);
 
   app.use('/api', contentRouter);
   app.use('/api', v3Router);
-  app.use('/api/quizzes', quizRouter);
-  app.use('/api/code', codingRouter);
+  app.use('/api/quizzes', quizMutationLimiter, quizRouter);
+  app.use('/api/code', codeExecutionLimiter, codingRouter);
   app.use('/api/student', studentRouter);
-  app.use('/api/challenges', challengeRouter);
+  app.use('/api/challenges', quizMutationLimiter, challengeRouter);
   app.use('/api/leaderboard', leaderboardRouter);
   app.use('/api/certificates', certificateRouter);
-  app.use('/api/admin', adminRouter);
+  app.use('/api/admin', adminApiLimiter, adminRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'API endpoint not found' });

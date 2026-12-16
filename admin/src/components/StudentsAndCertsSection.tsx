@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Ban,
   Check,
@@ -61,28 +61,44 @@ export function StudentsAndCertsSection({
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [sectionError, setSectionError] = useState<string | null>(null);
 
-  const loadAll = async () => {
-    if (mode === 'students') {
-      const res = await adminFetch<{ students: StudentRow[] }>(
-        `/api/admin/students${query ? `?q=${encodeURIComponent(query)}` : ''}`
-      );
-      setStudents(res.students);
-    } else if (mode === 'certificates') {
-      const res = await adminFetch<{ certificates: CertRow[] }>(
-        '/api/admin/certificates'
-      );
-      setCerts(res.certificates);
-    } else {
-      const res = await adminFetch<{ requests: CorrectionRow[] }>(
-        '/api/admin/correction-requests'
-      );
-      setCorrections(res.requests);
-    }
-  };
+  const loadAll = useCallback(
+    async (searchOverride?: string) => {
+      const q = (searchOverride ?? query).trim();
+      if (mode === 'students') {
+        const res = await adminFetch<{ students: StudentRow[] }>(
+          `/api/admin/students${q ? `?q=${encodeURIComponent(q)}` : ''}`
+        );
+        setStudents(res.students);
+      } else if (mode === 'certificates') {
+        const res = await adminFetch<{ certificates: CertRow[] }>(
+          '/api/admin/certificates'
+        );
+        setCerts(res.certificates);
+      } else {
+        const res = await adminFetch<{ requests: CorrectionRow[] }>(
+          '/api/admin/correction-requests'
+        );
+        setCorrections(res.requests);
+      }
+    },
+    [mode, query]
+  );
 
   useEffect(() => {
-    loadAll().catch((e) => onToast(e.message));
-  }, [mode]);
+    if (mode === 'students') {
+      adminFetch<{ students: StudentRow[] }>('/api/admin/students')
+        .then((res) => setStudents(res.students))
+        .catch((e) => onToast(e.message));
+    } else if (mode === 'certificates') {
+      adminFetch<{ certificates: CertRow[] }>('/api/admin/certificates')
+        .then((res) => setCerts(res.certificates))
+        .catch((e) => onToast(e.message));
+    } else {
+      adminFetch<{ requests: CorrectionRow[] }>('/api/admin/correction-requests')
+        .then((res) => setCorrections(res.requests))
+        .catch((e) => onToast(e.message));
+    }
+  }, [mode, onToast]);
 
   const downloadCsv = async (path: string, filename: string) => {
     try {

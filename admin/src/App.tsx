@@ -73,10 +73,10 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const verifyingRef = useRef(false);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
   const verifySuperAdmin = useCallback(async () => {
     if (verifyingRef.current) return;
@@ -138,7 +138,7 @@ export function App() {
     adminFetch<OverviewStats>('/api/admin/overview')
       .then(setOverview)
       .catch((e) => showToast(e instanceof Error ? e.message : 'Failed to load metrics'));
-  }, [authorizedUser, tab]);
+  }, [authorizedUser, tab, showToast]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Eye, Save } from 'lucide-react';
 import { adminFetch, adminFetchBlob } from '../lib/adminApi';
 import { ManualCertificateIssuancePanel } from './ManualCertificateIssuancePanel';
@@ -35,43 +35,79 @@ export function CertificateStudioSection({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
 
-  const generatePreview = async (cfg: OverlayConfig) => {
-    setLoadingPreview(true);
-    try {
-      const blob = await adminFetchBlob('/api/admin/certificates/preview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          certificateName: testName,
-          badgeTier: testTier,
-          totalCoursePoints: testPoints,
-          grandTestPercentage: testPct,
-          overlayConfig: cfg,
-        }),
-      });
-      const url = URL.createObjectURL(blob);
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
-    } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Preview failed');
-    } finally {
-      setLoadingPreview(false);
-    }
-  };
+  const generatePreview = useCallback(
+    async (
+      cfg: OverlayConfig,
+      overrides?: {
+        certificateName?: string;
+        badgeTier?: 'bronze' | 'silver' | 'gold' | 'platinum';
+        totalCoursePoints?: number;
+        grandTestPercentage?: number;
+      }
+    ) => {
+      setLoadingPreview(true);
+      try {
+        const blob = await adminFetchBlob('/api/admin/certificates/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            certificateName: overrides?.certificateName ?? testName,
+            badgeTier: overrides?.badgeTier ?? testTier,
+            totalCoursePoints: overrides?.totalCoursePoints ?? testPoints,
+            grandTestPercentage: overrides?.grandTestPercentage ?? testPct,
+            overlayConfig: cfg,
+          }),
+        });
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return url;
+        });
+      } catch (e) {
+        onToast(e instanceof Error ? e.message : 'Preview failed');
+      } finally {
+        setLoadingPreview(false);
+      }
+    },
+    [onToast, testName, testTier, testPoints, testPct]
+  );
 
   useEffect(() => {
+    let active = true;
     adminFetch<{ activeVersion: number; overlayConfig: OverlayConfig }>(
       '/api/admin/certificates/template'
     )
       .then((res) => {
+        if (!active) return;
         setOverlay(res.overlayConfig);
         setVersion(res.activeVersion);
-        generatePreview(res.overlayConfig);
+        return adminFetchBlob('/api/admin/certificates/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            certificateName: 'Kota Naveen Kumar',
+            badgeTier: 'gold',
+            totalCoursePoints: 884,
+            grandTestPercentage: 85,
+            overlayConfig: res.overlayConfig,
+          }),
+        });
       })
-      .catch((e) => onToast(e.message));
-  }, []);
+      .then((blob) => {
+        if (!active || !blob) return;
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return url;
+        });
+      })
+      .catch((e) => {
+        if (active) onToast(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [onToast]);
 
   const handleSave = async () => {
     if (!overlay) return;

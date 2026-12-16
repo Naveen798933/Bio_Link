@@ -5,15 +5,57 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.repl
   ''
 );
 
+const DEFAULT_TIMEOUT_MS = 25_000;
+const COLD_START_STATUSES = new Set([502, 503, 504]);
+
 export function isBackendApiConfigured(): boolean {
   return Boolean(API_BASE);
 }
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+function parseRetryAfterSeconds(res: Response): number | undefined {
+  const raw = res.headers.get('retry-after');
+  if (!raw) return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.ceil(parsed) : undefined;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = options.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -28,6 +70,10 @@ export async function apiRequest<T>(
     );
   }
 
+  const method = (options.method || 'GET').toUpperCase();
+  const isIdempotent = method === 'GET' || method === 'HEAD';
+  const maxRetries = isIdempotent ? 2 : 0;
+
   const token = useAuthStore.getState().session?.access_token;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -38,20 +84,69 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let lastError: unknown;
 
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      (payload as { error?: string }).error || `Request failed (${response.status})`
-    );
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const response = await fetchWithTimeout(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+      });
+
+      if (
+        isIdempotent &&
+        attempt < maxRetries &&
+        COLD_START_STATUSES.has(response.status)
+      ) {
+        const retryAfterSec = parseRetryAfterSeconds(response);
+        const backoffMs = retryAfterSec
+          ? Math.min(retryAfterSec * 1000, 6000)
+          : 900 * Math.pow(2, attempt);
+        await sleep(backoffMs);
+        continue;
+      }
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const retryAfterSeconds = parseRetryAfterSeconds(response);
+        const baseError =
+          (payload as { error?: string }).error ||
+          `Request failed (${response.status})`;
+        const formatted =
+          response.status === 429 && retryAfterSeconds
+            ? `${baseError} Please wait ${retryAfterSeconds}s and retry.`
+            : baseError;
+        throw new ApiError(response.status, formatted, retryAfterSeconds);
+      }
+
+      return payload as T;
+    } catch (err) {
+      lastError = err;
+      if (err instanceof ApiError) throw err;
+      if (
+        err instanceof DOMException &&
+        err.name === 'AbortError' &&
+        options.signal?.aborted
+      ) {
+        throw err;
+      }
+      if (isIdempotent && attempt < maxRetries) {
+        await sleep(900 * Math.pow(2, attempt));
+        continue;
+      }
+      const message =
+        err instanceof DOMException && err.name === 'AbortError'
+          ? 'Server request timed out. If the backend is waking up, please try again in a few seconds.'
+          : err instanceof Error
+            ? err.message
+            : 'Network error while connecting to server';
+      throw new ApiError(503, message);
+    }
   }
 
-  return payload as T;
+  throw lastError instanceof Error
+    ? lastError
+    : new ApiError(503, 'Service temporarily unavailable');
 }
 
 export async function downloadAuthenticatedFile(
@@ -65,16 +160,27 @@ export async function downloadAuthenticatedFile(
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { headers });
+  const res = await fetchWithTimeout(`${API_BASE}${path}`, { headers }, 45_000);
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new ApiError(res.status, body.error || 'Download failed');
+    throw new ApiError(
+      res.status,
+      body.error || 'Download failed',
+      parseRetryAfterSeconds(res)
+    );
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  // Keep blob URL alive briefly so iOS Safari / Android Chrome finish reading stream
+  window.setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 5000);
 }

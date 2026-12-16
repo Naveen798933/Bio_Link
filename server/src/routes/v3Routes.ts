@@ -3,6 +3,8 @@ import { getRepository } from '../repositories/index.js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { certificateLimiter, quizMutationLimiter } from '../middleware/rateLimit.js';
+import { getOrSetPublicCache } from '../services/publicCache.js';
 import {
   renderCertificatePdfBuffer,
   renderCertificatePngBuffer,
@@ -36,7 +38,12 @@ v3Router.get('/course/roadmap', async (req, res, next) => {
 
 v3Router.get('/course/announcements', async (_req, res, next) => {
   try {
-    const announcements = await getRepository().listAnnouncements(true);
+    const announcements = await getOrSetPublicCache(
+      'announcements:active',
+      30_000,
+      () => getRepository().listAnnouncements(true)
+    );
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
     res.json({ announcements });
   } catch (err) {
     next(err);
@@ -143,7 +150,7 @@ v3Router.get('/grand-test/eligibility', requireAuth, async (req, res, next) => {
   }
 });
 
-v3Router.post('/grand-test/start', requireAuth, async (req, res, next) => {
+v3Router.post('/grand-test/start', quizMutationLimiter, requireAuth, async (req, res, next) => {
   try {
     const attempt = await startGrandTestAttemptForUser(req.authUser!.id);
     const allQuestions = await getRepository().getQuestions({});
@@ -339,7 +346,7 @@ v3Router.post(
   }
 );
 
-v3Router.get('/v3/certificates/verify/:code', async (req, res, next) => {
+v3Router.get('/v3/certificates/verify/:code', certificateLimiter, async (req, res, next) => {
   try {
     const repo = getRepository();
     const code = String(req.params.code);
@@ -407,7 +414,7 @@ async function buildAuthorizedCertDownload(
   return { cert, template, repo };
 }
 
-v3Router.get('/v3/certificates/:code/png', requireAuth, async (req, res, next) => {
+v3Router.get('/v3/certificates/:code/png', certificateLimiter, requireAuth, async (req, res, next) => {
   try {
     const { cert, template } = await buildAuthorizedCertDownload(
       req,
@@ -437,7 +444,7 @@ v3Router.get('/v3/certificates/:code/png', requireAuth, async (req, res, next) =
   }
 });
 
-v3Router.get('/v3/certificates/:code/pdf', requireAuth, async (req, res, next) => {
+v3Router.get('/v3/certificates/:code/pdf', certificateLimiter, requireAuth, async (req, res, next) => {
   try {
     const { cert, template } = await buildAuthorizedCertDownload(
       req,
@@ -486,7 +493,7 @@ v3Router.get('/v3/certificates/:code/pdf', requireAuth, async (req, res, next) =
   }
 });
 
-v3Router.get('/v3/certificates/:code/transcript', requireAuth, async (req, res, next) => {
+v3Router.get('/v3/certificates/:code/transcript', certificateLimiter, requireAuth, async (req, res, next) => {
   try {
     const { cert, repo } = await buildAuthorizedCertDownload(
       req,
@@ -527,9 +534,17 @@ v3Router.get('/v3/certificates/:code/transcript', requireAuth, async (req, res, 
 
 v3Router.get('/v3/leaderboard/official', async (req, res, next) => {
   try {
-    const entries = await getRepository().getOfficialCourseLeaderboard(
-      req.authUser?.id
-    );
+    const userId = req.authUser?.id;
+    const entries = userId
+      ? await getRepository().getOfficialCourseLeaderboard(userId)
+      : await getOrSetPublicCache('leaderboard:official:public', 20_000, () =>
+          getRepository().getOfficialCourseLeaderboard(undefined)
+        );
+    if (!userId) {
+      res.setHeader('Cache-Control', 'public, max-age=20, stale-while-revalidate=40');
+    } else {
+      res.setHeader('Cache-Control', 'no-store');
+    }
     res.json({ entries });
   } catch (err) {
     next(err);

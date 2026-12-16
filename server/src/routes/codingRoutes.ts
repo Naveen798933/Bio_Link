@@ -111,6 +111,21 @@ codingRouter.get('/submission/:submissionId', async (req, res, next) => {
     if (!item) {
       throw new HttpError(404, 'Submission not found');
     }
+    const ownerId =
+      item.userId ?? item.user_id
+        ? String(item.userId ?? item.user_id)
+        : null;
+    if (ownerId) {
+      if (!req.authUser) {
+        throw new HttpError(401, 'Authentication required to view this submission');
+      }
+      const isPrivileged = req.authUser.roles.some(
+        (r) => r === 'admin' || r === 'super_admin'
+      );
+      if (req.authUser.id !== ownerId && !isPrivileged) {
+        throw new HttpError(403, 'You do not have permission to view this submission');
+      }
+    }
     res.json(item);
   } catch (err) {
     next(err);

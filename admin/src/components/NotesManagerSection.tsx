@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -61,14 +61,14 @@ export function NotesManagerSection({
   const [assets, setAssets] = useState<NoteAssetItem[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const loadRoadmap = async () => {
+  const loadRoadmap = useCallback(async () => {
     const res = await adminFetch<{ notes: NoteTopicRow[] }>('/api/admin/roadmap');
     setTopics(res.notes);
-  };
+  }, []);
 
   useEffect(() => {
     loadRoadmap().catch((e) => onToast(e.message));
-  }, []);
+  }, [loadRoadmap, onToast]);
 
   useEffect(() => {
     const found = topics.find((t) => Number(t.day_number) === selectedDay);

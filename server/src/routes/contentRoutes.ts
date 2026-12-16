@@ -1,16 +1,35 @@
 import { Router } from 'express';
 import { getRepository } from '../repositories/index.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { serverEnv } from '../config/env.js';
+import {
+  getOrSetPublicCache,
+  getPublicCacheStats,
+} from '../services/publicCache.js';
+import { certificateRenderSemaphore } from '../services/concurrencyGuard.js';
 
 export const contentRouter = Router();
 
+const PUBLIC_CACHE_HEADER = 'public, max-age=60, stale-while-revalidate=120';
+
 contentRouter.get('/health', async (_req, res, next) => {
   try {
+    const started = performance.now();
     const publishedDays = await getRepository().getPublishedNoteDays();
+    const dbLatencyMs = Math.round(performance.now() - started);
+    const mem = process.memoryUsage();
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       service: 'python-mama-api',
       storage: 'supabase-postgresql',
+      uptimeSeconds: Math.round(process.uptime()),
+      dbLatencyMs,
+      memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+      sandboxConfigured: Boolean(serverEnv.pythonSandboxUrl),
+      turnstileConfigured: Boolean(process.env.TURNSTILE_SECRET_KEY),
+      renderQueue: certificateRenderSemaphore.metrics(),
+      publicCache: getPublicCacheStats(),
       publishedDays,
       timestamp: new Date().toISOString(),
     });
@@ -21,8 +40,12 @@ contentRouter.get('/health', async (_req, res, next) => {
 
 contentRouter.get('/notes', async (_req, res, next) => {
   try {
-    const notes = await getRepository().getNotesCatalog(false);
-    res.json({ notes });
+    const payload = await getOrSetPublicCache('notes:catalog', 45_000, async () => {
+      const notes = await getRepository().getNotesCatalog(false);
+      return { notes };
+    });
+    res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -34,8 +57,11 @@ contentRouter.get('/notes/:day', async (req, res, next) => {
     if (!Number.isInteger(day) || day < 1 || day > 100) {
       throw new HttpError(404, 'Lesson not found');
     }
-    const note = await getRepository().getNoteDetail(day);
+    const note = await getOrSetPublicCache(`notes:day:${day}`, 45_000, () =>
+      getRepository().getNoteDetail(day)
+    );
     if (!note) throw new HttpError(404, 'Lesson not found');
+    res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
     res.json(note);
   } catch (err) {
     next(err);
@@ -44,7 +70,11 @@ contentRouter.get('/notes/:day', async (req, res, next) => {
 
 contentRouter.get('/companies', async (_req, res, next) => {
   try {
-    res.json({ companies: await getRepository().getCompanies() });
+    const payload = await getOrSetPublicCache('careers:companies', 60_000, async () => ({
+      companies: await getRepository().getCompanies(),
+    }));
+    res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -52,8 +82,12 @@ contentRouter.get('/companies', async (_req, res, next) => {
 
 contentRouter.get('/companies/:slug', async (req, res, next) => {
   try {
-    const company = await getRepository().getCompanyBySlug(req.params.slug);
+    const slug = String(req.params.slug);
+    const company = await getOrSetPublicCache(`careers:company:${slug}`, 60_000, () =>
+      getRepository().getCompanyBySlug(slug)
+    );
     if (!company) throw new HttpError(404, 'Company not found');
+    res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
     res.json(company);
   } catch (err) {
     next(err);
@@ -62,7 +96,15 @@ contentRouter.get('/companies/:slug', async (req, res, next) => {
 
 contentRouter.get('/opportunities', async (_req, res, next) => {
   try {
-    res.json({ opportunities: await getRepository().getOpportunities() });
+    const payload = await getOrSetPublicCache(
+      'careers:opportunities',
+      60_000,
+      async () => ({
+        opportunities: await getRepository().getOpportunities(),
+      })
+    );
+    res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
+    res.json(payload);
   } catch (err) {
     next(err);
   }
@@ -70,8 +112,12 @@ contentRouter.get('/opportunities', async (_req, res, next) => {
 
 contentRouter.get('/opportunities/:slug', async (req, res, next) => {
   try {
-    const opp = await getRepository().getOpportunityBySlug(req.params.slug);
+    const slug = String(req.params.slug);
+    const opp = await getOrSetPublicCache(`careers:opportunity:${slug}`, 60_000, () =>
+      getRepository().getOpportunityBySlug(slug)
+    );
     if (!opp) throw new HttpError(404, 'Opportunity not found');
+    res.setHeader('Cache-Control', PUBLIC_CACHE_HEADER);
     res.json(opp);
   } catch (err) {
     next(err);

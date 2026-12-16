@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Float, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -20,10 +20,10 @@ function OrbitalRing({
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (!meshRef.current) return;
     meshRef.current.rotation.z += delta * speed;
-    meshRef.current.rotation.x = tiltX + Math.sin(Date.now() * 0.0003) * 0.08;
+    meshRef.current.rotation.x = tiltX + Math.sin(state.clock.elapsedTime * 0.3) * 0.08;
   });
 
   return (
@@ -37,6 +37,12 @@ function OrbitalRing({
 function FloatingCore() {
   const groupRef = useRef<THREE.Group>(null);
   const icosaGeo = useMemo(() => new THREE.IcosahedronGeometry(1.15, 1), []);
+
+  useEffect(() => {
+    return () => {
+      icosaGeo.dispose();
+    };
+  }, [icosaGeo]);
 
   useFrame((state, delta) => {
     if (!groupRef.current) return;

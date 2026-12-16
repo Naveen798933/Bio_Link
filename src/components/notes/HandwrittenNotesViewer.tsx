@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { jsPDF } from 'jspdf';
 import {
   ChevronLeft,
   ChevronRight,
@@ -29,6 +28,7 @@ export function HandwrittenNotesViewer({
   const [zoom, setZoom] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
   const lastTapRef = useRef<number>(0);
 
@@ -87,7 +87,9 @@ export function HandwrittenNotesViewer({
   const handleDownloadAllPdf = async () => {
     if (exportingPdf || sortedPages.length === 0) return;
     setExportingPdf(true);
+    setExportError(null);
     try {
+      const { jsPDF } = await import('jspdf');
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: 'a4' });
       for (let i = 0; i < sortedPages.length; i++) {
         if (i > 0) pdf.addPage();
@@ -107,7 +109,7 @@ export function HandwrittenNotesViewer({
       }
       pdf.save(`python-mama-day-${String(dayNumber).padStart(2, '0')}.pdf`);
     } catch {
-      // Safe fallback: ignore failed cross-origin canvas export
+      setExportError('Could not export PDF cleanly right now. Try downloading the current page image.');
     } finally {
       setExportingPdf(false);
     }
@@ -184,6 +186,15 @@ export function HandwrittenNotesViewer({
         </div>
       </div>
 
+      {exportError && (
+        <div
+          role="alert"
+          className="mb-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+        >
+          {exportError}
+        </div>
+      )}
+
       {/* Image Canvas */}
       <div
         onTouchStart={handleTouchStart}
@@ -194,6 +205,8 @@ export function HandwrittenNotesViewer({
         <img
           src={currentPage.imageUrl}
           alt={`Day ${dayNumber} ${title} handwritten note page ${currentPage.pageNumber}`}
+          loading="lazy"
+          decoding="async"
           style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
           className="max-h-[72vh] w-auto object-contain transition-transform duration-150 select-none"
         />

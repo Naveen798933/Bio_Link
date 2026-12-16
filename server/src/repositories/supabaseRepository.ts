@@ -286,16 +286,38 @@ export class SupabasePlatformRepository implements PlatformRepository {
       throw new Error(`getOrCreateProfile failed: ${pErr?.message}`);
     }
 
-    const roles: UserRole[] =
-      roleRows && roleRows.length > 0
-        ? roleRows.map((r) => r.role as UserRole)
-        : ['student'];
+    return this.buildStudentProfile(
+      profileRow as Record<string, unknown>,
+      (roleRows ?? []).map((r) => r.role as UserRole),
+      streakRow as Record<string, unknown> | null,
+      (activityRows ?? []).map((a) => String(a.activity_date)),
+      (noteProgRows ?? []).map((n) => String(n.topic_id)),
+      (bookmarkRows ?? []).map((b) => String(b.topic_id)),
+      (savedOppRows ?? []).map((s) => String(s.opportunity_id)),
+      (badgeRows ?? []).map((b) => ({
+        badgeId: String(b.badge_id),
+        earnedAt: String(b.earned_at),
+      }))
+    );
+  }
 
-    const lvl = resolveLevelLocal(profileRow.total_xp ?? 0);
+  private buildStudentProfile(
+    profileRow: Record<string, unknown>,
+    roleList: UserRole[],
+    streakRow: Record<string, unknown> | null | undefined,
+    activityDatesRaw: string[],
+    completedTopicIds: string[],
+    bookmarkedTopicIds: string[],
+    savedOpportunityIds: string[],
+    earnedBadges: Array<{ badgeId: string; earnedAt: string }>
+  ): StudentProfile {
+    const roles: UserRole[] = roleList.length > 0 ? roleList : ['student'];
+    const totalXp = Number(profileRow.total_xp ?? 0);
+    const lvl = resolveLevelLocal(totalXp);
 
     return {
-      id: profileRow.id,
-      displayName: profileRow.display_name,
+      id: String(profileRow.id),
+      displayName: String(profileRow.display_name || 'Python Learner'),
       certificateName: (profileRow.certificate_name as string | null | undefined) ?? null,
       certificateNameConfirmedAt:
         (profileRow.certificate_name_confirmed_at as string | null | undefined) ?? null,
@@ -304,36 +326,26 @@ export class SupabasePlatformRepository implements PlatformRepository {
         emailReminders: true,
         emailAnnouncements: false,
       },
-      avatarUrl: profileRow.avatar_url ?? undefined,
+      avatarUrl: profileRow.avatar_url ? String(profileRow.avatar_url) : undefined,
       roles,
-      leaderboardOptIn: profileRow.leaderboard_opt_in,
-      mascotEnabled: profileRow.mascot_enabled,
-      soundEnabled: profileRow.sound_enabled,
-      preferredExplanationLang: profileRow.preferred_explanation_lang,
-      totalXp: profileRow.total_xp,
+      leaderboardOptIn: Boolean(profileRow.leaderboard_opt_in ?? true),
+      mascotEnabled: Boolean(profileRow.mascot_enabled ?? true),
+      soundEnabled: Boolean(profileRow.sound_enabled ?? false),
+      preferredExplanationLang:
+        (profileRow.preferred_explanation_lang as 'english' | 'tenglish') || 'english',
+      totalXp,
       currentLevel: lvl.level,
       levelTitle: lvl.title,
-      currentStreak: streakRow?.current_streak ?? 0,
-      longestStreak: streakRow?.longest_streak ?? 0,
-      lastActiveDate: streakRow?.last_active_date ?? null,
-      activityDates: Array.from(
-        new Set((activityRows ?? []).map((a) => String(a.activity_date)))
-      ),
-      completedNoteDays: (noteProgRows ?? []).map((n) =>
-        Number(String(n.topic_id).replace('day-', ''))
-      ),
-      bookmarkedNoteDays: (bookmarkRows ?? []).map((b) =>
-        Number(String(b.topic_id).replace('day-', ''))
-      ),
-      savedOpportunityIds: (savedOppRows ?? []).map((s) =>
-        String(s.opportunity_id)
-      ),
-      earnedBadges: (badgeRows ?? []).map((b) => ({
-        badgeId: b.badge_id,
-        earnedAt: b.earned_at,
-      })),
+      currentStreak: Number(streakRow?.current_streak ?? 0),
+      longestStreak: Number(streakRow?.longest_streak ?? 0),
+      lastActiveDate: streakRow?.last_active_date ? String(streakRow.last_active_date) : null,
+      activityDates: Array.from(new Set(activityDatesRaw)),
+      completedNoteDays: completedTopicIds.map((t) => Number(t.replace('day-', ''))),
+      bookmarkedNoteDays: bookmarkedTopicIds.map((t) => Number(t.replace('day-', ''))),
+      savedOpportunityIds,
+      earnedBadges,
       accountStatus: profileRow.account_status === 'suspended' ? 'suspended' : 'active',
-      createdAt: profileRow.created_at,
+      createdAt: String(profileRow.created_at),
     };
   }
 
@@ -395,14 +407,110 @@ export class SupabasePlatformRepository implements PlatformRepository {
 
   async listStudents(query?: string): Promise<StudentProfile[]> {
     const db = getDb();
-    let q = db.from('profiles').select('id').order('created_at', { ascending: false }).limit(50);
-    if (query) q = q.ilike('display_name', `%${query}%`);
-    const { data, error } = await q;
+    let q = db
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (query) {
+      const safe = query.trim().replace(/[%_]/g, '');
+      if (safe) {
+        q = q.or(`display_name.ilike.%${safe}%,certificate_name.ilike.%${safe}%`);
+      }
+    }
+    const { data: profileRows, error } = await q;
     if (error) throw new Error(`listStudents failed: ${error.message}`);
-    const profiles = await Promise.all(
-      (data ?? []).map((row) => this.getOrCreateProfile(row.id))
-    );
-    return profiles;
+    if (!profileRows || profileRows.length === 0) return [];
+
+    const userIds = profileRows.map((p) => String(p.id));
+    const [
+      { data: roleRows },
+      { data: streakRows },
+      { data: activityRows },
+      { data: noteProgRows },
+      { data: bookmarkRows },
+      { data: savedOppRows },
+      { data: badgeRows },
+    ] = await Promise.all([
+      db.from('user_roles').select('user_id, role').in('user_id', userIds),
+      db.from('learning_streaks').select('*').in('user_id', userIds),
+      db.from('learning_activity').select('user_id, activity_date').in('user_id', userIds),
+      db
+        .from('note_progress')
+        .select('user_id, topic_id')
+        .in('user_id', userIds)
+        .eq('completed', true),
+      db.from('bookmarks').select('user_id, topic_id').in('user_id', userIds),
+      db.from('saved_opportunities').select('user_id, opportunity_id').in('user_id', userIds),
+      db.from('user_badges').select('user_id, badge_id, earned_at').in('user_id', userIds),
+    ]);
+
+    const rolesByUser = new Map<string, UserRole[]>();
+    for (const r of roleRows ?? []) {
+      const uid = String(r.user_id);
+      const arr = rolesByUser.get(uid) ?? [];
+      arr.push(r.role as UserRole);
+      rolesByUser.set(uid, arr);
+    }
+
+    const streakByUser = new Map<string, Record<string, unknown>>();
+    for (const s of streakRows ?? []) {
+      streakByUser.set(String(s.user_id), s as Record<string, unknown>);
+    }
+
+    const activityByUser = new Map<string, string[]>();
+    for (const a of activityRows ?? []) {
+      const uid = String(a.user_id);
+      const arr = activityByUser.get(uid) ?? [];
+      arr.push(String(a.activity_date));
+      activityByUser.set(uid, arr);
+    }
+
+    const completedByUser = new Map<string, string[]>();
+    for (const n of noteProgRows ?? []) {
+      const uid = String(n.user_id);
+      const arr = completedByUser.get(uid) ?? [];
+      arr.push(String(n.topic_id));
+      completedByUser.set(uid, arr);
+    }
+
+    const bookmarksByUser = new Map<string, string[]>();
+    for (const b of bookmarkRows ?? []) {
+      const uid = String(b.user_id);
+      const arr = bookmarksByUser.get(uid) ?? [];
+      arr.push(String(b.topic_id));
+      bookmarksByUser.set(uid, arr);
+    }
+
+    const savedOppsByUser = new Map<string, string[]>();
+    for (const s of savedOppRows ?? []) {
+      const uid = String(s.user_id);
+      const arr = savedOppsByUser.get(uid) ?? [];
+      arr.push(String(s.opportunity_id));
+      savedOppsByUser.set(uid, arr);
+    }
+
+    const badgesByUser = new Map<string, Array<{ badgeId: string; earnedAt: string }>>();
+    for (const b of badgeRows ?? []) {
+      const uid = String(b.user_id);
+      const arr = badgesByUser.get(uid) ?? [];
+      arr.push({ badgeId: String(b.badge_id), earnedAt: String(b.earned_at) });
+      badgesByUser.set(uid, arr);
+    }
+
+    return profileRows.map((row) => {
+      const uid = String(row.id);
+      return this.buildStudentProfile(
+        row as Record<string, unknown>,
+        rolesByUser.get(uid) ?? [],
+        streakByUser.get(uid) ?? null,
+        activityByUser.get(uid) ?? [],
+        completedByUser.get(uid) ?? [],
+        bookmarksByUser.get(uid) ?? [],
+        savedOppsByUser.get(uid) ?? [],
+        badgesByUser.get(uid) ?? []
+      );
+    });
   }
 
   async updateUserRole(userId: string, role: UserRole): Promise<void> {
@@ -3180,7 +3288,8 @@ export class SupabasePlatformRepository implements PlatformRepository {
         db
           .from('profiles')
           .select('id, display_name, certificate_name, leaderboard_opt_in')
-          .eq('account_status', 'active'),
+          .eq('account_status', 'active')
+          .eq('leaderboard_opt_in', true),
         db
           .from('certificate_issuances')
           .select('user_id, badge_tier, grand_test_score')

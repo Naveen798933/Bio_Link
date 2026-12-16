@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Mail, Megaphone, Plus, RefreshCw, Send, Upload } from 'lucide-react';
 import { adminFetch, uploadFileViaSignedUrl } from '../lib/adminApi';
 
@@ -27,7 +27,7 @@ export function QuestionsCareersEmailsSection({
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const [logs, setLogs] = useState<Array<Record<string, unknown>>>([]);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (tab === 'questions') {
       const res = await adminFetch<{ questions: Array<Record<string, unknown>> }>('/api/admin/questions');
       setQuestions(res.questions);
@@ -63,11 +63,11 @@ export function QuestionsCareersEmailsSection({
       const res = await adminFetch<{ logs: Array<Record<string, unknown>> }>('/api/admin/audit-logs');
       setLogs(res.logs);
     }
-  };
+  }, [tab]);
 
   useEffect(() => {
     load().catch((e) => onToast(e.message));
-  }, [tab]);
+  }, [load, onToast]);
 
   if (tab === 'questions') {
     return (
