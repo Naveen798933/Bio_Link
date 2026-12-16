@@ -22,6 +22,12 @@ import type {
   V3CertificateIssuance,
 } from '../types/models.js';
 
+export interface EmailDeliveryOutcome {
+  status: 'sent' | 'failed' | 'disabled' | 'skipped';
+  recipientEmail: string | null;
+  error: string | null;
+}
+
 export async function issueOfficialCertificateAndTranscript(params: {
   userId: string;
   courseId?: string;
@@ -44,6 +50,8 @@ export async function issueOfficialCertificateAndTranscript(params: {
   pngBuffer: Buffer;
   pdfBuffer: Buffer;
   transcriptPdfBuffer: Buffer;
+  emailDelivery: EmailDeliveryOutcome;
+  storageWarning: string | null;
 }> {
   const repo = getRepository();
   const targetCourseId = params.courseId || COURSE_ID;
@@ -125,26 +133,34 @@ export async function issueOfficialCertificateAndTranscript(params: {
   const pdfStoragePath = `${params.userId}/${code}.pdf`;
   const transcriptStoragePath = `${params.userId}/${code}-transcript.pdf`;
 
+  const storageWarnings: string[] = [];
   const supabase = getSupabaseAdmin();
   if (supabase && serverEnv.nodeEnv !== 'test') {
-    await supabase.storage
-      .from('certificates')
-      .upload(pngStoragePath, pngBuffer, {
-        contentType: 'image/png',
-        upsert: true,
-      });
-    await supabase.storage
-      .from('certificates')
-      .upload(pdfStoragePath, pdfBuffer, {
-        contentType: 'application/pdf',
-        upsert: true,
-      });
-    await supabase.storage
-      .from('certificates')
-      .upload(transcriptStoragePath, transcriptPdfBuffer, {
-        contentType: 'application/pdf',
-        upsert: true,
-      });
+    const uploads = await Promise.all([
+      supabase.storage
+        .from('certificates')
+        .upload(pngStoragePath, pngBuffer, {
+          contentType: 'image/png',
+          upsert: true,
+        }),
+      supabase.storage
+        .from('certificates')
+        .upload(pdfStoragePath, pdfBuffer, {
+          contentType: 'application/pdf',
+          upsert: true,
+        }),
+      supabase.storage
+        .from('certificates')
+        .upload(transcriptStoragePath, transcriptPdfBuffer, {
+          contentType: 'application/pdf',
+          upsert: true,
+        }),
+    ]);
+    for (const u of uploads) {
+      if (u.error) {
+        storageWarnings.push(u.error.message);
+      }
+    }
   }
 
   const issuanceRecord: V3CertificateIssuance = {
@@ -185,63 +201,108 @@ export async function issueOfficialCertificateAndTranscript(params: {
     }
   );
 
-  // Send transactional email via outbox if recipient email exists & not suppressed
+  // Send transactional email via outbox if recipient email exists & not suppressed.
+  // Never fail or roll back an already-issued certificate if email delivery fails.
+  let emailDelivery: EmailDeliveryOutcome = {
+    status: params.skipEmail ? 'skipped' : 'skipped',
+    recipientEmail: params.recipientEmail ?? null,
+    error: params.skipEmail
+      ? null
+      : !params.recipientEmail
+        ? 'No registered student email address available for delivery.'
+        : null,
+  };
+
   if (params.recipientEmail && !params.skipEmail) {
-    const templates = await repo.getEmailTemplates();
-    const tpl = templates.find((t) => t.id === 'certificate_issued');
-    const vars = {
-      name: params.certificateName,
-      tier: params.badgeTier.toUpperCase(),
-      certificateCode: code,
-      points: params.totalCoursePoints,
-      percentage: assessmentApplicable ? params.grandTestPercentage : 'N/A',
-      awardTitle,
-      verificationUrl,
-    };
-    const subject = tpl
-      ? renderEmailTemplateString(tpl.subject, vars)
-      : `Congratulations ${params.certificateName} — Your ${params.badgeTier.toUpperCase()} Certificate`;
-    const htmlBody = tpl
-      ? renderEmailTemplateString(tpl.htmlBody, vars)
-      : `<p>Congratulations ${params.certificateName}! Certificate ${code} (${params.badgeTier.toUpperCase()}) is attached.</p>`;
+    try {
+      const templates = await repo.getEmailTemplates();
+      const tpl = templates.find((t) => t.id === 'certificate_issued');
+      const vars = {
+        name: params.certificateName,
+        tier: params.badgeTier.toUpperCase(),
+        certificateCode: code,
+        points: params.totalCoursePoints,
+        percentage: assessmentApplicable ? params.grandTestPercentage : 'N/A',
+        awardTitle,
+        verificationUrl,
+      };
+      const subject = tpl
+        ? renderEmailTemplateString(tpl.subject, vars)
+        : `Congratulations ${params.certificateName} — Your ${params.badgeTier.toUpperCase()} Certificate`;
+      const htmlBody = tpl
+        ? renderEmailTemplateString(tpl.htmlBody, vars)
+        : `<p>Congratulations ${params.certificateName}! Certificate ${code} (${params.badgeTier.toUpperCase()}) is attached.</p>`;
 
-    const outboxKey = `cert_issue:${code}:${params.recipientEmail.toLowerCase()}`;
-    const outbox = await repo.createEmailOutbox({
-      userId: params.userId,
-      recipientEmail: params.recipientEmail,
-      templateId: 'certificate_issued',
-      subject,
-      payload: vars,
-      idempotencyKey: outboxKey,
-      status: 'queued',
-      providerMessageId: null,
-      lastError: null,
-    });
-
-    if (outbox.status === 'queued') {
-      const delivery = await dispatchViaResend({
-        outbox,
-        htmlBody,
-        attachments: [
-          {
-            filename: `${code}-certificate.pdf`,
-            contentBase64: pdfBuffer.toString('base64'),
-          },
-          {
-            filename: `${code}-transcript.pdf`,
-            contentBase64: transcriptPdfBuffer.toString('base64'),
-          },
-        ],
+      const outboxKey = `cert_issue:${code}:${params.recipientEmail.toLowerCase()}`;
+      const outbox = await repo.createEmailOutbox({
+        userId: params.userId,
+        recipientEmail: params.recipientEmail,
+        templateId: 'certificate_issued',
+        subject,
+        payload: vars,
+        idempotencyKey: outboxKey,
+        status: 'queued',
+        providerMessageId: null,
+        lastError: null,
       });
 
-      await repo.updateEmailOutboxStatus(outbox.id, {
-        status: delivery.status,
-        providerMessageId: delivery.providerMessageId,
-        lastError: delivery.error ?? null,
-        sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
-      });
+      if (outbox.status === 'queued') {
+        const delivery = await dispatchViaResend({
+          outbox,
+          htmlBody,
+          attachments: [
+            {
+              filename: `${code}-certificate.pdf`,
+              contentBase64: pdfBuffer.toString('base64'),
+            },
+            {
+              filename: `${code}-transcript.pdf`,
+              contentBase64: transcriptPdfBuffer.toString('base64'),
+            },
+          ],
+        });
+
+        await repo.updateEmailOutboxStatus(outbox.id, {
+          status: delivery.status,
+          providerMessageId: delivery.providerMessageId,
+          lastError: delivery.error ?? null,
+          sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
+        });
+
+        emailDelivery = {
+          status: delivery.status,
+          recipientEmail: params.recipientEmail,
+          error: delivery.error ?? null,
+        };
+      } else {
+        emailDelivery = {
+          status: outbox.status === 'sent' ? 'sent' : 'failed',
+          recipientEmail: params.recipientEmail,
+          error: outbox.lastError ?? null,
+        };
+      }
+    } catch (emailErr) {
+      emailDelivery = {
+        status: 'failed',
+        recipientEmail: params.recipientEmail,
+        error:
+          emailErr instanceof Error
+            ? emailErr.message
+            : 'Email delivery encountered an unexpected error.',
+      };
     }
   }
 
-  return { issuance, transcript, pngBuffer, pdfBuffer, transcriptPdfBuffer };
+  return {
+    issuance,
+    transcript,
+    pngBuffer,
+    pdfBuffer,
+    transcriptPdfBuffer,
+    emailDelivery,
+    storageWarning:
+      storageWarnings.length > 0
+        ? `Storage backup upload warning: ${storageWarnings.join('; ')}`
+        : null,
+  };
 }

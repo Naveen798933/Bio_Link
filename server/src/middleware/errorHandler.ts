@@ -17,12 +17,16 @@ export function errorHandler(
 ): void {
   void next;
   if (err instanceof ZodError) {
+    const details = err.errors.map((e) => ({
+      path: e.path.join('.'),
+      message: e.message,
+    }));
+    const summary = details
+      .map((d) => (d.path ? `${d.path}: ${d.message}` : d.message))
+      .join('; ');
     res.status(400).json({
-      error: 'Validation failed',
-      details: err.errors.map((e) => ({
-        path: e.path.join('.'),
-        message: e.message,
-      })),
+      error: summary ? `Validation failed: ${summary}` : 'Validation failed',
+      details,
     });
     return;
   }

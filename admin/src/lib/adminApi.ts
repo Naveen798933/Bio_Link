@@ -108,10 +108,23 @@ export async function adminFetch<T>(
   }
 
   if (!res.ok) {
-    const body = await res
+    const body = (await res
       .json()
-      .catch(() => ({ error: res.statusText })) as { error?: string };
-    throw buildHttpError(res.status, body.error);
+      .catch(() => ({ error: res.statusText }))) as {
+      error?: string;
+      details?: Array<{ path?: string; message?: string }>;
+    };
+    const detailText = Array.isArray(body.details) && body.details.length > 0
+      ? body.details
+          .map((d) => (d.path ? `${d.path}: ${d.message}` : d.message))
+          .filter(Boolean)
+          .join('; ')
+      : '';
+    const msg =
+      detailText && body.error && !body.error.includes(detailText)
+        ? `${body.error}: ${detailText}`
+        : body.error || detailText;
+    throw buildHttpError(res.status, msg);
   }
   return res.json() as Promise<T>;
 }
@@ -137,12 +150,39 @@ export async function adminFetchBlob(
   }
 
   if (!res.ok) {
-    const body = await res
+    const body = (await res
       .json()
-      .catch(() => ({ error: res.statusText })) as { error?: string };
-    throw buildHttpError(res.status, body.error);
+      .catch(() => ({ error: res.statusText }))) as {
+      error?: string;
+      details?: Array<{ path?: string; message?: string }>;
+    };
+    const detailText = Array.isArray(body.details) && body.details.length > 0
+      ? body.details
+          .map((d) => (d.path ? `${d.path}: ${d.message}` : d.message))
+          .filter(Boolean)
+          .join('; ')
+      : '';
+    const msg =
+      detailText && body.error && !body.error.includes(detailText)
+        ? `${body.error}: ${detailText}`
+        : body.error || detailText;
+    throw buildHttpError(res.status, msg);
   }
   return res.blob();
+}
+
+export function downloadBlobSafely(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // Delayed revoke ensures mobile Safari / Chrome complete the blob download before cleanup
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 export async function uploadFileViaSignedUrl(params: {

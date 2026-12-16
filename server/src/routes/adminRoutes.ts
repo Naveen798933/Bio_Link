@@ -661,26 +661,44 @@ adminRouter.get('/transcripts', async (_req, res, next) => {
   }
 });
 
-const manualCertSchema = z.object({
-  userId: z.string().min(1),
-  courseId: z.string().min(1).default(COURSE_ID),
-  certificateName: z.string().min(2).max(72).optional(),
-  awardTitle: z
-    .string()
-    .min(3)
-    .max(120)
-    .default('Python Mama Special Achievement Award'),
-  badgeTier: z.enum(['bronze', 'silver', 'gold', 'platinum']),
-  awardedPoints: z.number().int().min(0).max(1000),
-  assessmentApplicable: z.boolean().default(false),
-  manualAssessmentMarks: z.number().int().min(0).max(40).optional(),
-  manualAssessmentMax: z.number().int().min(1).max(100).default(40),
-  manualAssessmentPercentage: z.number().min(0).max(100).optional(),
-  internalAdminReason: z.string().min(5).max(500),
-  mode: z.enum(['issue', 'reissue']).default('issue'),
-  sendEmail: z.boolean().default(true),
-  recipientEmail: z.string().email().optional(),
-});
+const manualCertSchema = z
+  .object({
+    userId: z.string().min(1),
+    courseId: z.string().min(1).default(COURSE_ID),
+    certificateName: z.string().min(2).max(72).optional(),
+    awardTitle: z
+      .string()
+      .min(3)
+      .max(120)
+      .default('Python Mama Special Achievement Award'),
+    badgeTier: z.enum(['bronze', 'silver', 'gold', 'platinum']),
+    awardedPoints: z.number().int().min(0).max(1000),
+    assessmentApplicable: z.boolean().default(false),
+    manualAssessmentMarks: z.number().int().min(0).max(100).optional(),
+    manualAssessmentMax: z.number().int().min(1).max(100).default(40),
+    manualAssessmentPercentage: z.number().min(0).max(100).optional(),
+    internalAdminReason: z.string().min(5).max(500),
+    mode: z.enum(['issue', 'reissue']).default('issue'),
+    sendEmail: z.boolean().default(true),
+    recipientEmail: z.string().email().optional().or(z.literal('')),
+    clientRequestId: z.string().min(6).max(64).optional(),
+  })
+  .refine(
+    (data) =>
+      !data.assessmentApplicable ||
+      data.manualAssessmentMarks === undefined ||
+      data.manualAssessmentMarks <= data.manualAssessmentMax,
+    {
+      message: 'Manual assessment marks cannot exceed maximum marks',
+      path: ['manualAssessmentMarks'],
+    }
+  );
+
+// In-process short TTL deduplication for double-taps / mobile retries using clientRequestId
+const recentManualIssueResponses = new Map<
+  string,
+  { expiresAt: number; payload: Record<string, unknown> }
+>();
 
 adminRouter.get('/students/lookup', async (req, res, next) => {
   try {
@@ -763,6 +781,19 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
     const body = manualCertSchema.parse(req.body);
     const repo = getRepository();
 
+    if (body.clientRequestId) {
+      const now = Date.now();
+      for (const [k, v] of recentManualIssueResponses.entries()) {
+        if (v.expiresAt < now) recentManualIssueResponses.delete(k);
+      }
+      const dedupeKey = `${req.authUser!.id}:${body.clientRequestId}`;
+      const cached = recentManualIssueResponses.get(dedupeKey);
+      if (cached) {
+        res.status(200).json(cached.payload);
+        return;
+      }
+    }
+
     const matches = await repo.searchStudentsForAdmin(body.userId);
     const student = matches.find((s) => s.id === body.userId);
     if (!student) {
@@ -801,6 +832,11 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
           Number(((marks / maxMarks) * 100).toFixed(1)))
       : 0;
 
+    const resolvedRecipientEmail =
+      (body.recipientEmail && body.recipientEmail.trim()) ||
+      student.email ||
+      undefined;
+
     const outcome = await issueOfficialCertificateAndTranscript({
       userId: body.userId,
       courseId: body.courseId,
@@ -815,7 +851,7 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
       grandTestMax: maxMarks,
       grandTestPercentage: pct,
       sectionScores: [],
-      recipientEmail: body.recipientEmail || student.email || undefined,
+      recipientEmail: resolvedRecipientEmail,
       skipEmail: !body.sendEmail,
     });
 
@@ -836,6 +872,8 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
       changes: {
         certificateCode: outcome.issuance.certificateCode,
         supersededCode: existingActive?.certificateCode ?? null,
+        emailStatus: outcome.emailDelivery.status,
+        emailError: outcome.emailDelivery.error,
       },
     });
 
@@ -852,13 +890,25 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
         awardedPoints: body.awardedPoints,
         badgeTier: body.badgeTier,
         awardTitle: body.awardTitle,
+        emailStatus: outcome.emailDelivery.status,
       },
     });
 
-    res.status(201).json({
+    const responsePayload = {
       issuance: outcome.issuance,
       transcript: outcome.transcript,
-    });
+      emailDelivery: outcome.emailDelivery,
+      storageWarning: outcome.storageWarning,
+    };
+
+    if (body.clientRequestId) {
+      recentManualIssueResponses.set(
+        `${req.authUser!.id}:${body.clientRequestId}`,
+        { expiresAt: Date.now() + 5 * 60 * 1000, payload: responsePayload }
+      );
+    }
+
+    res.status(201).json(responsePayload);
   } catch (err) {
     next(err);
   }

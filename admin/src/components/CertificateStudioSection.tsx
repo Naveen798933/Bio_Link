@@ -90,8 +90,6 @@ export function CertificateStudioSection({
     }
   };
 
-  if (!overlay) return <div className="text-sm text-slate-400">Loading Certificate Studio...</div>;
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -108,7 +106,7 @@ export function CertificateStudioSection({
             <button
               type="button"
               onClick={() => setStudioMode('manual')}
-              className={`rounded-lg px-3 py-1.5 font-semibold ${
+              className={`min-h-[40px] touch-manipulation rounded-lg px-3 py-1.5 font-semibold ${
                 studioMode === 'manual'
                   ? 'bg-[#3776AB] text-white'
                   : 'text-slate-300 hover:text-white'
@@ -119,7 +117,7 @@ export function CertificateStudioSection({
             <button
               type="button"
               onClick={() => setStudioMode('calibration')}
-              className={`rounded-lg px-3 py-1.5 font-semibold ${
+              className={`min-h-[40px] touch-manipulation rounded-lg px-3 py-1.5 font-semibold ${
                 studioMode === 'calibration'
                   ? 'bg-[#3776AB] text-white'
                   : 'text-slate-300 hover:text-white'
@@ -128,13 +126,13 @@ export function CertificateStudioSection({
               Template Calibration
             </button>
           </div>
-          {studioMode === 'calibration' && (
+          {studioMode === 'calibration' && overlay && (
             <>
               <button
                 type="button"
                 disabled={loadingPreview}
                 onClick={() => generatePreview(overlay)}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-2 text-xs font-semibold text-[#38BDF8]"
+                className="inline-flex min-h-[40px] touch-manipulation items-center gap-2 rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 px-4 py-2 text-xs font-semibold text-[#38BDF8]"
               >
                 <Eye className="h-4 w-4" />
                 {loadingPreview ? 'Rendering...' : 'Render Live Preview'}
@@ -142,7 +140,7 @@ export function CertificateStudioSection({
               <button
                 type="button"
                 onClick={handleSave}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] px-4 py-2 text-xs font-bold text-[#080F20]"
+                className="inline-flex min-h-[40px] touch-manipulation items-center gap-2 rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] px-4 py-2 text-xs font-bold text-[#080F20]"
               >
                 <Save className="h-4 w-4" /> Save Version
               </button>
@@ -153,6 +151,10 @@ export function CertificateStudioSection({
 
       {studioMode === 'manual' ? (
         <ManualCertificateIssuancePanel onToast={onToast} />
+      ) : !overlay ? (
+        <div className="rounded-2xl border border-white/10 bg-[#101C30]/80 p-6 text-sm text-slate-400">
+          Loading Certificate Studio template coordinates...
+        </div>
       ) : (
         <div className="grid gap-6 xl:grid-cols-12">
         <div className="xl:col-span-4 space-y-4 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4 text-xs">

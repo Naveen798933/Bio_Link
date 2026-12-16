@@ -434,6 +434,71 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     expect(certCode).toMatch(/^PM-\d{4}-/);
     expect(issueRes.body.issuance.issuanceType).toBe('admin_special_award');
     expect(issueRes.body.issuance.assessmentApplicable).toBe(false);
+    expect(issueRes.body.emailDelivery).toBeDefined();
+    expect(issueRes.body.emailDelivery.recipientEmail).toBe('priya.override@pythonmama.in');
+
+    // 5b. Mobile retry / double-tap with identical clientRequestId returns cleanly without duplicate issuance
+    const clientReqId = 'mobile-doubletap-req-123456';
+    const firstTap = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(adminHeaders)
+      .send({
+        userId: targetUserId,
+        certificateName: 'Priya K. Nair',
+        awardTitle: 'Python Mama Excellence Special Award',
+        badgeTier: 'platinum',
+        awardedPoints: 920,
+        assessmentApplicable: true,
+        manualAssessmentMarks: 88,
+        manualAssessmentMax: 100,
+        internalAdminReason: 'Verified hackathon winner marks out of 100',
+        mode: 'reissue',
+        sendEmail: true,
+        recipientEmail: 'priya.override@pythonmama.in',
+        clientRequestId: clientReqId,
+      });
+    expect(firstTap.status).toBe(201);
+    expect(firstTap.body.issuance.grandTestScore).toBe(88);
+    expect(firstTap.body.issuance.grandTestPercentage).toBe(88);
+
+    const retryTap = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(adminHeaders)
+      .send({
+        userId: targetUserId,
+        certificateName: 'Priya K. Nair',
+        awardTitle: 'Python Mama Excellence Special Award',
+        badgeTier: 'platinum',
+        awardedPoints: 920,
+        assessmentApplicable: true,
+        manualAssessmentMarks: 88,
+        manualAssessmentMax: 100,
+        internalAdminReason: 'Verified hackathon winner marks out of 100',
+        mode: 'reissue',
+        sendEmail: true,
+        recipientEmail: 'priya.override@pythonmama.in',
+        clientRequestId: clientReqId,
+      });
+    expect(retryTap.status).toBe(200);
+    expect(retryTap.body.issuance.certificateCode).toBe(firstTap.body.issuance.certificateCode);
+    const activeCodeNow: string = firstTap.body.issuance.certificateCode;
+
+    // 5c. Validation failure returns descriptive Zod field message
+    const invalidMarksRes = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(adminHeaders)
+      .send({
+        userId: targetUserId,
+        badgeTier: 'gold',
+        awardedPoints: 800,
+        assessmentApplicable: true,
+        manualAssessmentMarks: 55,
+        manualAssessmentMax: 40,
+        internalAdminReason: 'Testing bounds check',
+        mode: 'reissue',
+      });
+    expect(invalidMarksRes.status).toBe(400);
+    expect(invalidMarksRes.body.error).toContain('manualAssessmentMarks');
 
     // 6. Duplicate active issuance in mode='issue' is rejected with 409 (prevents duplicate certs & emails)
     const dupRes = await request(app)
@@ -472,14 +537,14 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     // 8. Student Certificate Wallet unlocks award + shouldTriggerReveal flips false once marked seen
     const unlockedWallet = await request(app).get('/api/v3/certificates/me').set(studentHeaders);
     expect(unlockedWallet.status).toBe(200);
-    expect(unlockedWallet.body.activeCertificate?.certificateCode).toBe(certCode);
+    expect(unlockedWallet.body.activeCertificate?.certificateCode).toBe(activeCodeNow);
     expect(unlockedWallet.body.activeCertificate?.issuanceType).toBe('admin_special_award');
     expect(unlockedWallet.body.shouldTriggerReveal).toBe(true);
     // Confidential internal reason must NEVER appear in student wallet payload
     expect(JSON.stringify(unlockedWallet.body)).not.toContain('Outstanding mentorship');
 
     const markSeen = await request(app)
-      .post(`/api/v3/certificates/${certCode}/mark-reveal-seen`)
+      .post(`/api/v3/certificates/${activeCodeNow}/mark-reveal-seen`)
       .set(studentHeaders);
     expect(markSeen.status).toBe(200);
     expect(markSeen.body.revealSeenAt).toBeTruthy();
@@ -489,10 +554,10 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
 
     // 9. Authorized owner can download PNG/PDF/Transcript; other student gets 403
     const [pngRes, pdfRes, txRes, otherPdfRes] = await Promise.all([
-      request(app).get(`/api/v3/certificates/${certCode}/png`).set(studentHeaders),
-      request(app).get(`/api/v3/certificates/${certCode}/pdf`).set(studentHeaders),
-      request(app).get(`/api/v3/certificates/${certCode}/transcript`).set(studentHeaders),
-      request(app).get(`/api/v3/certificates/${certCode}/pdf`).set(otherHeaders),
+      request(app).get(`/api/v3/certificates/${activeCodeNow}/png`).set(studentHeaders),
+      request(app).get(`/api/v3/certificates/${activeCodeNow}/pdf`).set(studentHeaders),
+      request(app).get(`/api/v3/certificates/${activeCodeNow}/transcript`).set(studentHeaders),
+      request(app).get(`/api/v3/certificates/${activeCodeNow}/pdf`).set(otherHeaders),
     ]);
     expect(pngRes.status).toBe(200);
     expect(pngRes.headers['content-type']).toContain('image/png');
@@ -503,10 +568,10 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     expect(otherPdfRes.status).toBe(403);
 
     // 10. Public QR verification reveals classification & hides private admin notes
-    const publicVerify = await request(app).get(`/api/v3/certificates/verify/${certCode}`);
+    const publicVerify = await request(app).get(`/api/v3/certificates/verify/${activeCodeNow}`);
     expect(publicVerify.status).toBe(200);
     expect(publicVerify.body.issuanceType).toBe('admin_special_award');
-    expect(publicVerify.body.assessmentApplicable).toBe(false);
+    expect(publicVerify.body.assessmentApplicable).toBe(true);
     expect(publicVerify.body.status).toBe('active');
     expect(publicVerify.body.classificationLabel).toContain('Special Recognition');
     expect(JSON.stringify(publicVerify.body)).not.toContain('Outstanding mentorship');
@@ -515,7 +580,7 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     // 11. Email outbox created once & deduplicated on matching idempotencyKey
     const outboxBefore = await repo.listEmailOutbox();
     const matchingEmails = outboxBefore.filter((e) =>
-      e.idempotencyKey?.startsWith(`cert_issue:${certCode}:`)
+      e.idempotencyKey?.startsWith(`cert_issue:${activeCodeNow}:`)
     );
     expect(matchingEmails).toHaveLength(1);
     await repo.createEmailOutbox({
@@ -536,14 +601,18 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
 
     // 12. Super admin revokes the override certificate & public verification updates cleanly
     const revokeRes = await request(app)
-      .post(`/api/admin/certificates/${certCode}/revoke`)
+      .post(`/api/admin/certificates/${activeCodeNow}/revoke`)
       .set(adminHeaders)
       .send({ reason: 'Administrative revocation check' });
     expect(revokeRes.status).toBe(200);
 
-    const verifyAfterRevoke = await request(app).get(`/api/v3/certificates/verify/${certCode}`);
+    const verifyAfterRevoke = await request(app).get(`/api/v3/certificates/verify/${activeCodeNow}`);
     expect(verifyAfterRevoke.status).toBe(200);
     expect(verifyAfterRevoke.body.status).toBe('revoked');
+
+    // Also confirm initial certCode was marked superseded cleanly by the reissue
+    const verifySuperseded = await request(app).get(`/api/v3/certificates/verify/${certCode}`);
+    expect(verifySuperseded.body.status).toBe('superseded');
 
     // Audit log recorded for super_admin only
     const lookupPostRevoke = await request(app)

@@ -7,7 +7,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { adminFetch, adminFetchBlob } from '../lib/adminApi';
+import { adminFetch, adminFetchBlob, downloadBlobSafely } from '../lib/adminApi';
 
 interface StudentRow {
   id: string;
@@ -84,12 +84,7 @@ export function StudentsAndCertsSection({
   const downloadCsv = async (path: string, filename: string) => {
     try {
       const blob = await adminFetchBlob(path);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlobSafely(blob, filename);
     } catch (e) {
       onToast(e instanceof Error ? e.message : 'Export failed');
     }

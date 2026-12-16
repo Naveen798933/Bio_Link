@@ -381,8 +381,19 @@ export function App() {
         </div>
 
         {toast && (
-          <div className="mb-4 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200">
-            {toast}
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:right-5 sm:max-w-md z-[60] flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/50 bg-[#0A192F]/95 px-4 py-3 text-xs font-semibold text-emerald-100 shadow-2xl backdrop-blur-md"
+          >
+            <span>{toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[11px] text-white hover:bg-white/20"
+            >
+              Close
+            </button>
           </div>
         )}
 
