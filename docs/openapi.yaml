@@ -1,0 +1,96 @@
+openapi: 3.1.0
+info:
+  title: Python Mama Platform API
+  version: 2.0.0
+  description: REST API for Python Mama Quizzes, Coding Evaluation, Gamification, Challenges, Certificates, and Administration.
+servers:
+  - url: http://localhost:4000
+paths:
+  /api/health:
+    get:
+      summary: Service health check
+      responses:
+        "200":
+          description: Service status and published note days
+  /api/quizzes:
+    get:
+      summary: List available quiz categories and published day counts
+      responses:
+        "200":
+          description: Quiz catalog
+  /api/quizzes/start:
+    post:
+      summary: Start a randomized quiz attempt (answer keys withheld)
+      responses:
+        "201":
+          description: Attempt initialized with sanitized questions
+  /api/quizzes/attempt/{attemptId}:
+    get:
+      summary: Restore an active quiz attempt
+      responses:
+        "200":
+          description: Persisted questions and saved answers
+  /api/quizzes/attempt/{attemptId}/answer:
+    patch:
+      summary: Save answer progress for a question inside an attempt
+      responses:
+        "200":
+          description: Answer saved
+  /api/quizzes/attempt/{attemptId}/submit:
+    post:
+      summary: Submit attempt for server-side grading and idempotent XP
+      responses:
+        "200":
+          description: Graded summary and review explanations
+  /api/code/run:
+    post:
+      summary: Execute Python code against sample test cases via isolated sandbox
+      responses:
+        "200":
+          description: Execution output
+  /api/code/submit:
+    post:
+      summary: Evaluate Python code against sample and hidden test cases
+      responses:
+        "200":
+          description: Official grading status
+        "503":
+          description: Isolated sandbox unavailable
+  /api/student/dashboard:
+    get:
+      summary: Fetch authenticated student dashboard stats, XP, streak, and smart revision
+      responses:
+        "200":
+          description: Student dashboard payload
+  /api/challenges/daily:
+    get:
+      summary: Fetch today's Asia/Kolkata IST Daily Challenge metadata
+      responses:
+        "200":
+          description: Daily challenge metadata
+  /api/challenges/friend:
+    post:
+      summary: Create an asynchronous friend challenge link
+      responses:
+        "201":
+          description: Challenge token and share URL
+  /api/leaderboard/{type}:
+    get:
+      summary: Fetch opted-in verified leaderboard entries
+      responses:
+        "200":
+          description: Ranked entries
+  /api/certificates/verify/{certificateId}:
+    get:
+      summary: Public certificate verification
+      responses:
+        "200":
+          description: Certificate verification details
+  /api/admin/overview:
+    get:
+      summary: Protected admin overview metrics
+      responses:
+        "200":
+          description: Admin dashboard metrics
+        "403":
+          description: Insufficient permissions

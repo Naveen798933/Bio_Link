@@ -29,7 +29,8 @@ const CATEGORY_PILLS: { id: CareerCategoryFilter; label: string }[] = [
   { id: 'internship', label: 'Internships' },
   { id: 'fresher', label: 'Freshers' },
   { id: 'experienced', label: 'Experienced' },
-  { id: 'remote', label: 'Remote Opportunities' },
+  { id: 'remote', label: 'Remote' },
+  { id: 'recent', label: 'Recently Added' },
 ];
 
 export function CareersPage() {
@@ -84,6 +85,7 @@ export function CareersPage() {
       if (category === 'fresher' && !job.isFresherEligible) return false;
       if (category === 'experienced' && job.isFresherEligible) return false;
       if (category === 'remote' && job.workMode !== 'Remote') return false;
+      if (category === 'recent' && !isRecentlyAdded(job.postedDate)) return false;
 
       if (workModeFilter !== 'all' && job.workMode !== workModeFilter)
         return false;

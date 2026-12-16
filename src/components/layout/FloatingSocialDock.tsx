@@ -20,6 +20,7 @@ export function FloatingSocialDock() {
   const shareRef = useRef<HTMLButtonElement>(null);
 
   const isJobDetailPage = pathname.startsWith('/careers/job/');
+  const isActiveQuiz = pathname.startsWith('/quiz/attempt/');
 
   useEffect(() => {
     if (!open) return;
@@ -34,6 +35,7 @@ export function FloatingSocialDock() {
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('touchstart', handleOutside);
     document.addEventListener('keydown', handleKey);
+
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('touchstart', handleOutside);
@@ -122,6 +124,8 @@ export function FloatingSocialDock() {
 
   const instagramUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
   const youtubeUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
+
+  if (isActiveQuiz) return null;
 
   return (
     <div

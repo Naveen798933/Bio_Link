@@ -2,13 +2,16 @@
 
 @layer base {
   :root {
-    --pm-navy-deep: #050914;
-    --pm-navy-surface: #0a1128;
-    --pm-navy-card: #0e172f;
+    --pm-navy-deep: #080f20;
+    --pm-navy-surface: #101c30;
+    --pm-navy-card: #13213a;
     --pm-blue: #3776ab;
     --pm-blue-glow: #38bdf8;
-    --pm-yellow: #ffd43b;
-    --pm-yellow-warm: #facc15;
+    --pm-yellow: #ffd343;
+    --pm-yellow-warm: #ffe100;
+    --pm-purple: #a78bfa;
+    --pm-success: #22c55e;
+    --pm-error: #ef4444;
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-top: env(safe-area-inset-top, 0px);
   }
@@ -116,6 +119,12 @@
   background: linear-gradient(135deg, #ffd43b 0%, #facc15 55%, #eab308 100%);
   color: #050914;
   box-shadow: 0 10px 26px -8px rgba(255, 212, 59, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.pm-btn-purple {
+  background: linear-gradient(135deg, #8b5cf6 0%, #a78bfa 55%, #3776ab 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 26px -8px rgba(167, 139, 250, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.28);
 }
 
 /* Subtle keyframes */

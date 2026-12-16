@@ -1,84 +1,70 @@
-# Python Mama — Interactive Education & Career Platform
+# Python Mama — Full-Stack 3D Education, Coding Practice & Career Platform
 
-**Code. Learn. Grow.**
+**Learn. Practice. Get Hired.**
 
-A mobile-first, 3D interactive web application built for **Python Mama** Instagram (`@_python_mama`) and YouTube (`@python_mamaa`) bio traffic.
-
-## Tech Stack
-
-- **React 19 + TypeScript + Vite**
-- **Tailwind CSS v4**
-- **GSAP** (Cinematic 5-scene entrance, staggered card reveals, radial social dock, popups)
-- **Three.js + React Three Fiber + Drei** (Lazy-loaded ambient orbital geometry & particles with automatic WebGL/low-power fallback & inactive-tab pause)
-- **React Router v7** (Code-split routes with SPA rewrite support)
-- **Lucide React**
-- **Optional Supabase** (`src/services/supabaseClient.ts`) & **Vercel Analytics** (`@vercel/analytics`)
+Built for Python Mama Instagram (`@_python_mama`) and YouTube (`@python_mamaa`) bio traffic.
 
 ---
 
-## Brand Logo Setup
+## Architecture Overview
 
-Your official Python Mama logo is configured at:
-
-```text
-public/logo/python-mama-logo.jpg
-```
-
-If you ever replace it with `.png`, `.svg`, or `.webp`, update `logo.src` in `src/data/siteConfig.ts`.
+- **Frontend (`src/`)**: React 19 + Vite + TypeScript + Tailwind CSS v4 + GSAP + ScrollTrigger + Framer Motion + Three.js (`@react-three/fiber` + `@react-three/drei`) + CodeMirror 6 + Pyodide Web Worker (`src/workers/pyodide.worker.ts`) + Recharts + TanStack Query + Zustand + jsPDF + QRCode.
+- **Backend API (`server/`)**: Node.js + Express + TypeScript + Zod + Helmet + Rate Limiting + Supabase JWT/RBAC auth + Fisher–Yates Randomization Engine + Parameterized Question Generator + Isolated Python Sandbox Adapter + Idempotent XP/Streak/Badge/Certificate Engine.
+- **Database (`supabase/`)**: Normalized PostgreSQL schema (`supabase/migrations/001_initial_schema.sql`), Row Level Security (`supabase/policies/rls_policies.sql`), and seed rules (`supabase/seed.sql`).
+- **Docs (`docs/`)**: OpenAPI spec (`docs/openapi.yaml`) and Database Backup & Recovery guide (`docs/backup-and-recovery.md`).
 
 ---
 
-## Local Development
+## Local Setup & Commands
 
+### 1. Frontend (Vercel target)
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-## Typechecking, Linting & Production Build
-
+### 2. Backend API (Render target)
 ```bash
+npm --prefix server install
+cp server/.env.example server/.env
+npm --prefix server run dev
+```
+
+### 3. Typecheck, Lint, Tests & Production Build
+```bash
+# Frontend
 npm run typecheck
 npm run lint
+npm run test
 npm run build
-npm run preview
+
+# Backend API
+npm --prefix server run typecheck
+npm --prefix server run test
+npm --prefix server run build
 ```
 
 ---
 
-## Content Management Guide
+## Deployment Instructions
 
-All public content is managed via typed JSON & TypeScript data files in `src/data/`:
+### Supabase (Database, Auth & Storage)
+1. Create a Supabase project and run `supabase/migrations/001_initial_schema.sql`, `supabase/policies/rls_policies.sql`, and `supabase/seed.sql`.
+2. In Supabase Auth → Providers, enable Email/Password and Google OAuth (configure Site URL & Redirect URLs).
+3. Create Storage buckets `notes-assets`, `company-logos`, and `certificates` as needed.
 
-### 1. Adding or Updating Python Notes (`src/data/notes.json`)
+### Render (Backend API)
+1. Deploy `server/` using `render.yaml` (`buildCommand: npm install && npm run build`, `startCommand: npm run start`).
+2. Configure `FRONTEND_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally `PYTHON_SANDBOX_URL` (isolated Piston/Judge0-compatible Python runner for official coding grading).
 
-- Place PDF files inside `public/notes/` (for example, `public/notes/day-01.pdf`).
-- Update the matching day entry in `src/data/notes.json`:
-  - Set `"status": "published"`
-  - Set `"pdfUrl": "/notes/day-01.pdf"`
-  - Set `"videoUrl": "https://youtube.com/..."` (optional)
-- To add Day 18+, append a new object following the `NoteItem` interface (`id`, `day`, `title`, `description`, `summary`, `keyTakeaways`, `pdfUrl`, `videoUrl`, `publishedDate`, `status`, `tags`).
-
-### 2. Adding Companies (`src/data/companies.json`)
-
-- Place company logos inside `public/companies/` and set `"logo": "/companies/company-name.png"` (leave `null` for clean initials fallback).
-- Add a company object with `id`, `slug`, `name`, `industry`, `shortDescription`, `fullDescription`, `website`, `careersUrl`, and `isActive: true`.
-
-### 3. Adding Jobs & Internships (`src/data/jobs.json`)
-
-- Add an entry referencing `"companyId"` from `companies.json`.
-- Set `"status": "active"`, provide a genuine `"applyUrl"`, `"postedDate"`, `"expiryDate"` (`YYYY-MM-DD`), and leave unavailable fields as `null` (displayed cleanly as `Not Disclosed`).
-- Expired opportunities (`expiryDate` in the past or `"status": "closed"`) are automatically excluded from active listings.
-
-### 4. Enabling Future Homepage Sections (`src/data/navigation.ts`)
-
-- Open `src/data/navigation.ts` and flip `"enabled": true` on any configured future card (e.g., Java Notes, Interview Preparation, Daily Quizzes) or append a new item.
+### Vercel (Frontend)
+1. Deploy the repository root using `vercel.json` (Vite preset + SPA rewrites).
+2. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_BASE_URL` (your Render URL), and `VITE_ANALYTICS_PROVIDER=vercel`.
 
 ---
 
-## Deploying to Vercel
-
-1. Push the repository to GitHub/GitLab/Bitbucket.
-2. Import the project in Vercel (`Framework Preset: Vite`).
-3. `vercel.json` is already configured with SPA route rewrites (`/ -> /index.html`), security headers, and static asset caching.
-4. Optionally add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_ANALYTICS_PROVIDER` in Vercel Environment Variables.
+## Daily Content Updates
+- **Official Logo**: Stored at `public/logo/python-mama-logo.jpg`.
+- **Day 01–08 Curriculum**: Configured in `src/data/notes.json`. Add handwritten page image paths under `handwrittenPages` (or upload via `/admin`) and flip Day 08 status from `"coming_soon"` to `"published"` when ready. Days 09+ remain internal (`isPublic: false`) until approved.
+- **Jobs & Internships**: Managed in `src/data/companies.json` and `src/data/jobs.json` (or via `/admin`).

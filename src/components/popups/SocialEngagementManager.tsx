@@ -21,7 +21,7 @@ import { trackEvent } from '../../services/analytics';
 import { BrandLogo } from '../common/BrandLogo';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-type PopupVariant = 'instagram' | 'youtube' | 'notes' | 'jobs';
+type PopupVariant = 'instagram' | 'youtube' | 'notes' | 'jobs' | 'quiz';
 
 const DISMISS_STORAGE_KEY = 'pm_popup_dismissed_v1';
 const SESSION_SHOWN_KEY = 'pm_popup_session_shown_v1';
@@ -38,6 +38,7 @@ export function SocialEngagementManager() {
   const pickVariant = useCallback((): PopupVariant => {
     if (pathname.startsWith('/notes')) return 'notes';
     if (pathname.startsWith('/careers')) return 'jobs';
+    if (pathname.startsWith('/quiz/result/')) return 'quiz';
     return Math.random() > 0.5 ? 'instagram' : 'youtube';
   }, [pathname]);
 
@@ -53,6 +54,7 @@ export function SocialEngagementManager() {
     if (permanentlyDismissed || alreadyShownInSession) return;
 
     const triggerPopup = () => {
+      if (window.location.pathname.startsWith('/quiz/attempt/')) return;
       if (safeGetSessionStorage(SESSION_SHOWN_KEY)) return;
       safeSetSessionStorage(SESSION_SHOWN_KEY, '1');
       setVisibleVariant(pickVariant());
@@ -211,6 +213,21 @@ export function SocialEngagementManager() {
             >
               <Youtube className="h-4 w-4" />
               {socialLinksConfig.popups.youtube.cta}
+            </a>
+          )}
+
+          {visibleVariant === 'quiz' && ytUrl && (
+            <a
+              href={ytUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() =>
+                trackEvent('youtube_click', { location: 'quiz_popup' })
+              }
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-red-600 to-rose-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+            >
+              <Youtube className="h-3.5 w-3.5" />
+              Subscribe for More Lessons
             </a>
           )}
 

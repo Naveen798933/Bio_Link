@@ -10,19 +10,19 @@
     "latestVideoUrl": "https://youtube.com/@python_mamaa"
   },
   "share": {
-    "title": "Python Mama — Code. Learn. Grow.",
-    "text": "Learn Python from Zero to Advanced and discover tech jobs & internships on Python Mama!",
+    "title": "Python Mama — Learn. Practice. Get Hired.",
+    "text": "Learn Python with handwritten notes, coding quizzes, and career opportunities on Python Mama!",
     "url": "https://pythonmama.in"
   },
   "popups": {
     "instagram": {
-      "title": "Learning Something New?",
-      "description": "Follow Python Mama for coding lessons, daily job updates and internship opportunities.",
+      "title": "Don't Miss Your Next Opportunity!",
+      "description": "Follow Python Mama for Python lessons, coding challenges, job alerts and internship updates.",
       "cta": "Follow on Instagram"
     },
     "youtube": {
-      "title": "Level Up Your Coding Skills!",
-      "description": "Subscribe to Python Mama and continue your programming journey.",
+      "title": "Level Up Your Python Skills!",
+      "description": "Subscribe to Python Mama and continue your coding journey.",
       "cta": "Subscribe on YouTube"
     },
     "notes": {
@@ -30,9 +30,13 @@
       "description": "Follow Python Mama and share these notes with your friends."
     },
     "jobs": {
-      "title": "Don't Miss the Next Opportunity!",
-      "description": "Follow Python Mama for more job alerts and internship updates."
+      "title": "Don't Miss Your Next Opportunity!",
+      "description": "Follow Python Mama for Python lessons, coding challenges, job alerts and internship updates."
     },
-    "commentPrompt": "Have a question? Comment on our latest relevant Instagram post or YouTube video."
+    "quiz": {
+      "title": "You Did It, Mama!",
+      "description": "Share your achievement with friends or subscribe for more Python lessons."
+    },
+    "commentPrompt": "Have a question? Comment on our latest Instagram post or YouTube video."
   }
 }

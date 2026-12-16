@@ -5,6 +5,9 @@ export interface BrandTheme {
   pythonBlueLight: string;
   pythonYellow: string;
   pythonYellowWarm: string;
+  success: string;
+  error: string;
+  achievementPurple: string;
 }
 
 export interface SiteConfig {
@@ -50,8 +53,9 @@ export interface HomepageSectionItem {
     | 'file-text'
     | 'graduation-cap'
     | 'award'
-    | 'folder-git';
-  accent: 'blue' | 'yellow';
+    | 'folder-git'
+    | 'trophy';
+  accent: 'blue' | 'yellow' | 'purple';
   enabled: boolean;
   badge?: string;
 }
@@ -60,7 +64,7 @@ export interface PrimaryNavItem {
   id: string;
   label: string;
   route: string;
-  icon: 'home' | 'book' | 'briefcase' | 'bookmark';
+  icon: 'home' | 'book' | 'trophy' | 'briefcase' | 'user';
 }
 
 export type NoteStatus = 'published' | 'coming_soon';
@@ -71,6 +75,12 @@ export interface NoteCodeSnippet {
   output?: string;
 }
 
+export interface HandwrittenPageAsset {
+  pageNumber: number;
+  imageUrl: string;
+  caption?: string;
+}
+
 export interface NoteItem {
   id: string;
   day: number;
@@ -79,10 +89,12 @@ export interface NoteItem {
   summary: string;
   keyTakeaways: string[];
   codeSnippet?: NoteCodeSnippet;
+  handwrittenPages?: HandwrittenPageAsset[];
   pdfUrl: string | null;
   videoUrl: string | null;
   publishedDate: string | null;
   status: NoteStatus;
+  isPublic?: boolean;
   tags: string[];
 }
 
@@ -95,6 +107,7 @@ export interface CompanyItem {
   industry: string;
   shortDescription: string;
   fullDescription: string;
+  businessActivities?: string;
   website: string | null;
   careersUrl: string | null;
   isActive: boolean;
@@ -118,6 +131,7 @@ export interface JobItem {
   employmentType: string;
   salary: string | null;
   stipend: string | null;
+  eligibleDegrees?: string[];
   eligibleBatches: string[];
   qualification: string | null;
   branches: string[];
@@ -173,6 +187,10 @@ export interface SocialLinksConfig {
       title: string;
       description: string;
     };
+    quiz: {
+      title: string;
+      description: string;
+    };
     commentPrompt: string;
   };
 }
@@ -183,4 +201,5 @@ export type CareerCategoryFilter =
   | 'internship'
   | 'fresher'
   | 'experienced'
-  | 'remote';
+  | 'remote'
+  | 'recent';

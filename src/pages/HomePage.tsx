@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import {
   ArrowRight,
@@ -7,25 +8,30 @@ import {
   Code2,
   Coffee,
   FileText,
+  Flame,
   FolderGit2,
   GraduationCap,
   HelpCircle,
   Instagram,
   Sparkles,
   Terminal,
+  Trophy,
+  User,
   Youtube,
   Zap,
 } from 'lucide-react';
 import { homepageSections } from '../data/navigation';
 import { siteConfig } from '../data/siteConfig';
-import { socialLinksConfig } from '../services/contentService';
+import { getAllNotes, socialLinksConfig } from '../services/contentService';
 import { getSafeExternalUrl } from '../utils/validation';
 import { trackEvent } from '../services/analytics';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useAuthStore } from '../stores/useAuthStore';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
 import { MagneticButton } from '../components/common/MagneticButton';
+import { PythonMascot } from '../components/mascot/PythonMascot';
 import type { HomepageSectionItem } from '../types/content';
 
 const SECTION_ICONS: Record<HomepageSectionItem['icon'], typeof Code2> = {
@@ -40,6 +46,7 @@ const SECTION_ICONS: Record<HomepageSectionItem['icon'], typeof Code2> = {
   'graduation-cap': GraduationCap,
   award: Award,
   'folder-git': FolderGit2,
+  trophy: Trophy,
 };
 
 export function HomePage() {
@@ -49,10 +56,15 @@ export function HomePage() {
   );
 
   const heroRef = useRef<HTMLDivElement>(null);
-  const cardsWrapRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
+  const { user } = useAuthStore();
 
   const enabledSections = homepageSections.filter((item) => item.enabled);
+  const recentNotes = getAllNotes()
+    .filter((n) => n.status === 'published')
+    .slice(-3)
+    .reverse();
+
   const instaUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
   const ytUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
 
@@ -69,7 +81,7 @@ export function HomePage() {
         {
           y: 0,
           opacity: 1,
-          duration: 0.65,
+          duration: 0.62,
           stagger: 0.08,
           ease: 'power3.out',
         }
@@ -77,15 +89,15 @@ export function HomePage() {
 
       gsap.fromTo(
         '.pm-home-card',
-        { y: 32, opacity: 0, rotateX: 12, scale: 0.96 },
+        { y: 30, opacity: 0, rotateX: 10, scale: 0.96 },
         {
           y: 0,
           opacity: 1,
           rotateX: 0,
           scale: 1,
-          duration: 0.72,
-          stagger: 0.12,
-          delay: 0.16,
+          duration: 0.68,
+          stagger: 0.1,
+          delay: 0.14,
           ease: 'back.out(1.25)',
         }
       );
@@ -95,14 +107,11 @@ export function HomePage() {
   }, [reducedMotion]);
 
   return (
-    <div
-      ref={heroRef}
-      className="flex min-h-[calc(100dvh-11rem)] flex-col items-center justify-center py-4 sm:py-8"
-    >
+    <div ref={heroRef} className="space-y-8 py-4 sm:py-6">
       {/* Hero Brand Block */}
       <section className="mx-auto flex max-w-xl flex-col items-center text-center">
         <div className="pm-hero-stagger relative">
-          <div className="absolute -inset-4 rounded-full bg-gradient-to-tr from-[#38BDF8]/25 via-transparent to-[#FFD43B]/25 blur-2xl" />
+          <div className="absolute -inset-4 rounded-full bg-gradient-to-tr from-[#38BDF8]/25 via-transparent to-[#FFD343]/25 blur-2xl" />
           <BrandLogo size="xl" className="relative" />
         </div>
 
@@ -110,12 +119,12 @@ export function HomePage() {
           {siteConfig.brandName}
         </h1>
 
-        <p className="pm-hero-stagger mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1 text-xs sm:text-sm font-semibold tracking-[0.22em] uppercase bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD43B] bg-clip-text text-transparent">
+        <p className="pm-hero-stagger mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1 text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD343] bg-clip-text text-transparent">
           {siteConfig.tagline}
         </p>
 
-        {/* Instagram & YouTube Social Pills */}
-        <div className="pm-hero-stagger mt-5 flex flex-wrap items-center justify-center gap-3">
+        {/* Social & Student Profile Actions */}
+        <div className="pm-hero-stagger mt-5 flex flex-wrap items-center justify-center gap-2.5">
           {instaUrl && (
             <MagneticButton>
               <a
@@ -123,8 +132,7 @@ export function HomePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackEvent('instagram_click', { location: 'hero' })}
-                aria-label="Follow Python Mama on Instagram"
-                className="inline-flex items-center gap-2 rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2 text-xs font-semibold text-pink-200 transition hover:scale-105 hover:border-pink-400/60 hover:bg-pink-500/20 active:scale-95"
+                className="inline-flex items-center gap-2 rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2 text-xs font-semibold text-pink-200 transition hover:scale-105"
               >
                 <Instagram className="h-4 w-4 text-pink-300" />
                 <span>{socialLinksConfig.instagram.handle}</span>
@@ -139,26 +147,39 @@ export function HomePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackEvent('youtube_click', { location: 'hero' })}
-                aria-label="Subscribe to Python Mama on YouTube"
-                className="inline-flex items-center gap-2 rounded-full border border-red-400/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-200 transition hover:scale-105 hover:border-red-400/60 hover:bg-red-500/20 active:scale-95"
+                className="inline-flex items-center gap-2 rounded-full border border-red-400/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-200 transition hover:scale-105"
               >
                 <Youtube className="h-4 w-4 text-red-400" />
                 <span>{socialLinksConfig.youtube.handle}</span>
               </a>
             </MagneticButton>
           )}
+
+          <Link
+            to={user ? '/dashboard' : '/login'}
+            className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8]/35 bg-[#3776AB]/20 px-4 py-2 text-xs font-semibold text-white transition hover:border-[#38BDF8]/65"
+          >
+            <User className="h-4 w-4 text-[#38BDF8]" />
+            {user ? 'Student Dashboard' : 'Student Sign In'}
+          </Link>
+        </div>
+
+        {/* Mascot Welcome */}
+        <div className="pm-hero-stagger mt-4">
+          <PythonMascot state="welcome" compact />
         </div>
       </section>
 
-      {/* Primary Cylindrical 3D Navigation Cards */}
+      {/* Primary 3 Cylindrical Navigation Cards */}
       <section
-        ref={cardsWrapRef}
         aria-label="Explore Python Mama"
-        className="mt-9 w-full max-w-2xl space-y-5"
+        className="mx-auto w-full max-w-2xl space-y-4"
       >
         {enabledSections.map((section, idx) => {
           const Icon = SECTION_ICONS[section.icon] ?? Code2;
           const isYellow = section.accent === 'yellow';
+          const isPurple = section.accent === 'purple';
+
           return (
             <div key={section.id} className="pm-home-card">
               <CylindricalCard
@@ -168,18 +189,18 @@ export function HomePage() {
                 ariaLabel={`${section.title} — ${section.cta}`}
               >
                 <div className="flex items-center gap-4 sm:gap-6">
-                  {/* Left Circular Icon Pod */}
                   <div
                     className={`flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full border transition-transform duration-300 group-hover:scale-105 ${
                       isYellow
-                        ? 'border-[#FFD43B]/45 bg-gradient-to-br from-[#FFD43B]/25 to-[#FACC15]/10 text-[#FFD43B] shadow-[0_0_25px_rgba(255,212,59,0.22)]'
-                        : 'border-[#38BDF8]/45 bg-gradient-to-br from-[#3776AB]/35 to-[#38BDF8]/15 text-[#38BDF8] shadow-[0_0_25px_rgba(56,189,248,0.24)]'
+                        ? 'border-[#FFD343]/45 bg-gradient-to-br from-[#FFD343]/25 to-[#FFE100]/10 text-[#FFD343]'
+                        : isPurple
+                          ? 'border-[#A78BFA]/45 bg-gradient-to-br from-[#A78BFA]/25 to-[#3776AB]/15 text-[#A78BFA]'
+                          : 'border-[#38BDF8]/45 bg-gradient-to-br from-[#3776AB]/35 to-[#38BDF8]/15 text-[#38BDF8]'
                     }`}
                   >
                     <Icon className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
 
-                  {/* Center Title & Subtitle */}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-display text-lg sm:text-2xl font-bold text-white transition-colors group-hover:text-[#38BDF8]">
@@ -189,8 +210,10 @@ export function HomePage() {
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                             isYellow
-                              ? 'border border-[#FFD43B]/35 bg-[#FFD43B]/10 text-[#FFD43B]'
-                              : 'border border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8]'
+                              ? 'border border-[#FFD343]/35 bg-[#FFD343]/10 text-[#FFD343]'
+                              : isPurple
+                                ? 'border border-[#A78BFA]/35 bg-[#A78BFA]/10 text-[#A78BFA]'
+                                : 'border border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8]'
                           }`}
                         >
                           {section.badge}
@@ -202,7 +225,11 @@ export function HomePage() {
                     </p>
                     <span
                       className={`mt-2 inline-flex items-center gap-1.5 text-xs font-semibold ${
-                        isYellow ? 'text-[#FFD43B]' : 'text-[#38BDF8]'
+                        isYellow
+                          ? 'text-[#FFD343]'
+                          : isPurple
+                            ? 'text-[#A78BFA]'
+                            : 'text-[#38BDF8]'
                       }`}
                     >
                       {section.cta}
@@ -210,12 +237,13 @@ export function HomePage() {
                     </span>
                   </div>
 
-                  {/* Right Metallic Capsule Arrow */}
                   <div
                     className={`flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border transition-all duration-300 group-hover:translate-x-1 ${
                       isYellow
-                        ? 'border-[#FFD43B]/35 bg-[#FFD43B]/10 text-[#FFD43B] group-hover:bg-[#FFD43B] group-hover:text-[#050914]'
-                        : 'border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8] group-hover:bg-[#38BDF8] group-hover:text-[#050914]'
+                        ? 'border-[#FFD343]/35 bg-[#FFD343]/10 text-[#FFD343] group-hover:bg-[#FFD343] group-hover:text-[#080F20]'
+                        : isPurple
+                          ? 'border-[#A78BFA]/35 bg-[#A78BFA]/10 text-[#A78BFA] group-hover:bg-[#A78BFA] group-hover:text-[#080F20]'
+                          : 'border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#38BDF8] group-hover:bg-[#38BDF8] group-hover:text-[#080F20]'
                     }`}
                   >
                     <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -226,6 +254,63 @@ export function HomePage() {
           );
         })}
       </section>
+
+      {/* Daily Quiz Challenge Banner */}
+      <section className="mx-auto max-w-2xl">
+        <CylindricalCard to="/quizzes/daily" accent="purple" compact>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#A78BFA]/20 text-[#A78BFA]">
+                <Flame className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-display text-sm font-bold text-white">
+                  Daily Python Challenge
+                </p>
+                <p className="text-xs text-slate-300">
+                  10 randomized questions • Resets midnight IST • +30 Bonus XP
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full pm-btn-purple px-3.5 py-1.5 text-xs font-semibold">
+              Play Today
+            </span>
+          </div>
+        </CylindricalCard>
+      </section>
+
+      {/* Recently Published Lessons */}
+      {recentNotes.length > 0 && (
+        <section className="mx-auto max-w-2xl space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-slate-400">
+              Recently Published Lessons
+            </h2>
+            <Link
+              to="/notes"
+              className="text-xs font-semibold text-[#38BDF8] hover:underline"
+            >
+              View Day 01–08 →
+            </Link>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {recentNotes.map((n) => (
+              <Link
+                key={n.id}
+                to={`/notes/day/${n.day}`}
+                className="rounded-2xl border border-white/10 bg-[#101C30]/75 p-3.5 transition hover:border-[#38BDF8]/40"
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFD343]">
+                  Day {String(n.day).padStart(2, '0')}
+                </span>
+                <p className="mt-1 font-display text-sm font-semibold text-white line-clamp-1">
+                  {n.title}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

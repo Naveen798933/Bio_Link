@@ -18,6 +18,7 @@ export function NoteCard({
   const paddedDay = String(note.day).padStart(2, '0');
   const isPublished = note.status === 'published';
   const hasPdf = Boolean(note.pdfUrl);
+  const pagesCount = note.handwrittenPages?.length ?? 0;
 
   return (
     <CylindricalCard
@@ -71,14 +72,17 @@ export function NoteCard({
           </p>
 
           <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
-            <span
-              className={`inline-flex items-center gap-1 ${
-                hasPdf ? 'text-[#38BDF8]' : 'text-slate-400'
-              }`}
-            >
-              <FileText className="h-3 w-3" />
-              {hasPdf ? 'PDF Available' : 'PDF Coming Soon'}
+            <span className="inline-flex items-center gap-1 text-slate-300">
+              <FileText className="h-3 w-3 text-[#38BDF8]" />
+              {pagesCount > 0
+                ? `${pagesCount} Handwritten ${pagesCount === 1 ? 'Page' : 'Pages'}`
+                : hasPdf
+                  ? 'PDF Available'
+                  : isPublished
+                    ? 'Interactive Summary • Notes Images Coming Soon'
+                    : 'Coming Soon'}
             </span>
+            <span className="font-semibold text-[#FFD343]">View Notes</span>
           </div>
         </div>
 

@@ -2,9 +2,9 @@ import type { SiteConfig } from '../types/content';
 
 export const siteConfig: SiteConfig = {
   brandName: 'Python Mama',
-  tagline: 'Code. Learn. Grow.',
+  tagline: 'Learn. Practice. Get Hired.',
   description:
-    'Interactive Python education and curated tech career opportunities built for mobile learners and aspiring developers.',
+    'Interactive Python learning, handwritten notes, randomized quizzes, live coding practice, and tech career opportunities by Python Mama.',
   websiteUrl: 'https://pythonmama.in',
   logo: {
     src: '/logo/python-mama-logo.jpg',
@@ -12,17 +12,20 @@ export const siteConfig: SiteConfig = {
     fallbackInitials: 'PM',
   },
   theme: {
-    navyDeep: '#050914',
-    navySurface: '#08101C',
+    navyDeep: '#080F20',
+    navySurface: '#101C30',
     pythonBlue: '#3776AB',
     pythonBlueLight: '#38BDF8',
-    pythonYellow: '#FFE100',
-    pythonYellowWarm: '#FFD43B',
+    pythonYellow: '#FFD343',
+    pythonYellowWarm: '#FFE100',
+    success: '#22C55E',
+    error: '#EF4444',
+    achievementPurple: '#A78BFA',
   },
   intro: {
     enabled: true,
     durationSeconds: 2.6,
-    sessionStorageKey: 'pm_intro_seen_v1',
+    sessionStorageKey: 'pm_intro_seen_v2',
   },
   engagement: {
     enabled: true,

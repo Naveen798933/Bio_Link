@@ -1,10 +1,14 @@
 # Dependencies
 node_modules
+server/node_modules
+admin/node_modules
 .pnp
 .pnp.*
 
 # Build outputs
 dist
+server/dist
+admin/dist
 dist-ssr
 *.local
 *.tsbuildinfo
@@ -13,6 +17,9 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+server/.env
+admin/.env
+admin/.env.local
 
 # Logs & OS files
 logs

@@ -1,21 +1,24 @@
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bookmark, BookOpen, Briefcase, Home } from 'lucide-react';
+import { BookOpen, Briefcase, Home, Trophy, User } from 'lucide-react';
 import { primaryNavigation } from '../../data/navigation';
 import { siteConfig } from '../../data/siteConfig';
 import { BrandLogo } from '../common/BrandLogo';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAuthStore } from '../../stores/useAuthStore';
 
 const NAV_ICONS = {
   home: Home,
   book: BookOpen,
+  trophy: Trophy,
   briefcase: Briefcase,
-  bookmark: Bookmark,
+  user: User,
 };
 
 export function Navbar() {
   const { pathname } = useLocation();
   const reducedMotion = useReducedMotion();
+  const { user } = useAuthStore();
 
   const isRouteActive = (route: string) => {
     if (route === '/') return pathname === '/';
@@ -24,8 +27,7 @@ export function Navbar() {
 
   return (
     <>
-      {/* Top Floating Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#050914]/75 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#080F20]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
             to="/"
@@ -36,24 +38,26 @@ export function Navbar() {
               <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white">
                 {siteConfig.brandName}
               </span>
-              <span className="block text-[10px] font-medium tracking-[0.2em] uppercase text-[#38BDF8]">
+              <span className="block text-[10px] font-medium tracking-[0.16em] uppercase text-[#FFD343]">
                 {siteConfig.tagline}
               </span>
             </div>
           </Link>
 
-          {/* Desktop Capsule Navigation with Animated Active Indicator */}
+          {/* Desktop Capsule Navigation */}
           <nav
-            className="hidden md:flex items-center gap-1 rounded-full border border-white/10 bg-[#0A1128]/85 p-1 shadow-lg"
+            className="hidden md:flex items-center gap-1 rounded-full border border-white/10 bg-[#101C30]/85 p-1 shadow-lg"
             aria-label="Primary navigation"
           >
             {primaryNavigation.map((item) => {
               const Icon = NAV_ICONS[item.icon];
               const active = isRouteActive(item.route);
+              const targetRoute =
+                item.id === 'profile' && !user ? '/login' : item.route;
               return (
                 <Link
                   key={item.id}
-                  to={item.route}
+                  to={targetRoute}
                   className={`relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                     active ? 'text-white' : 'text-slate-300 hover:text-white'
                   }`}
@@ -70,37 +74,41 @@ export function Navbar() {
                     />
                   )}
                   <Icon className="relative z-10 h-4 w-4" />
-                  <span className="relative z-10">{item.label}</span>
+                  <span className="relative z-10">
+                    {item.id === 'profile' && !user ? 'Sign In' : item.label}
+                  </span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Mobile quick status pill */}
+          {/* Mobile Quick Quiz CTA */}
           <Link
-            to="/notes"
-            className="md:hidden inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/30 bg-[#3776AB]/20 px-3 py-1.5 text-xs font-semibold text-[#38BDF8] transition active:scale-95"
+            to="/quizzes/daily"
+            className="md:hidden inline-flex items-center gap-1.5 rounded-full border border-[#A78BFA]/40 bg-[#A78BFA]/15 px-3 py-1.5 text-xs font-semibold text-[#A78BFA] transition active:scale-95"
           >
-            <BookOpen className="h-3.5 w-3.5" />
-            100 Days
+            <Trophy className="h-3.5 w-3.5" />
+            Daily Quiz
           </Link>
         </div>
       </header>
 
-      {/* Mobile Bottom Capsule Dock Navigation */}
+      {/* Mobile 5-Item Bottom Capsule Dock Navigation */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-3 pb-[calc(0.65rem+var(--safe-bottom))] pt-2 pointer-events-none"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-2.5 pb-[calc(0.65rem+var(--safe-bottom))] pt-2 pointer-events-none"
         aria-label="Mobile primary navigation"
       >
-        <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-full border border-white/15 bg-[#070E22]/90 px-2 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
+        <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-full border border-white/15 bg-[#0A1328]/95 px-1.5 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
           {primaryNavigation.map((item) => {
             const Icon = NAV_ICONS[item.icon];
             const active = isRouteActive(item.route);
+            const targetRoute =
+              item.id === 'profile' && !user ? '/login' : item.route;
             return (
               <Link
                 key={item.id}
-                to={item.route}
-                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[11px] font-medium transition-colors ${
+                to={targetRoute}
+                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${
                   active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -112,12 +120,12 @@ export function Navbar() {
                         ? { duration: 0 }
                         : { type: 'spring', stiffness: 400, damping: 32 }
                     }
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#3776AB]/45 to-[#FFD43B]/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#3776AB]/45 to-[#FFD343]/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
                   />
                 )}
                 <Icon
                   className={`relative z-10 h-4 w-4 ${
-                    active ? 'text-[#FFE100]' : 'text-slate-400'
+                    active ? 'text-[#FFD343]' : 'text-slate-400'
                   }`}
                 />
                 <span className="relative z-10">{item.label}</span>

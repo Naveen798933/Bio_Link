@@ -1,0 +1,2734 @@
+import crypto from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
+import { LEVELS, type CertificateRecord, type DailyChallengeRecord, type FriendChallengeRecord, type RevisionConceptStat } from '../data/store.js';
+import { getDefaultCertificateOverlayConfig } from '../services/certificateService.js';
+import type {
+  AdminAuditLog,
+  AnnouncementRecord,
+  BadgeTier,
+  CertificateCorrectionRequest,
+  CertificateOverlayConfig,
+  CertificateTemplateRecord,
+  CertificateTranscriptRecord,
+  CodingEvaluationResult,
+  EmailOutboxRecord,
+  EmailTemplateRecord,
+  GrandTestAttemptRecord,
+  GrandTestResultSummary,
+  GrandTestSectionScore,
+  MediaAssetRecord,
+  OfficialDailyCompletion,
+  QuizAttemptQuestionRecord,
+  QuizAttemptRecord,
+  QuizResultSummary,
+  SavedQuizAnswer,
+  StoredQuestion,
+  StudentProfile,
+  UserRole,
+  V3CertificateIssuance,
+  XpTransaction,
+} from '../types/models.js';
+import type { PlatformRepository } from './repositoryTypes.js';
+
+function resolveLevelLocal(totalXp: number): { level: number; title: string } {
+  let current = LEVELS[0];
+  for (const lvl of LEVELS) {
+    if (totalXp >= lvl.minXp) current = lvl;
+  }
+  return { level: current.level, title: current.title };
+}
+
+function getDb(): SupabaseClient {
+  const client = getSupabaseAdmin();
+  if (!client) {
+    throw new Error(
+      'Supabase Admin client is not configured. Check SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.'
+    );
+  }
+  return client;
+}
+
+export class SupabasePlatformRepository implements PlatformRepository {
+  // --------------------------------------------------------------------------
+  // CURRICULUM & NOTES
+  // --------------------------------------------------------------------------
+
+  async getPublishedNoteDays(): Promise<number[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('learning_topics')
+      .select('day_number, notes!inner(status, is_public)')
+      .eq('is_published', true)
+      .order('day_number', { ascending: true });
+
+    if (error) throw new Error(`getPublishedNoteDays failed: ${error.message}`);
+
+    const days: number[] = [];
+    for (const row of data ?? []) {
+      const noteInfo = Array.isArray(row.notes) ? row.notes[0] : row.notes;
+      if (noteInfo && noteInfo.status === 'published' && noteInfo.is_public !== false) {
+        days.push(Number(row.day_number));
+      }
+    }
+    return days;
+  }
+
+  async setNoteDayPublished(day: number, publish: boolean): Promise<number[]> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    const { error: tErr } = await db
+      .from('learning_topics')
+      .update({ is_published: publish, updated_at: new Date().toISOString() })
+      .eq('id', topicId);
+    if (tErr) throw new Error(`setNoteDayPublished topic failed: ${tErr.message}`);
+
+    const { error: nErr } = await db
+      .from('notes')
+      .update({
+        status: publish ? 'published' : 'coming_soon',
+        is_public: day <= 8 ? true : publish,
+        published_at: publish ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('topic_id', topicId);
+    if (nErr) throw new Error(`setNoteDayPublished note failed: ${nErr.message}`);
+
+    return this.getPublishedNoteDays();
+  }
+
+  async getNotesCatalog(includeUnpublished = false): Promise<Array<Record<string, unknown>>> {
+    const db = getDb();
+    let query = db
+      .from('learning_topics')
+      .select('id, day_number, title, slug, is_published, notes(*, note_assets(*))')
+      .order('day_number', { ascending: true });
+
+    if (!includeUnpublished) {
+      query = query.lte('day_number', 8).eq('is_published', true);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(`getNotesCatalog failed: ${error.message}`);
+    return (data ?? []) as Array<Record<string, unknown>>;
+  }
+
+  async getNoteDetail(day: number): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('learning_topics')
+      .select('id, day_number, title, slug, is_published, notes(*, note_assets(*))')
+      .eq('day_number', day)
+      .maybeSingle();
+
+    if (error) throw new Error(`getNoteDetail failed: ${error.message}`);
+    return (data as Record<string, unknown>) ?? null;
+  }
+
+  async addNoteAsset(
+    day: number,
+    pageNumber: number,
+    imageUrl: string,
+    caption?: string
+  ): Promise<void> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    const { data: note, error: nErr } = await db
+      .from('notes')
+      .select('id')
+      .eq('topic_id', topicId)
+      .single();
+    if (nErr || !note) throw new Error(`Note not found for day ${day}`);
+
+    const { error } = await db.from('note_assets').upsert(
+      {
+        note_id: note.id,
+        page_number: pageNumber,
+        image_url: imageUrl,
+        caption: caption ?? null,
+      },
+      { onConflict: 'note_id,page_number' }
+    );
+    if (error) throw new Error(`addNoteAsset failed: ${error.message}`);
+  }
+
+  // --------------------------------------------------------------------------
+  // CAREERS
+  // --------------------------------------------------------------------------
+
+  async getCompanies(): Promise<Array<Record<string, unknown>>> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('companies')
+      .select('*')
+      .eq('is_active', true)
+      .order('name', { ascending: true });
+    if (error) throw new Error(`getCompanies failed: ${error.message}`);
+    return (data ?? []) as Array<Record<string, unknown>>;
+  }
+
+  async getCompanyBySlug(slug: string): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('companies')
+      .select('*')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (error) throw new Error(`getCompanyBySlug failed: ${error.message}`);
+    return (data as Record<string, unknown>) ?? null;
+  }
+
+  async upsertCompany(company: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('companies')
+      .upsert(company, { onConflict: 'slug' })
+      .select()
+      .single();
+    if (error) throw new Error(`upsertCompany failed: ${error.message}`);
+    return data as Record<string, unknown>;
+  }
+
+  async getOpportunities(filters?: {
+    status?: string;
+    companyId?: string;
+  }): Promise<Array<Record<string, unknown>>> {
+    const db = getDb();
+    let query = db.from('opportunities').select('*, companies(name, slug, logo_url, brand_color, industry)');
+    if (filters?.status) query = query.eq('status', filters.status);
+    if (filters?.companyId) query = query.eq('company_id', filters.companyId);
+    const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) throw new Error(`getOpportunities failed: ${error.message}`);
+    return (data ?? []) as Array<Record<string, unknown>>;
+  }
+
+  async getOpportunityBySlug(slug: string): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('opportunities')
+      .select('*, companies(*)')
+      .eq('slug', slug)
+      .maybeSingle();
+    if (error) throw new Error(`getOpportunityBySlug failed: ${error.message}`);
+    return (data as Record<string, unknown>) ?? null;
+  }
+
+  async upsertOpportunity(opportunity: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('opportunities')
+      .upsert(opportunity, { onConflict: 'slug' })
+      .select()
+      .single();
+    if (error) throw new Error(`upsertOpportunity failed: ${error.message}`);
+    return data as Record<string, unknown>;
+  }
+
+  // --------------------------------------------------------------------------
+  // PROFILES, ROLES, PROGRESS & BOOKMARKS
+  // --------------------------------------------------------------------------
+
+  async getOrCreateProfile(
+    userId: string,
+    displayName = 'Python Learner',
+    defaultRoles: UserRole[] = ['student']
+  ): Promise<StudentProfile> {
+    const db = getDb();
+
+    const { data: existing } = await db
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (!existing) {
+      await db.from('profiles').upsert(
+        { id: userId, display_name: displayName },
+        { onConflict: 'id', ignoreDuplicates: true }
+      );
+      for (const role of defaultRoles) {
+        await db.from('user_roles').upsert(
+          { user_id: userId, role },
+          { onConflict: 'user_id,role', ignoreDuplicates: true }
+        );
+      }
+      await db.from('learning_streaks').upsert(
+        { user_id: userId, current_streak: 0, longest_streak: 0 },
+        { onConflict: 'user_id', ignoreDuplicates: true }
+      );
+    }
+
+    const [
+      { data: profileRow, error: pErr },
+      { data: roleRows },
+      { data: streakRow },
+      { data: activityRows },
+      { data: noteProgRows },
+      { data: bookmarkRows },
+      { data: savedOppRows },
+      { data: badgeRows },
+    ] = await Promise.all([
+      db.from('profiles').select('*').eq('id', userId).single(),
+      db.from('user_roles').select('role').eq('user_id', userId),
+      db.from('learning_streaks').select('*').eq('user_id', userId).maybeSingle(),
+      db.from('learning_activity').select('activity_date').eq('user_id', userId),
+      db.from('note_progress').select('topic_id, completed').eq('user_id', userId).eq('completed', true),
+      db.from('bookmarks').select('topic_id').eq('user_id', userId),
+      db.from('saved_opportunities').select('opportunity_id').eq('user_id', userId),
+      db.from('user_badges').select('badge_id, earned_at').eq('user_id', userId),
+    ]);
+
+    if (pErr || !profileRow) {
+      throw new Error(`getOrCreateProfile failed: ${pErr?.message}`);
+    }
+
+    const roles: UserRole[] =
+      roleRows && roleRows.length > 0
+        ? roleRows.map((r) => r.role as UserRole)
+        : ['student'];
+
+    const lvl = resolveLevelLocal(profileRow.total_xp ?? 0);
+
+    return {
+      id: profileRow.id,
+      displayName: profileRow.display_name,
+      certificateName: (profileRow.certificate_name as string | null | undefined) ?? null,
+      certificateNameConfirmedAt:
+        (profileRow.certificate_name_confirmed_at as string | null | undefined) ?? null,
+      communicationPrefs: (profileRow.communication_prefs as Record<string, boolean> | undefined) ?? {
+        emailCertificates: true,
+        emailReminders: true,
+        emailAnnouncements: false,
+      },
+      avatarUrl: profileRow.avatar_url ?? undefined,
+      roles,
+      leaderboardOptIn: profileRow.leaderboard_opt_in,
+      mascotEnabled: profileRow.mascot_enabled,
+      soundEnabled: profileRow.sound_enabled,
+      preferredExplanationLang: profileRow.preferred_explanation_lang,
+      totalXp: profileRow.total_xp,
+      currentLevel: lvl.level,
+      levelTitle: lvl.title,
+      currentStreak: streakRow?.current_streak ?? 0,
+      longestStreak: streakRow?.longest_streak ?? 0,
+      lastActiveDate: streakRow?.last_active_date ?? null,
+      activityDates: Array.from(
+        new Set((activityRows ?? []).map((a) => String(a.activity_date)))
+      ),
+      completedNoteDays: (noteProgRows ?? []).map((n) =>
+        Number(String(n.topic_id).replace('day-', ''))
+      ),
+      bookmarkedNoteDays: (bookmarkRows ?? []).map((b) =>
+        Number(String(b.topic_id).replace('day-', ''))
+      ),
+      savedOpportunityIds: (savedOppRows ?? []).map((s) =>
+        String(s.opportunity_id)
+      ),
+      earnedBadges: (badgeRows ?? []).map((b) => ({
+        badgeId: b.badge_id,
+        earnedAt: b.earned_at,
+      })),
+      accountStatus: profileRow.account_status === 'suspended' ? 'suspended' : 'active',
+      createdAt: profileRow.created_at,
+    };
+  }
+
+  async markNoteCompleted(userId: string, day: number): Promise<void> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    const { error } = await db.from('note_progress').upsert(
+      {
+        user_id: userId,
+        topic_id: topicId,
+        completed: true,
+        completed_at: new Date().toISOString(),
+        last_visited_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id,topic_id' }
+    );
+    if (error) throw new Error(`markNoteCompleted failed: ${error.message}`);
+  }
+
+  async toggleNoteBookmark(userId: string, day: number): Promise<boolean> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    const { data: existing } = await db
+      .from('bookmarks')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('topic_id', topicId)
+      .maybeSingle();
+
+    if (existing) {
+      await db.from('bookmarks').delete().eq('id', existing.id);
+      return false;
+    }
+    await db.from('bookmarks').insert({ user_id: userId, topic_id: topicId });
+    return true;
+  }
+
+  async toggleSavedOpportunity(
+    userId: string,
+    opportunityId: string
+  ): Promise<boolean> {
+    const db = getDb();
+    const { data: existing } = await db
+      .from('saved_opportunities')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('opportunity_id', opportunityId)
+      .maybeSingle();
+
+    if (existing) {
+      await db.from('saved_opportunities').delete().eq('id', existing.id);
+      return false;
+    }
+    await db
+      .from('saved_opportunities')
+      .insert({ user_id: userId, opportunity_id: opportunityId });
+    return true;
+  }
+
+  async listStudents(query?: string): Promise<StudentProfile[]> {
+    const db = getDb();
+    let q = db.from('profiles').select('id').order('created_at', { ascending: false }).limit(50);
+    if (query) q = q.ilike('display_name', `%${query}%`);
+    const { data, error } = await q;
+    if (error) throw new Error(`listStudents failed: ${error.message}`);
+    const profiles = await Promise.all(
+      (data ?? []).map((row) => this.getOrCreateProfile(row.id))
+    );
+    return profiles;
+  }
+
+  async updateUserRole(userId: string, role: UserRole): Promise<void> {
+    const db = getDb();
+    const { error } = await db
+      .from('user_roles')
+      .upsert({ user_id: userId, role }, { onConflict: 'user_id,role' });
+    if (error) throw new Error(`updateUserRole failed: ${error.message}`);
+  }
+
+  // --------------------------------------------------------------------------
+  // QUESTION BANK
+  // --------------------------------------------------------------------------
+
+  private mapQuestionRow(row: Record<string, unknown>): StoredQuestion | null {
+    const versions = Array.isArray(row.question_versions)
+      ? (row.question_versions as Array<Record<string, unknown>>)
+      : [];
+    const latest = versions.sort(
+      (a, b) => Number(b.version_number) - Number(a.version_number)
+    )[0];
+    if (!latest) return null;
+
+    const options = Array.isArray(latest.question_options)
+      ? (latest.question_options as Array<Record<string, unknown>>)
+          .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+          .map((o) => ({
+            id: String(o.option_key),
+            text: String(o.option_text),
+          }))
+      : undefined;
+
+    const keyRow = Array.isArray(latest.question_answer_keys)
+      ? latest.question_answer_keys[0]
+      : (latest.question_answer_keys as Record<string, unknown> | null);
+
+    const expRow = Array.isArray(latest.question_explanations)
+      ? latest.question_explanations[0]
+      : (latest.question_explanations as Record<string, unknown> | null);
+
+    const testCases = Array.isArray(latest.question_test_cases)
+      ? (latest.question_test_cases as Array<Record<string, unknown>>).map((tc) => ({
+          id: String(tc.id),
+          stdin: String(tc.stdin_input ?? ''),
+          expectedOutput: String(tc.expected_output ?? ''),
+          isHidden: Boolean(tc.is_hidden),
+          marksWeight: Number(tc.marks_weight ?? 1),
+          normalizeWhitespace: Boolean(tc.normalize_whitespace ?? true),
+        }))
+      : [];
+
+    const topicId = String(row.topic_id);
+    const dayNumber = Number(topicId.replace('day-', ''));
+
+    return {
+      id: String(row.external_key || row.id),
+      dayNumber,
+      topicId,
+      conceptId: String(row.concept_id),
+      questionType: row.question_type as StoredQuestion['questionType'],
+      difficulty: row.difficulty as StoredQuestion['difficulty'],
+      questionText: String(latest.question_text),
+      codeSnippet: latest.code_snippet ? String(latest.code_snippet) : undefined,
+      starterCode: latest.starter_code ? String(latest.starter_code) : undefined,
+      immutablePrefix: latest.immutable_prefix
+        ? String(latest.immutable_prefix)
+        : undefined,
+      options: options && options.length > 0 ? options : undefined,
+      correctOptionIds: (keyRow?.correct_option_ids as string[] | undefined) ?? undefined,
+      acceptedTextAnswers:
+        (keyRow?.accepted_text_answers as string[] | undefined) ?? undefined,
+      referenceSolution: keyRow?.reference_solution
+        ? String(keyRow.reference_solution)
+        : undefined,
+      lineOrderIds: (keyRow?.line_order_ids as string[] | undefined) ?? undefined,
+      sampleTestCases: testCases.filter((t) => !t.isHidden),
+      hiddenTestCases: testCases.filter((t) => t.isHidden),
+      templateConfig:
+        (latest.template_schema as StoredQuestion['templateConfig']) ?? undefined,
+      explanationEnglish: String(expRow?.explanation_english ?? ''),
+      explanationTenglish: String(expRow?.explanation_tenglish ?? ''),
+      wrongOptionExplanations:
+        (expRow?.wrong_option_explanations as Record<string, string>) ?? undefined,
+      exampleCode: expRow?.example_code ? String(expRow.example_code) : undefined,
+      expectedOutput: expRow?.expected_output
+        ? String(expRow.expected_output)
+        : undefined,
+      commonMistakes: (expRow?.common_mistakes as string[]) ?? undefined,
+      maxMarks: Number(row.max_marks ?? 1),
+      estimatedSeconds: Number(row.estimated_seconds ?? 45),
+      relatedNoteDay: Number(latest.related_note_day ?? dayNumber),
+      relatedVideoUrl: latest.related_video_url
+        ? String(latest.related_video_url)
+        : null,
+      version: Number(row.current_version ?? 1),
+      publicationStatus:
+        row.publication_status as StoredQuestion['publicationStatus'],
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  async getQuestions(filter?: {
+    dayNumber?: number;
+    publishedOnly?: boolean;
+  }): Promise<StoredQuestion[]> {
+    const db = getDb();
+    let query = db.from('questions').select(
+      `
+      *,
+      question_versions (
+        *,
+        question_options (*),
+        question_answer_keys (*),
+        question_test_cases (*),
+        question_explanations (*)
+      )
+    `
+    );
+
+    if (filter?.dayNumber) {
+      query = query.eq(
+        'topic_id',
+        `day-${String(filter.dayNumber).padStart(2, '0')}`
+      );
+    }
+    if (filter?.publishedOnly) {
+      query = query.eq('publication_status', 'published');
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(`getQuestions failed: ${error.message}`);
+
+    return (data ?? [])
+      .map((row) => this.mapQuestionRow(row as Record<string, unknown>))
+      .filter((q): q is StoredQuestion => Boolean(q));
+  }
+
+  async getQuestionById(idOrKey: string): Promise<StoredQuestion | null> {
+    const db = getDb();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        idOrKey
+      );
+    const { data, error } = await db
+      .from('questions')
+      .select(
+        `
+        *,
+        question_versions (
+          *,
+          question_options (*),
+          question_answer_keys (*),
+          question_test_cases (*),
+          question_explanations (*)
+        )
+      `
+      )
+      .eq(isUuid ? 'id' : 'external_key', idOrKey)
+      .maybeSingle();
+
+    if (error) throw new Error(`getQuestionById failed: ${error.message}`);
+    if (!data) return null;
+    return this.mapQuestionRow(data as Record<string, unknown>);
+  }
+
+  async createQuestion(q: StoredQuestion): Promise<StoredQuestion> {
+    const db = getDb();
+    const { data: qRow, error: qErr } = await db
+      .from('questions')
+      .insert({
+        external_key: q.id,
+        topic_id: q.topicId,
+        concept_id: q.conceptId,
+        question_type: q.questionType,
+        difficulty: q.difficulty,
+        max_marks: q.maxMarks,
+        estimated_seconds: q.estimatedSeconds,
+        is_parameterized: Boolean(q.templateConfig),
+        publication_status: q.publicationStatus,
+        current_version: q.version,
+      })
+      .select()
+      .single();
+    if (qErr || !qRow) {
+      throw new Error(`createQuestion failed: ${qErr?.message}`);
+    }
+
+    const { data: vRow, error: vErr } = await db
+      .from('question_versions')
+      .insert({
+        question_id: qRow.id,
+        version_number: q.version,
+        question_text: q.questionText,
+        code_snippet: q.codeSnippet ?? null,
+        starter_code: q.starterCode ?? null,
+        immutable_prefix: q.immutablePrefix ?? null,
+        template_schema: q.templateConfig ?? null,
+        related_note_day: q.relatedNoteDay,
+        related_video_url: q.relatedVideoUrl ?? null,
+      })
+      .select()
+      .single();
+    if (vErr || !vRow) {
+      throw new Error(`createQuestion version failed: ${vErr?.message}`);
+    }
+
+    if (q.options && q.options.length > 0) {
+      await db.from('question_options').insert(
+        q.options.map((opt, idx) => ({
+          question_version_id: vRow.id,
+          option_key: opt.id,
+          option_text: opt.text,
+          sort_order: idx,
+        }))
+      );
+    }
+
+    await db.from('question_answer_keys').insert({
+      question_version_id: vRow.id,
+      correct_option_ids: q.correctOptionIds ?? null,
+      accepted_text_answers: q.acceptedTextAnswers ?? null,
+      reference_solution: q.referenceSolution ?? null,
+      line_order_ids: q.lineOrderIds ?? null,
+    });
+
+    const allTests = [
+      ...(q.sampleTestCases ?? []),
+      ...(q.hiddenTestCases ?? []),
+    ];
+    if (allTests.length > 0) {
+      await db.from('question_test_cases').insert(
+        allTests.map((tc) => ({
+          question_version_id: vRow.id,
+          stdin_input: tc.stdin,
+          expected_output: tc.expectedOutput,
+          is_hidden: tc.isHidden,
+          marks_weight: tc.marksWeight,
+          normalize_whitespace: tc.normalizeWhitespace ?? true,
+        }))
+      );
+    }
+
+    await db.from('question_explanations').insert({
+      question_version_id: vRow.id,
+      explanation_english: q.explanationEnglish,
+      explanation_tenglish: q.explanationTenglish,
+      wrong_option_explanations: q.wrongOptionExplanations ?? {},
+      example_code: q.exampleCode ?? null,
+      expected_output: q.expectedOutput ?? null,
+      common_mistakes: q.commonMistakes ?? [],
+    });
+
+    return q;
+  }
+
+  async getUserRecentlySeenQuestionIds(userId: string): Promise<Set<string>> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('quiz_attempts')
+      .select('quiz_attempt_questions(questions(external_key, id))')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(10);
+
+    if (error) return new Set();
+    const seen = new Set<string>();
+    for (const row of data ?? []) {
+      const aqs = (row.quiz_attempt_questions ?? []) as Array<{
+        questions?: { external_key?: string; id?: string } | Array<{ external_key?: string; id?: string }>;
+      }>;
+      for (const aq of aqs) {
+        const qObj = Array.isArray(aq.questions) ? aq.questions[0] : aq.questions;
+        if (qObj) seen.add(String(qObj.external_key || qObj.id));
+      }
+    }
+    return seen;
+  }
+
+  // --------------------------------------------------------------------------
+  // QUIZ ATTEMPTS, ANSWERS, RESULTS & CODING SUBMISSIONS
+  // --------------------------------------------------------------------------
+
+  private async resolveQuestionVersionMap(
+    externalKeys: string[]
+  ): Promise<Map<string, { questionUuid: string; versionUuid: string }>> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('questions')
+      .select('id, external_key, question_versions(id, version_number)')
+      .in('external_key', externalKeys);
+
+    if (error) throw new Error(`resolveQuestionVersionMap failed: ${error.message}`);
+
+    const map = new Map<string, { questionUuid: string; versionUuid: string }>();
+    for (const row of data ?? []) {
+      const versions = (row.question_versions ?? []) as Array<{
+        id: string;
+        version_number: number;
+      }>;
+      const latest = versions.sort((a, b) => b.version_number - a.version_number)[0];
+      if (latest) {
+        map.set(String(row.external_key || row.id), {
+          questionUuid: String(row.id),
+          versionUuid: String(latest.id),
+        });
+      }
+    }
+    return map;
+  }
+
+  async createQuizAttempt(attempt: QuizAttemptRecord): Promise<void> {
+    const db = getDb();
+    const { error } = await db.from('quiz_attempts').insert({
+      id: attempt.id,
+      user_id: attempt.userId,
+      guest_session_id: attempt.guestSessionId,
+      title: attempt.title,
+      category: attempt.category,
+      topic_id: attempt.topicId ?? null,
+      difficulty: attempt.difficulty ?? null,
+      challenge_token: attempt.challengeToken ?? null,
+      mode: attempt.mode,
+      status: attempt.status,
+      started_at: attempt.startedAt,
+      expires_at: attempt.expiresAt,
+      tab_switch_count: attempt.tabSwitchCount,
+    });
+    if (error) throw new Error(`createQuizAttempt failed: ${error.message}`);
+
+    const refMap = await this.resolveQuestionVersionMap(
+      attempt.questions.map((q) => q.questionId)
+    );
+
+    const rows = attempt.questions.map((q) => {
+      const resolved = refMap.get(q.questionId);
+      if (!resolved) {
+        throw new Error(`Missing DB question record for ${q.questionId}`);
+      }
+      return {
+        id: q.attemptQuestionId,
+        attempt_id: attempt.id,
+        question_id: resolved.questionUuid,
+        question_version_id: resolved.versionUuid,
+        display_order: q.displayOrder,
+        option_order: q.optionOrder,
+        generated_params: q.generatedParams ?? null,
+      };
+    });
+
+    const { error: qErr } = await db.from('quiz_attempt_questions').insert(rows);
+    if (qErr) throw new Error(`createQuizAttempt questions failed: ${qErr.message}`);
+  }
+
+  async getQuizAttempt(attemptId: string): Promise<QuizAttemptRecord | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('quiz_attempts')
+      .select(
+        `
+        *,
+        quiz_attempt_questions(*, questions(external_key, current_version)),
+        quiz_answers(*)
+      `
+      )
+      .eq('id', attemptId)
+      .maybeSingle();
+
+    if (error) throw new Error(`getQuizAttempt failed: ${error.message}`);
+    if (!data) return null;
+
+    const aqList = ((data.quiz_attempt_questions ?? []) as Array<Record<string, unknown>>)
+      .sort((a, b) => Number(a.display_order) - Number(b.display_order))
+      .map((aq): QuizAttemptQuestionRecord => {
+        const qRel = Array.isArray(aq.questions)
+          ? (aq.questions[0] as Record<string, unknown>)
+          : (aq.questions as Record<string, unknown> | null);
+        return {
+          attemptQuestionId: String(aq.id),
+          questionId: String(qRel?.external_key ?? aq.question_id),
+          version: Number(qRel?.current_version ?? 1),
+          displayOrder: Number(aq.display_order),
+          optionOrder: (aq.option_order as string[]) ?? [],
+          generatedParams:
+            (aq.generated_params as Record<string, string | number>) ?? undefined,
+        };
+      });
+
+    const answersMap: Record<string, SavedQuizAnswer> = {};
+    for (const ans of (data.quiz_answers ?? []) as Array<Record<string, unknown>>) {
+      const aqId = String(ans.attempt_question_id);
+      answersMap[aqId] = {
+        attemptQuestionId: aqId,
+        selectedOptionIds:
+          (ans.selected_option_ids as string[] | undefined) ?? undefined,
+        textAnswer: ans.text_answer ? String(ans.text_answer) : undefined,
+        submittedCode: ans.submitted_code
+          ? String(ans.submitted_code)
+          : undefined,
+        lineOrder: (ans.line_order as string[] | undefined) ?? undefined,
+        markedForReview: Boolean(ans.marked_for_review),
+        updatedAt: String(ans.updated_at),
+      };
+    }
+
+    return {
+      id: String(data.id),
+      userId: data.user_id ? String(data.user_id) : null,
+      guestSessionId: data.guest_session_id
+        ? String(data.guest_session_id)
+        : null,
+      title: String(data.title || 'Python Quiz'),
+      category: data.category as QuizAttemptRecord['category'],
+      topicId: data.topic_id ? String(data.topic_id) : undefined,
+      difficulty:
+        (data.difficulty as QuizAttemptRecord['difficulty']) ?? undefined,
+      mode: data.mode as QuizAttemptRecord['mode'],
+      status: data.status as QuizAttemptRecord['status'],
+      startedAt: String(data.started_at),
+      expiresAt: data.expires_at ? String(data.expires_at) : null,
+      submittedAt: data.submitted_at ? String(data.submitted_at) : null,
+      tabSwitchCount: Number(data.tab_switch_count ?? 0),
+      questions: aqList,
+      answers: answersMap,
+      challengeToken: data.challenge_token
+        ? String(data.challenge_token)
+        : undefined,
+    };
+  }
+
+  async saveQuizAnswer(
+    attemptId: string,
+    answer: SavedQuizAnswer,
+    tabSwitchIncrement = false
+  ): Promise<{ tabSwitchCount: number }> {
+    const db = getDb();
+
+    const { error } = await db.from('quiz_answers').upsert(
+      {
+        attempt_id: attemptId,
+        attempt_question_id: answer.attemptQuestionId,
+        selected_option_ids: answer.selectedOptionIds ?? null,
+        text_answer: answer.textAnswer ?? null,
+        submitted_code: answer.submittedCode ?? null,
+        line_order: answer.lineOrder ?? null,
+        marked_for_review: answer.markedForReview,
+        updated_at: answer.updatedAt,
+      },
+      { onConflict: 'attempt_id,attempt_question_id' }
+    );
+    if (error) throw new Error(`saveQuizAnswer failed: ${error.message}`);
+
+    const { data: att } = await db
+      .from('quiz_attempts')
+      .select('tab_switch_count')
+      .eq('id', attemptId)
+      .single();
+
+    let count = Number(att?.tab_switch_count ?? 0);
+    if (tabSwitchIncrement) {
+      count += 1;
+      await db
+        .from('quiz_attempts')
+        .update({ tab_switch_count: count })
+        .eq('id', attemptId);
+    }
+    return { tabSwitchCount: count };
+  }
+
+  async finalizeQuizAttempt(
+    attemptId: string,
+    status: 'submitted' | 'expired',
+    result: QuizResultSummary
+  ): Promise<void> {
+    const db = getDb();
+    await db
+      .from('quiz_attempts')
+      .update({ status, submitted_at: result.submittedAt })
+      .eq('id', attemptId);
+
+    const { error } = await db.from('quiz_results').upsert(
+      {
+        attempt_id: attemptId,
+        user_id: result.userId,
+        quiz_title: result.quizTitle,
+        category: result.category,
+        total_questions: result.totalQuestions,
+        attempted_questions: result.attemptedQuestions,
+        correct_count: result.correctCount,
+        partial_count: result.partialCount,
+        incorrect_count: result.incorrectCount,
+        unanswered_count: result.unansweredCount,
+        marks_obtained: result.marksObtained,
+        max_marks: result.maxMarks,
+        percentage: result.percentage,
+        accuracy: result.accuracy,
+        time_taken_seconds: result.timeTakenSeconds,
+        xp_awarded: result.xpEarned,
+        new_badges: result.newBadges,
+        review_snapshot: result.review,
+        is_verified: result.isVerified,
+      },
+      { onConflict: 'attempt_id' }
+    );
+    if (error) throw new Error(`finalizeQuizAttempt failed: ${error.message}`);
+  }
+
+  async getQuizResult(attemptId: string): Promise<QuizResultSummary | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('quiz_results')
+      .select('*, profiles(display_name)')
+      .eq('attempt_id', attemptId)
+      .maybeSingle();
+
+    if (error) throw new Error(`getQuizResult failed: ${error.message}`);
+    if (!data) return null;
+
+    const prof = Array.isArray(data.profiles)
+      ? (data.profiles[0] as Record<string, unknown>)
+      : (data.profiles as Record<string, unknown> | null);
+
+    return {
+      attemptId: String(data.attempt_id),
+      userId: data.user_id ? String(data.user_id) : null,
+      displayName: prof?.display_name ? String(prof.display_name) : undefined,
+      quizTitle: String(data.quiz_title || 'Python Quiz'),
+      category: (data.category || 'topic') as QuizResultSummary['category'],
+      totalQuestions: Number(data.total_questions),
+      attemptedQuestions: Number(data.attempted_questions),
+      correctCount: Number(data.correct_count),
+      partialCount: Number(data.partial_count ?? 0),
+      incorrectCount: Number(data.incorrect_count),
+      unansweredCount: Number(data.unanswered_count),
+      marksObtained: Number(data.marks_obtained),
+      maxMarks: Number(data.max_marks),
+      percentage: Number(data.percentage),
+      accuracy: Number(data.accuracy),
+      timeTakenSeconds: Number(data.time_taken_seconds),
+      xpEarned: Number(data.xp_awarded ?? 0),
+      newBadges: (data.new_badges as string[]) ?? [],
+      isVerified: Boolean(data.is_verified),
+      submittedAt: String(data.created_at),
+      review: (data.review_snapshot as QuizResultSummary['review']) ?? [],
+    };
+  }
+
+  async getUserQuizHistory(userId: string): Promise<QuizResultSummary[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('quiz_results')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(30);
+
+    if (error) throw new Error(`getUserQuizHistory failed: ${error.message}`);
+
+    return (data ?? []).map((row) => ({
+      attemptId: String(row.attempt_id),
+      userId: String(row.user_id),
+      quizTitle: String(row.quiz_title || 'Python Quiz'),
+      category: (row.category || 'topic') as QuizResultSummary['category'],
+      totalQuestions: Number(row.total_questions),
+      attemptedQuestions: Number(row.attempted_questions),
+      correctCount: Number(row.correct_count),
+      partialCount: Number(row.partial_count ?? 0),
+      incorrectCount: Number(row.incorrect_count),
+      unansweredCount: Number(row.unanswered_count),
+      marksObtained: Number(row.marks_obtained),
+      maxMarks: Number(row.max_marks),
+      percentage: Number(row.percentage),
+      accuracy: Number(row.accuracy),
+      timeTakenSeconds: Number(row.time_taken_seconds),
+      xpEarned: Number(row.xp_awarded ?? 0),
+      newBadges: (row.new_badges as string[]) ?? [],
+      isVerified: Boolean(row.is_verified),
+      submittedAt: String(row.created_at),
+      review: [],
+    }));
+  }
+
+  async saveCodingSubmission(record: {
+    id: string;
+    attemptId?: string;
+    userId?: string;
+    questionId: string;
+    sourceCode: string;
+    mode: 'sample' | 'official';
+    evaluation: CodingEvaluationResult;
+  }): Promise<void> {
+    const db = getDb();
+    const refMap = await this.resolveQuestionVersionMap([record.questionId]);
+    const resolved = refMap.get(record.questionId);
+    if (!resolved) return;
+
+    await db.from('coding_submissions').insert({
+      id: record.id,
+      attempt_id: record.attemptId ?? null,
+      user_id: record.userId ?? null,
+      question_version_id: resolved.versionUuid,
+      source_code: record.sourceCode,
+      mode: record.mode,
+      status: record.evaluation.status,
+      passed_tests: record.evaluation.passedTests,
+      total_tests: record.evaluation.totalTests,
+      stdout: record.evaluation.stdout,
+      stderr: record.evaluation.stderr,
+      execution_time_ms: record.evaluation.executionTimeMs,
+    });
+  }
+
+  async getCodingSubmission(id: string): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('coding_submissions')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    return (data as Record<string, unknown>) ?? null;
+  }
+
+  // --------------------------------------------------------------------------
+  // GAMIFICATION, CHALLENGES & LEADERBOARD
+  // --------------------------------------------------------------------------
+
+  async awardXpIdempotent(
+    userId: string,
+    activityType: string,
+    xpAmount: number,
+    idempotencyKey: string,
+    metadata: Record<string, unknown> = {}
+  ): Promise<{ awarded: number; profile: StudentProfile }> {
+    const db = getDb();
+    const profile = await this.getOrCreateProfile(userId);
+    if (xpAmount === 0) return { awarded: 0, profile };
+
+    const { data: inserted, error } = await db
+      .from('xp_transactions')
+      .upsert(
+        {
+          user_id: userId,
+          activity_type: activityType,
+          xp_amount: xpAmount,
+          idempotency_key: idempotencyKey,
+          metadata,
+        },
+        { onConflict: 'idempotency_key', ignoreDuplicates: true }
+      )
+      .select();
+
+    if (error) throw new Error(`awardXpIdempotent failed: ${error.message}`);
+    if (!inserted || inserted.length === 0) {
+      return { awarded: 0, profile };
+    }
+
+    const nextXp = Math.max(0, profile.totalXp + xpAmount);
+    const lvl = resolveLevelLocal(nextXp);
+
+    await db
+      .from('profiles')
+      .update({
+        total_xp: nextXp,
+        current_level: lvl.level,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+
+    const updated = await this.getOrCreateProfile(userId);
+    return { awarded: xpAmount, profile: updated };
+  }
+
+  async getXpTransactions(userId: string): Promise<XpTransaction[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('xp_transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if (error) throw new Error(`getXpTransactions failed: ${error.message}`);
+    return (data ?? []).map((tx) => ({
+      id: String(tx.id),
+      userId: String(tx.user_id),
+      activityType: String(tx.activity_type),
+      xpAmount: Number(tx.xp_amount),
+      idempotencyKey: String(tx.idempotency_key),
+      metadata: (tx.metadata as Record<string, unknown>) ?? {},
+      createdAt: String(tx.created_at),
+    }));
+  }
+
+  async updateStreak(
+    userId: string,
+    currentStreak: number,
+    longestStreak: number,
+    lastActiveDate: string,
+    activityDate: string,
+    activityType: string
+  ): Promise<void> {
+    const db = getDb();
+    await Promise.all([
+      db.from('learning_streaks').upsert(
+        {
+          user_id: userId,
+          current_streak: currentStreak,
+          longest_streak: longestStreak,
+          last_active_date: lastActiveDate,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id' }
+      ),
+      db.from('learning_activity').insert({
+        user_id: userId,
+        activity_date: activityDate,
+        activity_type: activityType,
+      }),
+    ]);
+  }
+
+  async grantBadge(userId: string, badgeId: string): Promise<boolean> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('user_badges')
+      .upsert(
+        { user_id: userId, badge_id: badgeId },
+        { onConflict: 'user_id,badge_id', ignoreDuplicates: true }
+      )
+      .select();
+    if (error) return false;
+    return Boolean(data && data.length > 0);
+  }
+
+  async getRevisionStats(userId: string): Promise<RevisionConceptStat[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('revision_records')
+      .select('*')
+      .eq('user_id', userId);
+    if (error) return [];
+    return (data ?? []).map((r) => ({
+      topicId: String(r.topic_id),
+      conceptId: String(r.concept_id),
+      incorrectCount: Number(r.incorrect_count),
+      correctedCount: Number(r.corrected_count),
+      mastered: Boolean(r.mastered),
+      lastPracticedAt: String(r.last_practiced_at),
+    }));
+  }
+
+  async upsertRevisionStat(
+    userId: string,
+    stat: RevisionConceptStat
+  ): Promise<void> {
+    const db = getDb();
+    await db.from('revision_records').upsert(
+      {
+        user_id: userId,
+        topic_id: stat.topicId,
+        concept_id: stat.conceptId,
+        incorrect_count: stat.incorrectCount,
+        corrected_count: stat.correctedCount,
+        mastered: stat.mastered,
+        last_practiced_at: stat.lastPracticedAt,
+      },
+      { onConflict: 'user_id,topic_id,concept_id' }
+    );
+  }
+
+  async getDailyChallenge(dateIst: string): Promise<DailyChallengeRecord | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('daily_challenges')
+      .select('*')
+      .eq('challenge_date', dateIst)
+      .maybeSingle();
+    if (error || !data) return null;
+
+    const { count } = await db
+      .from('quiz_attempts')
+      .select('id', { count: 'exact', head: true })
+      .eq('category', 'daily')
+      .ilike('title', `%${dateIst}%`);
+
+    return {
+      dateIst: String(data.challenge_date),
+      blueprintVersion: Number(data.blueprint_version),
+      questionIds: (data.question_ids as string[]) ?? [],
+      xpReward: Number(data.xp_reward),
+      timeLimitSeconds: Number(data.time_limit_seconds),
+      participantAttemptIds: Array.from({ length: count ?? 0 }, (_, i) => String(i)),
+    };
+  }
+
+  async createDailyChallenge(
+    record: DailyChallengeRecord
+  ): Promise<DailyChallengeRecord> {
+    const db = getDb();
+    await db.from('daily_challenges').upsert(
+      {
+        challenge_date: record.dateIst,
+        blueprint_version: record.blueprintVersion,
+        question_ids: record.questionIds,
+        xp_reward: record.xpReward,
+        time_limit_seconds: record.timeLimitSeconds,
+      },
+      { onConflict: 'challenge_date', ignoreDuplicates: true }
+    );
+    return (await this.getDailyChallenge(record.dateIst)) ?? record;
+  }
+
+  async hasUserCompletedDaily(userId: string, dateIst: string): Promise<boolean> {
+    const db = getDb();
+    const { data } = await db
+      .from('quiz_attempts')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('category', 'daily')
+      .eq('status', 'submitted')
+      .ilike('title', `%${dateIst}%`)
+      .limit(1);
+    return Boolean(data && data.length > 0);
+  }
+
+  async getLeaderboard(
+    _boardType: string,
+    currentUserId?: string
+  ): Promise<
+    Array<{
+      rank: number;
+      displayName: string;
+      level: number;
+      levelTitle: string;
+      score: number;
+      badgesCount: number;
+      isCurrentUser: boolean;
+    }>
+  > {
+    const db = getDb();
+    const { data, error } = await db
+      .from('profiles')
+      .select('id, display_name, total_xp, current_level, user_badges(badge_id)')
+      .eq('leaderboard_opt_in', true)
+      .eq('account_status', 'active')
+      .gt('total_xp', 0)
+      .order('total_xp', { ascending: false })
+      .limit(50);
+
+    if (error) throw new Error(`getLeaderboard failed: ${error.message}`);
+
+    return (data ?? []).map((row, idx) => {
+      const lvl = resolveLevelLocal(Number(row.total_xp));
+      const badges = Array.isArray(row.user_badges) ? row.user_badges.length : 0;
+      return {
+        rank: idx + 1,
+        displayName: String(row.display_name),
+        level: lvl.level,
+        levelTitle: lvl.title,
+        score: Number(row.total_xp),
+        badgesCount: badges,
+        isCurrentUser: currentUserId === row.id,
+      };
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // FRIEND CHALLENGES
+  // --------------------------------------------------------------------------
+
+  async createFriendChallenge(record: FriendChallengeRecord): Promise<void> {
+    const db = getDb();
+    const { data: fc, error } = await db
+      .from('friend_challenges')
+      .insert({
+        token: record.token,
+        creator_id: record.creatorId,
+        topic_id: record.topicId ?? null,
+        difficulty: record.difficulty,
+        question_count: record.questionCount,
+        time_limit_seconds: record.timeLimitSeconds,
+        question_blueprint: record.questionIds,
+        status: record.status,
+        expires_at: record.expiresAt,
+      })
+      .select()
+      .single();
+
+    if (error || !fc) throw new Error(`createFriendChallenge failed: ${error?.message}`);
+
+    await db.from('challenge_participants').insert({
+      challenge_id: fc.id,
+      user_id: record.creatorId,
+      guest_name: record.creatorName,
+    });
+  }
+
+  async getFriendChallenge(token: string): Promise<FriendChallengeRecord | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('friend_challenges')
+      .select('*, profiles(display_name), challenge_participants(*, profiles(display_name))')
+      .eq('token', token)
+      .maybeSingle();
+
+    if (error || !data) return null;
+
+    const creatorProf = Array.isArray(data.profiles)
+      ? (data.profiles[0] as Record<string, unknown>)
+      : (data.profiles as Record<string, unknown> | null);
+
+    const participants = (
+      (data.challenge_participants ?? []) as Array<Record<string, unknown>>
+    ).map((p) => {
+      const pProf = Array.isArray(p.profiles)
+        ? (p.profiles[0] as Record<string, unknown>)
+        : (p.profiles as Record<string, unknown> | null);
+      return {
+        userId: p.user_id ? String(p.user_id) : null,
+        displayName: String(pProf?.display_name ?? p.guest_name ?? 'Challenger'),
+        attemptId: p.attempt_id ? String(p.attempt_id) : null,
+        score: p.score !== null && p.score !== undefined ? Number(p.score) : null,
+        timeTakenSeconds:
+          p.time_taken_seconds !== null && p.time_taken_seconds !== undefined
+            ? Number(p.time_taken_seconds)
+            : null,
+        completedAt: p.completed_at ? String(p.completed_at) : null,
+      };
+    });
+
+    return {
+      token: String(data.token),
+      creatorId: String(data.creator_id),
+      creatorName: String(creatorProf?.display_name ?? 'Python Mama Student'),
+      topicId: data.topic_id ? String(data.topic_id) : undefined,
+      difficulty: data.difficulty as FriendChallengeRecord['difficulty'],
+      questionCount: Number(data.question_count),
+      timeLimitSeconds: Number(data.time_limit_seconds),
+      questionIds: (data.question_blueprint as string[]) ?? [],
+      status: data.status as FriendChallengeRecord['status'],
+      expiresAt: String(data.expires_at),
+      createdAt: String(data.created_at),
+      participants,
+    };
+  }
+
+  async joinFriendChallenge(
+    token: string,
+    participant: { userId: string | null; displayName: string }
+  ): Promise<void> {
+    const db = getDb();
+    const { data: fc } = await db
+      .from('friend_challenges')
+      .select('id')
+      .eq('token', token)
+      .single();
+    if (!fc) throw new Error('Friend challenge not found');
+
+    await db.from('challenge_participants').insert({
+      challenge_id: fc.id,
+      user_id: participant.userId,
+      guest_name: participant.displayName,
+    });
+  }
+
+  async updateFriendChallengeResult(
+    token: string,
+    participant: {
+      userId: string | null;
+      attemptId: string;
+      score: number;
+      timeTakenSeconds: number;
+      completedAt: string;
+    }
+  ): Promise<void> {
+    const db = getDb();
+    const { data: fc } = await db
+      .from('friend_challenges')
+      .select('id')
+      .eq('token', token)
+      .single();
+    if (!fc) return;
+
+    const query = db
+      .from('challenge_participants')
+      .update({
+        attempt_id: participant.attemptId,
+        score: participant.score,
+        time_taken_seconds: participant.timeTakenSeconds,
+        completed_at: participant.completedAt,
+      })
+      .eq('challenge_id', fc.id);
+
+    if (participant.userId) {
+      await query.eq('user_id', participant.userId);
+    } else {
+      await query.is('completed_at', null);
+    }
+
+    const { data: parts } = await db
+      .from('challenge_participants')
+      .select('completed_at')
+      .eq('challenge_id', fc.id);
+    if (
+      parts &&
+      parts.length >= 2 &&
+      parts.every((p) => p.completed_at !== null)
+    ) {
+      await db
+        .from('friend_challenges')
+        .update({ status: 'completed' })
+        .eq('id', fc.id);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // CERTIFICATES, ANALYTICS & ADMIN
+  // --------------------------------------------------------------------------
+
+  async listUserCertificates(userId: string): Promise<CertificateRecord[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('issued_certificates')
+      .select('*, certificate_definitions(title)')
+      .eq('user_id', userId);
+    if (error) return [];
+    return (data ?? []).map((row) => {
+      const def = Array.isArray(row.certificate_definitions)
+        ? (row.certificate_definitions[0] as Record<string, unknown>)
+        : (row.certificate_definitions as Record<string, unknown> | null);
+      return {
+        certificateCode: String(row.certificate_code),
+        definitionId: String(row.definition_id),
+        title: String(def?.title ?? 'Python Mama Certificate'),
+        userId: String(row.user_id),
+        recipientName: String(row.recipient_name),
+        rulesVersion: Number(row.rules_version),
+        status: row.status as 'valid' | 'revoked',
+        revokedReason: row.revoked_reason ? String(row.revoked_reason) : undefined,
+        issuedAt: String(row.issued_at),
+      };
+    });
+  }
+
+  async getCertificateByCode(code: string): Promise<CertificateRecord | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('issued_certificates')
+      .select('*, certificate_definitions(title)')
+      .eq('certificate_code', code)
+      .maybeSingle();
+    if (error || !data) return null;
+    const def = Array.isArray(data.certificate_definitions)
+      ? (data.certificate_definitions[0] as Record<string, unknown>)
+      : (data.certificate_definitions as Record<string, unknown> | null);
+    return {
+      certificateCode: String(data.certificate_code),
+      definitionId: String(data.definition_id),
+      title: String(def?.title ?? 'Python Mama Certificate'),
+      userId: String(data.user_id),
+      recipientName: String(data.recipient_name),
+      rulesVersion: Number(data.rules_version),
+      status: data.status as 'valid' | 'revoked',
+      revokedReason: data.revoked_reason ? String(data.revoked_reason) : undefined,
+      issuedAt: String(data.issued_at),
+    };
+  }
+
+  async issueCertificate(cert: CertificateRecord): Promise<CertificateRecord> {
+    const db = getDb();
+    const { error } = await db.from('issued_certificates').insert({
+      certificate_code: cert.certificateCode,
+      definition_id: cert.definitionId,
+      user_id: cert.userId,
+      recipient_name: cert.recipientName,
+      rules_version: cert.rulesVersion,
+      status: cert.status,
+      issued_at: cert.issuedAt,
+    });
+    if (error) throw new Error(`issueCertificate failed: ${error.message}`);
+    return cert;
+  }
+
+  async revokeCertificate(
+    code: string,
+    reason: string
+  ): Promise<CertificateRecord | null> {
+    const db = getDb();
+    const { error } = await db
+      .from('issued_certificates')
+      .update({ status: 'revoked', revoked_reason: reason })
+      .eq('certificate_code', code);
+    if (error) return null;
+    return this.getCertificateByCode(code);
+  }
+
+  async recordAnalyticsEvent(
+    eventName: string,
+    userId?: string,
+    metadata: Record<string, unknown> = {}
+  ): Promise<void> {
+    const db = getDb();
+    await db.from('analytics_events').insert({
+      event_name: eventName,
+      user_id: userId ?? null,
+      metadata,
+    });
+  }
+
+  async logAdminAction(
+    entry: Omit<AdminAuditLog, 'id' | 'createdAt'>
+  ): Promise<void> {
+    const db = getDb();
+    await db.from('admin_audit_logs').insert({
+      id: crypto.randomUUID(),
+      admin_user_id: entry.adminUserId,
+      action: entry.action,
+      target_table: entry.targetTable,
+      target_id: entry.targetId,
+      changes: entry.changes,
+    });
+  }
+
+  async getAdminOverview() {
+    const db = getDb();
+    const [
+      { count: totalStudents },
+      publishedNoteDays,
+      { count: totalQuestions },
+      { count: publishedQuestions },
+      { count: completedAttempts },
+      { count: certificatesIssued },
+      recentAuditLogs,
+    ] = await Promise.all([
+      db.from('profiles').select('id', { count: 'exact', head: true }),
+      this.getPublishedNoteDays(),
+      db.from('questions').select('id', { count: 'exact', head: true }),
+      db
+        .from('questions')
+        .select('id', { count: 'exact', head: true })
+        .eq('publication_status', 'published'),
+      db.from('quiz_results').select('id', { count: 'exact', head: true }),
+      db.from('issued_certificates').select('id', { count: 'exact', head: true }),
+      this.getAuditLogs(),
+    ]);
+
+    return {
+      totalStudents: totalStudents ?? 0,
+      publishedNoteDays,
+      totalQuestions: totalQuestions ?? 0,
+      publishedQuestions: publishedQuestions ?? 0,
+      completedAttempts: completedAttempts ?? 0,
+      certificatesIssued: certificatesIssued ?? 0,
+      recentAuditLogs: recentAuditLogs.slice(0, 20),
+    };
+  }
+
+  async getAuditLogs(): Promise<AdminAuditLog[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('admin_audit_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) return [];
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      adminUserId: String(row.admin_user_id),
+      action: String(row.action),
+      targetTable: String(row.target_table),
+      targetId: String(row.target_id),
+      changes: (row.changes as Record<string, unknown>) ?? {},
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async getSiteSettings(): Promise<Record<string, unknown>> {
+    const db = getDb();
+    const { data } = await db.from('site_settings').select('key, value');
+    const out: Record<string, unknown> = {};
+    for (const row of data ?? []) {
+      out[String(row.key)] = row.value;
+    }
+    return out;
+  }
+
+  async updateSiteSettings(
+    updates: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const db = getDb();
+    const rows = Object.entries(updates).map(([key, value]) => ({
+      key,
+      value,
+      updated_at: new Date().toISOString(),
+    }));
+    if (rows.length > 0) {
+      await db.from('site_settings').upsert(rows, { onConflict: 'key' });
+    }
+    return this.getSiteSettings();
+  }
+
+  // --------------------------------------------------------------------------
+  // V3 CERTIFICATE NAME, NOTES CMS & MEDIA
+  // --------------------------------------------------------------------------
+
+  async updateCertificateName(
+    userId: string,
+    certificateName: string,
+    confirmedAt = new Date().toISOString()
+  ): Promise<StudentProfile> {
+    const db = getDb();
+    const { error } = await db
+      .from('profiles')
+      .update({
+        certificate_name: certificateName,
+        certificate_name_confirmed_at: confirmedAt,
+        display_name: certificateName,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', userId);
+    if (error) throw new Error(`updateCertificateName failed: ${error.message}`);
+    return this.getOrCreateProfile(userId, certificateName);
+  }
+
+  async upsertNoteTopic(input: {
+    day: number;
+    title: string;
+    subtitle?: string;
+    description?: string;
+    lessonExplanation?: string;
+    learningObjectives?: string[];
+    youtubeVideoUrl?: string | null;
+    youtubeShortUrl?: string | null;
+    instagramReelUrl?: string | null;
+    instagramPostUrl?: string | null;
+    additionalReferenceUrl?: string | null;
+    pdfUrl?: string | null;
+    status?: string;
+    scheduledPublishAt?: string | null;
+  }): Promise<Record<string, unknown>> {
+    const db = getDb();
+    const topicId = `day-${String(input.day).padStart(2, '0')}`;
+    const isPub = input.status === 'published';
+    const now = new Date().toISOString();
+
+    await db.from('learning_topics').upsert(
+      {
+        id: topicId,
+        day_number: input.day,
+        title: input.title,
+        slug: `day-${String(input.day).padStart(2, '0')}`,
+        is_published: isPub,
+        updated_at: now,
+      },
+      { onConflict: 'id' }
+    );
+
+    const { data, error } = await db
+      .from('notes')
+      .upsert(
+        {
+          id: `note-${topicId}`,
+          topic_id: topicId,
+          day_number: input.day,
+          title: input.title,
+          subtitle: input.subtitle ?? '',
+          description: input.description ?? '',
+          lesson_explanation: input.lessonExplanation ?? null,
+          learning_objectives: input.learningObjectives ?? [],
+          youtube_video_url: input.youtubeVideoUrl ?? null,
+          youtube_short_url: input.youtubeShortUrl ?? null,
+          instagram_reel_url: input.instagramReelUrl ?? null,
+          instagram_post_url: input.instagramPostUrl ?? null,
+          additional_reference_url: input.additionalReferenceUrl ?? null,
+          pdf_url: input.pdfUrl ?? null,
+          status: input.status ?? (isPub ? 'published' : 'coming_soon'),
+          is_public: input.day <= 8 ? true : isPub,
+          published_at: isPub ? now : null,
+          scheduled_publish_at: input.scheduledPublishAt ?? null,
+          updated_at: now,
+        },
+        { onConflict: 'topic_id' }
+      )
+      .select()
+      .single();
+    if (error) throw new Error(`upsertNoteTopic failed: ${error.message}`);
+    return data as Record<string, unknown>;
+  }
+
+  async reorderNoteAssets(day: number, orderedAssetIds: string[]): Promise<void> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    const { data: note } = await db
+      .from('notes')
+      .select('id')
+      .eq('topic_id', topicId)
+      .maybeSingle();
+    if (!note) throw new Error(`Note not found for day ${day}`);
+
+    for (let i = 0; i < orderedAssetIds.length; i++) {
+      await db
+        .from('note_assets')
+        .update({ page_number: 1000 + i + 1 })
+        .eq('id', orderedAssetIds[i])
+        .eq('note_id', note.id);
+    }
+    for (let i = 0; i < orderedAssetIds.length; i++) {
+      await db
+        .from('note_assets')
+        .update({ page_number: i + 1 })
+        .eq('id', orderedAssetIds[i])
+        .eq('note_id', note.id);
+    }
+  }
+
+  async deleteNoteAsset(assetId: string): Promise<void> {
+    const db = getDb();
+    const { error } = await db.from('note_assets').delete().eq('id', assetId);
+    if (error) throw new Error(`deleteNoteAsset failed: ${error.message}`);
+  }
+
+  // --------------------------------------------------------------------------
+  // V3 OFFICIAL COURSE COMPLETIONS & GRAND FINAL ASSESSMENT
+  // --------------------------------------------------------------------------
+
+  async getOfficialCompletions(
+    userId: string,
+    courseId: string
+  ): Promise<OfficialDailyCompletion[]> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('official_daily_completions')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('course_id', courseId)
+      .order('day_number', { ascending: true });
+    if (error) return [];
+    return (data ?? []).map((r) => ({
+      id: String(r.id),
+      userId: String(r.user_id),
+      courseId: String(r.course_id),
+      dayNumber: Number(r.day_number),
+      passingAttemptId: r.passing_attempt_id ? String(r.passing_attempt_id) : null,
+      officialScore: Number(r.official_score),
+      maxScore: Number(r.max_score ?? 10),
+      lockedAt: String(r.locked_at),
+      correctionNote: r.correction_note ? String(r.correction_note) : null,
+    }));
+  }
+
+  async getOfficialCompletionForDay(
+    userId: string,
+    courseId: string,
+    dayNumber: number
+  ): Promise<OfficialDailyCompletion | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('official_daily_completions')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('course_id', courseId)
+      .eq('day_number', dayNumber)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      courseId: String(data.course_id),
+      dayNumber: Number(data.day_number),
+      passingAttemptId: data.passing_attempt_id ? String(data.passing_attempt_id) : null,
+      officialScore: Number(data.official_score),
+      maxScore: Number(data.max_score ?? 10),
+      lockedAt: String(data.locked_at),
+      correctionNote: data.correction_note ? String(data.correction_note) : null,
+    };
+  }
+
+  async lockOfficialDailyCompletion(params: {
+    userId: string;
+    courseId: string;
+    dayNumber: number;
+    passingAttemptId: string;
+    officialScore: number;
+  }): Promise<{ inserted: boolean; record: OfficialDailyCompletion }> {
+    const existing = await this.getOfficialCompletionForDay(
+      params.userId,
+      params.courseId,
+      params.dayNumber
+    );
+    if (existing) {
+      return { inserted: false, record: existing };
+    }
+
+    const db = getDb();
+    const { data, error } = await db
+      .from('official_daily_completions')
+      .upsert(
+        {
+          user_id: params.userId,
+          course_id: params.courseId,
+          day_number: params.dayNumber,
+          passing_attempt_id: params.passingAttemptId,
+          official_score: params.officialScore,
+          max_score: 10,
+        },
+        { onConflict: 'user_id,course_id,day_number', ignoreDuplicates: true }
+      )
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      const race = await this.getOfficialCompletionForDay(
+        params.userId,
+        params.courseId,
+        params.dayNumber
+      );
+      if (race) return { inserted: false, record: race };
+      throw new Error(`lockOfficialDailyCompletion failed: ${error.message}`);
+    }
+
+    await db.from('course_point_transactions').upsert(
+      {
+        user_id: params.userId,
+        course_id: params.courseId,
+        day_number: params.dayNumber,
+        attempt_id: params.passingAttemptId,
+        points: params.officialScore,
+        source: 'official_daily_pass',
+      },
+      { onConflict: 'user_id,course_id,day_number,source', ignoreDuplicates: true }
+    );
+
+    const locked =
+      data ??
+      (await this.getOfficialCompletionForDay(
+        params.userId,
+        params.courseId,
+        params.dayNumber
+      ));
+    return {
+      inserted: Boolean(data),
+      record: {
+        id: String(locked!.id),
+        userId: params.userId,
+        courseId: params.courseId,
+        dayNumber: params.dayNumber,
+        passingAttemptId: params.passingAttemptId,
+        officialScore: Number(locked!.official_score),
+        maxScore: 10,
+        lockedAt: String(locked!.locked_at),
+      },
+    };
+  }
+
+  async correctOfficialDailyScore(params: {
+    userId: string;
+    courseId: string;
+    dayNumber: number;
+    newScore: number;
+    note: string;
+    adminId: string;
+  }): Promise<OfficialDailyCompletion> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('official_daily_completions')
+      .upsert(
+        {
+          user_id: params.userId,
+          course_id: params.courseId,
+          day_number: params.dayNumber,
+          official_score: params.newScore,
+          max_score: 10,
+          correction_note: params.note,
+          updated_by: params.adminId,
+        },
+        { onConflict: 'user_id,course_id,day_number' }
+      )
+      .select()
+      .single();
+    if (error) throw new Error(`correctOfficialDailyScore failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      courseId: String(data.course_id),
+      dayNumber: Number(data.day_number),
+      passingAttemptId: data.passing_attempt_id ? String(data.passing_attempt_id) : null,
+      officialScore: Number(data.official_score),
+      maxScore: 10,
+      lockedAt: String(data.locked_at),
+      correctionNote: data.correction_note ? String(data.correction_note) : null,
+    };
+  }
+
+  async getActiveGrandTestAttempt(
+    userId: string,
+    courseId: string
+  ): Promise<GrandTestAttemptRecord | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('grand_test_attempts')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('course_id', courseId)
+      .eq('status', 'in_progress')
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      definitionId: String(data.definition_id),
+      courseId: String(data.course_id),
+      status: data.status as GrandTestAttemptRecord['status'],
+      questions: (data.selected_questions as GrandTestAttemptRecord['questions']) ?? [],
+      answers: (data.answers as Record<string, SavedQuizAnswer>) ?? {},
+      startedAt: String(data.started_at),
+      expiresAt: String(data.expires_at),
+      submittedAt: data.submitted_at ? String(data.submitted_at) : null,
+      tabSwitchCount: Number(data.tab_switch_count ?? 0),
+    };
+  }
+
+  async createGrandTestAttempt(attempt: GrandTestAttemptRecord): Promise<void> {
+    const db = getDb();
+    const { error } = await db.from('grand_test_attempts').insert({
+      id: attempt.id,
+      user_id: attempt.userId,
+      definition_id: attempt.definitionId,
+      course_id: attempt.courseId,
+      status: attempt.status,
+      selected_questions: attempt.questions,
+      answers: attempt.answers,
+      started_at: attempt.startedAt,
+      expires_at: attempt.expiresAt,
+      tab_switch_count: attempt.tabSwitchCount,
+    });
+    if (error) throw new Error(`createGrandTestAttempt failed: ${error.message}`);
+  }
+
+  async getGrandTestAttempt(attemptId: string): Promise<GrandTestAttemptRecord | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('grand_test_attempts')
+      .select('*')
+      .eq('id', attemptId)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      definitionId: String(data.definition_id),
+      courseId: String(data.course_id),
+      status: data.status as GrandTestAttemptRecord['status'],
+      questions: (data.selected_questions as GrandTestAttemptRecord['questions']) ?? [],
+      answers: (data.answers as Record<string, SavedQuizAnswer>) ?? {},
+      startedAt: String(data.started_at),
+      expiresAt: String(data.expires_at),
+      submittedAt: data.submitted_at ? String(data.submitted_at) : null,
+      tabSwitchCount: Number(data.tab_switch_count ?? 0),
+    };
+  }
+
+  async saveGrandTestAnswer(
+    attemptId: string,
+    answer: SavedQuizAnswer,
+    tabSwitchIncrement = false
+  ): Promise<{ tabSwitchCount: number }> {
+    const db = getDb();
+    const existing = await this.getGrandTestAttempt(attemptId);
+    if (!existing) throw new Error('Grand test attempt not found');
+    const updatedAnswers = {
+      ...existing.answers,
+      [answer.attemptQuestionId]: answer,
+    };
+    const nextTabs = existing.tabSwitchCount + (tabSwitchIncrement ? 1 : 0);
+    await db
+      .from('grand_test_attempts')
+      .update({ answers: updatedAnswers, tab_switch_count: nextTabs })
+      .eq('id', attemptId);
+    return { tabSwitchCount: nextTabs };
+  }
+
+  async finalizeGrandTestAttempt(
+    attemptId: string,
+    status: 'submitted' | 'expired',
+    result: GrandTestResultSummary
+  ): Promise<void> {
+    const db = getDb();
+    await db
+      .from('grand_test_attempts')
+      .update({ status, submitted_at: result.evaluatedAt })
+      .eq('id', attemptId);
+
+    const { error } = await db.from('grand_test_results').upsert(
+      {
+        attempt_id: attemptId,
+        user_id: result.userId,
+        course_id: result.courseId,
+        marks_obtained: result.marksObtained,
+        maximum_marks: result.maximumMarks,
+        percentage: result.percentage,
+        passed: result.passed,
+        badge_tier: result.badgeTier,
+        section_scores: result.sectionScores,
+        total_course_points: result.totalCoursePoints,
+        time_taken_seconds: result.timeTakenSeconds,
+        evaluated_at: result.evaluatedAt,
+      },
+      { onConflict: 'attempt_id' }
+    );
+    if (error) throw new Error(`finalizeGrandTestAttempt failed: ${error.message}`);
+  }
+
+  async getGrandTestResults(
+    userId: string,
+    courseId: string
+  ): Promise<GrandTestResultSummary[]> {
+    const db = getDb();
+    const { data } = await db
+      .from('grand_test_results')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('course_id', courseId)
+      .order('evaluated_at', { ascending: false });
+    return (data ?? []).map((r) => ({
+      attemptId: String(r.attempt_id),
+      userId: String(r.user_id),
+      courseId: String(r.course_id),
+      marksObtained: Number(r.marks_obtained),
+      maximumMarks: Number(r.maximum_marks),
+      percentage: Number(r.percentage),
+      passed: Boolean(r.passed),
+      badgeTier: (r.badge_tier as BadgeTier | null) ?? null,
+      sectionScores: (r.section_scores as GrandTestSectionScore[]) ?? [],
+      totalCoursePoints: Number(r.total_course_points),
+      timeTakenSeconds: Number(r.time_taken_seconds),
+      evaluatedAt: String(r.evaluated_at),
+      review: [],
+    }));
+  }
+
+  // --------------------------------------------------------------------------
+  // V3 CERTIFICATES, TRANSCRIPTS & CORRECTIONS
+  // --------------------------------------------------------------------------
+
+  async getActiveCertificateTemplate(): Promise<CertificateTemplateRecord> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_templates')
+      .select('*')
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle();
+    if (!data) {
+      return {
+        id: 'python-mama-official-v1',
+        name: 'Python Mama Official Certificate (Gold & Navy)',
+        templateImageUrl: '/assets/certificates/original-template.jpeg',
+        templateWidth: 1536,
+        templateHeight: 1024,
+        overlayConfig: getDefaultCertificateOverlayConfig(),
+        activeVersion: 1,
+        isActive: true,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return {
+      id: String(data.id),
+      name: String(data.name),
+      templateImageUrl: String(data.template_image_url),
+      templateWidth: Number(data.template_width),
+      templateHeight: Number(data.template_height),
+      overlayConfig: data.overlay_config as CertificateOverlayConfig,
+      activeVersion: Number(data.active_version),
+      isActive: Boolean(data.is_active),
+      updatedAt: String(data.updated_at),
+    };
+  }
+
+  async updateCertificateTemplateConfig(
+    overlayConfig: CertificateOverlayConfig,
+    adminId: string
+  ): Promise<CertificateTemplateRecord> {
+    const db = getDb();
+    const current = await this.getActiveCertificateTemplate();
+    const nextVersion = current.activeVersion + 1;
+
+    await db
+      .from('certificate_templates')
+      .update({
+        overlay_config: overlayConfig,
+        active_version: nextVersion,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', current.id);
+
+    await db.from('certificate_template_versions').insert({
+      template_id: current.id,
+      version: nextVersion,
+      overlay_config: overlayConfig,
+      changed_by: adminId,
+    });
+
+    return this.getActiveCertificateTemplate();
+  }
+
+  private mapV3CertificateRow(r: Record<string, unknown>): V3CertificateIssuance {
+    return {
+      id: String(r.id),
+      certificateCode: String(r.certificate_code),
+      userId: String(r.user_id),
+      courseId: String(r.course_id),
+      grandTestAttemptId: r.grand_test_attempt_id ? String(r.grand_test_attempt_id) : null,
+      certificateNameSnapshot: String(r.certificate_name_snapshot),
+      badgeTier: String(r.badge_tier) as BadgeTier,
+      totalCoursePoints: Number(r.total_course_points),
+      maxCoursePoints: Number(r.max_course_points),
+      grandTestScore: Number(r.grand_test_score),
+      grandTestMax: Number(r.grand_test_max),
+      grandTestPercentage: Number(r.grand_test_percentage),
+      templateId: String(r.template_id),
+      templateVersion: Number(r.template_version),
+      pngStoragePath: r.png_storage_path ? String(r.png_storage_path) : null,
+      pdfStoragePath: r.pdf_storage_path ? String(r.pdf_storage_path) : null,
+      verificationUrl: String(r.verification_url),
+      status: String(r.status) as V3CertificateIssuance['status'],
+      issuedAt: String(r.issued_at),
+      revokedAt: r.revoked_at ? String(r.revoked_at) : null,
+      revokeReason: r.revoke_reason ? String(r.revoke_reason) : null,
+      supersededById: r.superseded_by_id ? String(r.superseded_by_id) : null,
+    };
+  }
+
+  async getActiveV3Certificate(
+    userId: string,
+    courseId: string
+  ): Promise<V3CertificateIssuance | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_issuances')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('course_id', courseId)
+      .eq('status', 'active')
+      .maybeSingle();
+    return data ? this.mapV3CertificateRow(data as Record<string, unknown>) : null;
+  }
+
+  async listV3Certificates(filters?: {
+    userId?: string;
+  }): Promise<V3CertificateIssuance[]> {
+    const db = getDb();
+    let q = db
+      .from('certificate_issuances')
+      .select('*')
+      .order('issued_at', { ascending: false });
+    if (filters?.userId) q = q.eq('user_id', filters.userId);
+    const { data } = await q;
+    return (data ?? []).map((r) =>
+      this.mapV3CertificateRow(r as Record<string, unknown>)
+    );
+  }
+
+  async getV3CertificateByCode(code: string): Promise<V3CertificateIssuance | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_issuances')
+      .select('*')
+      .eq('certificate_code', code)
+      .maybeSingle();
+    return data ? this.mapV3CertificateRow(data as Record<string, unknown>) : null;
+  }
+
+  async issueV3Certificate(
+    record: V3CertificateIssuance,
+    transcriptInput: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>
+  ): Promise<{
+    issuance: V3CertificateIssuance;
+    transcript: CertificateTranscriptRecord;
+  }> {
+    const db = getDb();
+    // Mark any prior active cert for same user+course as superseded
+    await db
+      .from('certificate_issuances')
+      .update({ status: 'superseded', superseded_by_id: record.id })
+      .eq('user_id', record.userId)
+      .eq('course_id', record.courseId)
+      .eq('status', 'active');
+
+    const { data: insData, error: insErr } = await db
+      .from('certificate_issuances')
+      .insert({
+        id: record.id,
+        certificate_code: record.certificateCode,
+        user_id: record.userId,
+        course_id: record.courseId,
+        grand_test_attempt_id: record.grandTestAttemptId,
+        certificate_name_snapshot: record.certificateNameSnapshot,
+        badge_tier: record.badgeTier,
+        total_course_points: record.totalCoursePoints,
+        max_course_points: record.maxCoursePoints,
+        grand_test_score: record.grandTestScore,
+        grand_test_max: record.grandTestMax,
+        grand_test_percentage: record.grandTestPercentage,
+        template_id: record.templateId,
+        template_version: record.templateVersion,
+        png_storage_path: record.pngStoragePath,
+        pdf_storage_path: record.pdfStoragePath,
+        verification_url: record.verificationUrl,
+        status: record.status,
+        issued_at: record.issuedAt,
+      })
+      .select()
+      .single();
+    if (insErr) throw new Error(`issueV3Certificate failed: ${insErr.message}`);
+
+    const { data: trData, error: trErr } = await db
+      .from('certificate_transcripts')
+      .insert({
+        issuance_id: record.id,
+        user_id: record.userId,
+        course_id: record.courseId,
+        daily_scores: transcriptInput.dailyScores,
+        section_scores: transcriptInput.sectionScores,
+        pdf_storage_path: transcriptInput.pdfStoragePath,
+      })
+      .select()
+      .single();
+    if (trErr) throw new Error(`issueV3Certificate transcript failed: ${trErr.message}`);
+
+    return {
+      issuance: this.mapV3CertificateRow(insData as Record<string, unknown>),
+      transcript: {
+        id: String(trData.id),
+        issuanceId: String(trData.issuance_id),
+        userId: String(trData.user_id),
+        courseId: String(trData.course_id),
+        dailyScores: (trData.daily_scores as CertificateTranscriptRecord['dailyScores']) ?? [],
+        sectionScores: (trData.section_scores as GrandTestSectionScore[]) ?? [],
+        pdfStoragePath: trData.pdf_storage_path ? String(trData.pdf_storage_path) : null,
+        generatedAt: String(trData.generated_at),
+      },
+    };
+  }
+
+  async revokeV3Certificate(
+    code: string,
+    reason: string
+  ): Promise<V3CertificateIssuance | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_issuances')
+      .update({
+        status: 'revoked',
+        revoked_at: new Date().toISOString(),
+        revoke_reason: reason,
+      })
+      .eq('certificate_code', code)
+      .select()
+      .maybeSingle();
+    return data ? this.mapV3CertificateRow(data as Record<string, unknown>) : null;
+  }
+
+  async getTranscriptByIssuanceId(
+    issuanceId: string
+  ): Promise<CertificateTranscriptRecord | null> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_transcripts')
+      .select('*')
+      .eq('issuance_id', issuanceId)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      id: String(data.id),
+      issuanceId: String(data.issuance_id),
+      userId: String(data.user_id),
+      courseId: String(data.course_id),
+      dailyScores: (data.daily_scores as CertificateTranscriptRecord['dailyScores']) ?? [],
+      sectionScores: (data.section_scores as GrandTestSectionScore[]) ?? [],
+      pdfStoragePath: data.pdf_storage_path ? String(data.pdf_storage_path) : null,
+      generatedAt: String(data.generated_at),
+    };
+  }
+
+  async listTranscripts(): Promise<CertificateTranscriptRecord[]> {
+    const db = getDb();
+    const { data } = await db
+      .from('certificate_transcripts')
+      .select('*')
+      .order('generated_at', { ascending: false })
+      .limit(200);
+    return (data ?? []).map((trData) => ({
+      id: String(trData.id),
+      issuanceId: String(trData.issuance_id),
+      userId: String(trData.user_id),
+      courseId: String(trData.course_id),
+      dailyScores: (trData.daily_scores as CertificateTranscriptRecord['dailyScores']) ?? [],
+      sectionScores: (trData.section_scores as GrandTestSectionScore[]) ?? [],
+      pdfStoragePath: trData.pdf_storage_path ? String(trData.pdf_storage_path) : null,
+      generatedAt: String(trData.generated_at),
+    }));
+  }
+
+  async createCorrectionRequest(input: {
+    userId: string;
+    issuanceId: string | null;
+    currentName: string;
+    requestedName: string;
+    reason: string;
+  }): Promise<CertificateCorrectionRequest> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('certificate_correction_requests')
+      .insert({
+        user_id: input.userId,
+        issuance_id: input.issuanceId,
+        current_name: input.currentName,
+        requested_name: input.requestedName,
+        reason: input.reason,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`createCorrectionRequest failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      issuanceId: data.issuance_id ? String(data.issuance_id) : null,
+      currentName: String(data.current_name),
+      requestedName: String(data.requested_name),
+      reason: String(data.reason),
+      status: String(data.status) as CertificateCorrectionRequest['status'],
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async listCorrectionRequests(
+    userId?: string
+  ): Promise<CertificateCorrectionRequest[]> {
+    const db = getDb();
+    let q = db
+      .from('certificate_correction_requests')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (userId) q = q.eq('user_id', userId);
+    const { data } = await q;
+    return (data ?? []).map((r) => ({
+      id: String(r.id),
+      userId: String(r.user_id),
+      issuanceId: r.issuance_id ? String(r.issuance_id) : null,
+      currentName: String(r.current_name),
+      requestedName: String(r.requested_name),
+      reason: String(r.reason),
+      status: String(r.status) as CertificateCorrectionRequest['status'],
+      adminNotes: r.admin_notes ? String(r.admin_notes) : null,
+      reviewedBy: r.reviewed_by ? String(r.reviewed_by) : null,
+      createdAt: String(r.created_at),
+      reviewedAt: r.reviewed_at ? String(r.reviewed_at) : null,
+    }));
+  }
+
+  async reviewCorrectionRequest(
+    requestId: string,
+    decision: 'approved' | 'rejected',
+    adminNotes: string,
+    adminId: string
+  ): Promise<CertificateCorrectionRequest> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('certificate_correction_requests')
+      .update({
+        status: decision,
+        admin_notes: adminNotes,
+        reviewed_by: adminId,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', requestId)
+      .select()
+      .single();
+    if (error) throw new Error(`reviewCorrectionRequest failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      userId: String(data.user_id),
+      issuanceId: data.issuance_id ? String(data.issuance_id) : null,
+      currentName: String(data.current_name),
+      requestedName: String(data.requested_name),
+      reason: String(data.reason),
+      status: String(data.status) as CertificateCorrectionRequest['status'],
+      adminNotes: data.admin_notes ? String(data.admin_notes) : null,
+      reviewedBy: data.reviewed_by ? String(data.reviewed_by) : null,
+      createdAt: String(data.created_at),
+      reviewedAt: data.reviewed_at ? String(data.reviewed_at) : null,
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // V3 EMAIL TEMPLATES, OUTBOX & WEBHOOKS
+  // --------------------------------------------------------------------------
+
+  async getEmailTemplates(): Promise<EmailTemplateRecord[]> {
+    const db = getDb();
+    const { data } = await db.from('email_templates').select('*').order('id');
+    return (data ?? []).map((t) => ({
+      id: String(t.id),
+      name: String(t.name),
+      subject: String(t.subject),
+      htmlBody: String(t.html_body),
+      isEnabled: Boolean(t.is_enabled),
+      updatedAt: String(t.updated_at),
+    }));
+  }
+
+  async updateEmailTemplate(
+    id: string,
+    updates: Partial<EmailTemplateRecord>,
+    adminId: string
+  ): Promise<EmailTemplateRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('email_templates')
+      .update({
+        ...(updates.subject !== undefined ? { subject: updates.subject } : {}),
+        ...(updates.htmlBody !== undefined ? { html_body: updates.htmlBody } : {}),
+        ...(updates.isEnabled !== undefined ? { is_enabled: updates.isEnabled } : {}),
+        updated_by: adminId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw new Error(`updateEmailTemplate failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      name: String(data.name),
+      subject: String(data.subject),
+      htmlBody: String(data.html_body),
+      isEnabled: Boolean(data.is_enabled),
+      updatedAt: String(data.updated_at),
+    };
+  }
+
+  async createEmailOutbox(
+    entry: Omit<EmailOutboxRecord, 'id' | 'createdAt' | 'sentAt' | 'attempts'>
+  ): Promise<EmailOutboxRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('email_outbox')
+      .insert({
+        user_id: entry.userId,
+        recipient_email: entry.recipientEmail,
+        template_id: entry.templateId,
+        subject: entry.subject,
+        payload: entry.payload,
+        status: entry.status,
+        provider_message_id: entry.providerMessageId,
+        last_error: entry.lastError,
+        attempts: 1,
+        sent_at: entry.status === 'sent' ? new Date().toISOString() : null,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`createEmailOutbox failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      userId: data.user_id ? String(data.user_id) : null,
+      recipientEmail: String(data.recipient_email),
+      templateId: data.template_id ? String(data.template_id) : null,
+      subject: String(data.subject),
+      payload: (data.payload as Record<string, unknown>) ?? {},
+      status: String(data.status) as EmailOutboxRecord['status'],
+      providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
+      attempts: Number(data.attempts),
+      lastError: data.last_error ? String(data.last_error) : null,
+      createdAt: String(data.created_at),
+      sentAt: data.sent_at ? String(data.sent_at) : null,
+    };
+  }
+
+  async updateEmailOutboxStatus(
+    id: string,
+    updates: Partial<EmailOutboxRecord>
+  ): Promise<EmailOutboxRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('email_outbox')
+      .update({
+        ...(updates.status !== undefined ? { status: updates.status } : {}),
+        ...(updates.providerMessageId !== undefined
+          ? { provider_message_id: updates.providerMessageId }
+          : {}),
+        ...(updates.attempts !== undefined ? { attempts: updates.attempts } : {}),
+        ...(updates.lastError !== undefined ? { last_error: updates.lastError } : {}),
+        ...(updates.sentAt !== undefined ? { sent_at: updates.sentAt } : {}),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw new Error(`updateEmailOutboxStatus failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      userId: data.user_id ? String(data.user_id) : null,
+      recipientEmail: String(data.recipient_email),
+      templateId: data.template_id ? String(data.template_id) : null,
+      subject: String(data.subject),
+      payload: (data.payload as Record<string, unknown>) ?? {},
+      status: String(data.status) as EmailOutboxRecord['status'],
+      providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
+      attempts: Number(data.attempts),
+      lastError: data.last_error ? String(data.last_error) : null,
+      createdAt: String(data.created_at),
+      sentAt: data.sent_at ? String(data.sent_at) : null,
+    };
+  }
+
+  async listEmailOutbox(): Promise<EmailOutboxRecord[]> {
+    const db = getDb();
+    const { data } = await db
+      .from('email_outbox')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    return (data ?? []).map((data) => ({
+      id: String(data.id),
+      userId: data.user_id ? String(data.user_id) : null,
+      recipientEmail: String(data.recipient_email),
+      templateId: data.template_id ? String(data.template_id) : null,
+      subject: String(data.subject),
+      payload: (data.payload as Record<string, unknown>) ?? {},
+      status: String(data.status) as EmailOutboxRecord['status'],
+      providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
+      attempts: Number(data.attempts),
+      lastError: data.last_error ? String(data.last_error) : null,
+      createdAt: String(data.created_at),
+      sentAt: data.sent_at ? String(data.sent_at) : null,
+    }));
+  }
+
+  async recordEmailWebhookEvent(
+    providerEventId: string,
+    eventType: string,
+    payload: Record<string, unknown>
+  ): Promise<void> {
+    const db = getDb();
+    await db
+      .from('email_webhook_events')
+      .upsert(
+        {
+          provider_event_id: providerEventId,
+          event_type: eventType,
+          payload,
+        },
+        { onConflict: 'provider_event_id', ignoreDuplicates: true }
+      );
+  }
+
+  // --------------------------------------------------------------------------
+  // V3 MEDIA LIBRARY, ANNOUNCEMENTS & OFFICIAL LEADERBOARDS
+  // --------------------------------------------------------------------------
+
+  async registerMediaAsset(
+    asset: Omit<MediaAssetRecord, 'id' | 'createdAt'>
+  ): Promise<MediaAssetRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('media_assets')
+      .upsert(
+        {
+          bucket: asset.bucket,
+          storage_path: asset.storagePath,
+          public_url: asset.publicUrl,
+          file_name: asset.fileName,
+          mime_type: asset.mimeType,
+          size_bytes: asset.sizeBytes,
+          folder: asset.folder,
+        },
+        { onConflict: 'bucket,storage_path' }
+      )
+      .select()
+      .single();
+    if (error) throw new Error(`registerMediaAsset failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      bucket: String(data.bucket),
+      storagePath: String(data.storage_path),
+      publicUrl: String(data.public_url),
+      fileName: String(data.file_name),
+      mimeType: String(data.mime_type),
+      sizeBytes: Number(data.size_bytes),
+      folder: String(data.folder),
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async listMediaAssets(): Promise<MediaAssetRecord[]> {
+    const db = getDb();
+    const { data } = await db
+      .from('media_assets')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    return (data ?? []).map((data) => ({
+      id: String(data.id),
+      bucket: String(data.bucket),
+      storagePath: String(data.storage_path),
+      publicUrl: String(data.public_url),
+      fileName: String(data.file_name),
+      mimeType: String(data.mime_type),
+      sizeBytes: Number(data.size_bytes),
+      folder: String(data.folder),
+      createdAt: String(data.created_at),
+    }));
+  }
+
+  async listAnnouncements(activeOnly = false): Promise<AnnouncementRecord[]> {
+    const db = getDb();
+    let q = db
+      .from('announcements')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (activeOnly) q = q.eq('is_active', true);
+    const { data } = await q;
+    return (data ?? []).map((a) => ({
+      id: String(a.id),
+      title: String(a.title),
+      body: String(a.body),
+      ctaLabel: a.cta_label ? String(a.cta_label) : null,
+      ctaUrl: a.cta_url ? String(a.cta_url) : null,
+      placement: String(a.placement) as AnnouncementRecord['placement'],
+      isActive: Boolean(a.is_active),
+      startsAt: a.starts_at ? String(a.starts_at) : null,
+      endsAt: a.ends_at ? String(a.ends_at) : null,
+      createdAt: String(a.created_at),
+    }));
+  }
+
+  async upsertAnnouncement(
+    ann: Partial<AnnouncementRecord> & {
+      title: string;
+      body: string;
+      placement: AnnouncementRecord['placement'];
+    }
+  ): Promise<AnnouncementRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('announcements')
+      .upsert({
+        ...(ann.id ? { id: ann.id } : {}),
+        title: ann.title,
+        body: ann.body,
+        cta_label: ann.ctaLabel ?? null,
+        cta_url: ann.ctaUrl ?? null,
+        placement: ann.placement,
+        is_active: ann.isActive ?? false,
+        starts_at: ann.startsAt ?? null,
+        ends_at: ann.endsAt ?? null,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`upsertAnnouncement failed: ${error.message}`);
+    return {
+      id: String(data.id),
+      title: String(data.title),
+      body: String(data.body),
+      ctaLabel: data.cta_label ? String(data.cta_label) : null,
+      ctaUrl: data.cta_url ? String(data.cta_url) : null,
+      placement: String(data.placement) as AnnouncementRecord['placement'],
+      isActive: Boolean(data.is_active),
+      startsAt: data.starts_at ? String(data.starts_at) : null,
+      endsAt: data.ends_at ? String(data.ends_at) : null,
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async getOfficialCourseLeaderboard(currentUserId?: string) {
+    const db = getDb();
+    const [{ data: completions }, { data: profiles }, { data: certs }] =
+      await Promise.all([
+        db
+          .from('official_daily_completions')
+          .select('user_id, official_score')
+          .eq('course_id', '100-days-of-python'),
+        db
+          .from('profiles')
+          .select('id, display_name, certificate_name, leaderboard_opt_in')
+          .eq('account_status', 'active'),
+        db
+          .from('certificate_issuances')
+          .select('user_id, badge_tier, grand_test_score')
+          .eq('status', 'active'),
+      ]);
+
+    const profileMap = new Map(
+      (profiles ?? []).map((p) => [String(p.id), p])
+    );
+    const certMap = new Map((certs ?? []).map((c) => [String(c.user_id), c]));
+    const totals = new Map<
+      string,
+      { totalOfficialPoints: number; completedDays: number }
+    >();
+
+    for (const c of completions ?? []) {
+      const uid = String(c.user_id);
+      const cur = totals.get(uid) ?? { totalOfficialPoints: 0, completedDays: 0 };
+      cur.totalOfficialPoints += Number(c.official_score);
+      cur.completedDays += 1;
+      totals.set(uid, cur);
+    }
+
+    const rows = Array.from(totals.entries())
+      .filter(([uid]) => {
+        const p = profileMap.get(uid);
+        return p && p.leaderboard_opt_in !== false;
+      })
+      .map(([uid, stats]) => {
+        const p = profileMap.get(uid)!;
+        const cert = certMap.get(uid);
+        return {
+          rank: 0,
+          displayName: String(
+            p.certificate_name || p.display_name || 'Learner'
+          ),
+          totalOfficialPoints: stats.totalOfficialPoints,
+          completedDays: stats.completedDays,
+          grandScore: cert ? Number(cert.grand_test_score) : null,
+          badgeTier: cert ? String(cert.badge_tier) : null,
+          isCurrentUser: uid === currentUserId,
+        };
+      });
+
+    rows.sort((a, b) => b.totalOfficialPoints - a.totalOfficialPoints);
+    return rows.slice(0, 50).map((r, i) => ({ ...r, rank: i + 1 }));
+  }
+}

@@ -5,6 +5,7 @@ import {
   Routes,
   useLocation,
 } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Analytics } from '@vercel/analytics/react';
 import { siteConfig } from './data/siteConfig';
 import {
@@ -12,11 +13,18 @@ import {
   safeSetSessionStorage,
 } from './utils/storage';
 import { useReducedMotion } from './hooks/useReducedMotion';
+import { useAuthStore } from './stores/useAuthStore';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AppLayout } from './components/layout/AppLayout';
 import { CinematicIntro } from './components/intro/CinematicIntro';
 import { CapsuleSkeletonList } from './components/common/LoadingSkeleton';
 import { PageTransition } from './components/common/PageTransition';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, retry: 1 },
+  },
+});
 
 const HomePage = lazy(() =>
   import('./pages/HomePage').then((m) => ({ default: m.HomePage }))
@@ -26,6 +34,15 @@ const NotesPage = lazy(() =>
 );
 const NoteDetailPage = lazy(() =>
   import('./pages/NoteDetailPage').then((m) => ({ default: m.NoteDetailPage }))
+);
+const QuizzesPage = lazy(() =>
+  import('./pages/QuizzesPage').then((m) => ({ default: m.QuizzesPage }))
+);
+const QuizAttemptPage = lazy(() =>
+  import('./pages/QuizAttemptPage').then((m) => ({ default: m.QuizAttemptPage }))
+);
+const QuizResultPage = lazy(() =>
+  import('./pages/QuizResultPage').then((m) => ({ default: m.QuizResultPage }))
 );
 const CareersPage = lazy(() =>
   import('./pages/CareersPage').then((m) => ({ default: m.CareersPage }))
@@ -38,6 +55,29 @@ const CompanyDetailPage = lazy(() =>
 const JobDetailPage = lazy(() =>
   import('./pages/JobDetailPage').then((m) => ({ default: m.JobDetailPage }))
 );
+const LeaderboardPage = lazy(() =>
+  import('./pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage }))
+);
+const ChallengePage = lazy(() =>
+  import('./pages/ChallengePage').then((m) => ({ default: m.ChallengePage }))
+);
+const CertificateVerifyPage = lazy(() =>
+  import('./pages/CertificateVerifyPage').then((m) => ({
+    default: m.CertificateVerifyPage,
+  }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const GrandTestPage = lazy(() =>
+  import('./pages/GrandTestPage').then((m) => ({ default: m.GrandTestPage }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
 const SavedPage = lazy(() =>
   import('./pages/SavedPage').then((m) => ({ default: m.SavedPage }))
 );
@@ -46,6 +86,9 @@ const AboutPage = lazy(() =>
 );
 const PrivacyPage = lazy(() =>
   import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
 );
 const DisclaimerPage = lazy(() =>
   import('./pages/DisclaimerPage').then((m) => ({ default: m.DisclaimerPage }))
@@ -65,10 +108,14 @@ function ScrollToTop() {
 function AppRouter() {
   const { pathname } = useLocation();
   const reducedMotion = useReducedMotion();
+  const initAuth = useAuthStore((s) => s.init);
+
+  useEffect(() => {
+    initAuth();
+  }, [initAuth]);
 
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     if (!siteConfig.intro.enabled || reducedMotion) return false;
-    // Never interrupt deep-linked inner pages or returning sessions
     if (pathname !== '/') return false;
     return !safeGetSessionStorage(siteConfig.intro.sessionStorageKey);
   });
@@ -89,15 +136,40 @@ function AppRouter() {
               <Route path="/" element={<HomePage />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/notes/day/:dayNumber" element={<NoteDetailPage />} />
+
+              <Route path="/quizzes" element={<QuizzesPage />} />
+              <Route path="/quizzes/day/:dayNumber" element={<QuizzesPage />} />
+              <Route path="/quizzes/daily" element={<QuizzesPage />} />
+              <Route path="/quizzes/mixed" element={<QuizzesPage />} />
+              <Route path="/quizzes/mock" element={<QuizzesPage />} />
+              <Route path="/quizzes/grand-test" element={<GrandTestPage />} />
+              <Route path="/quiz/attempt/:attemptId" element={<QuizAttemptPage />} />
+              <Route path="/quiz/result/:attemptId" element={<QuizResultPage />} />
+
               <Route path="/careers" element={<CareersPage />} />
               <Route
                 path="/careers/company/:companySlug"
                 element={<CompanyDetailPage />}
               />
               <Route path="/careers/job/:jobSlug" element={<JobDetailPage />} />
+
+              <Route path="/leaderboard" element={<LeaderboardPage />} />
+              <Route path="/challenge/:token" element={<ChallengePage />} />
+              <Route
+                path="/certificate/verify/:certificateId"
+                element={<CertificateVerifyPage />}
+              />
+
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+
+              <Route path="/dashboard/*" element={<DashboardPage />} />
+              <Route path="/profile" element={<DashboardPage />} />
+
               <Route path="/saved" element={<SavedPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
               <Route path="/disclaimer" element={<DisclaimerPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
@@ -111,10 +183,12 @@ function AppRouter() {
 export function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
-        <AppRouter />
-        {siteConfig.analytics.provider === 'vercel' && <Analytics />}
-      </BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AppRouter />
+          {siteConfig.analytics.provider === 'vercel' && <Analytics />}
+        </BrowserRouter>
+      </QueryClientProvider>
     </ErrorBoundary>
   );
 }

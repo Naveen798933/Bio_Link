@@ -16,10 +16,12 @@
       "code": "languages = [\"Python\", \"Java\", \"C\"]\nfor lang in languages:\n    print(f\"Learning {lang} with Python Mama!\")",
       "output": "Learning Python with Python Mama!\nLearning Java with Python Mama!\nLearning C with Python Mama!"
     },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": "2026-01-01",
     "status": "published",
+    "isPublic": true,
     "tags": ["fundamentals", "overview", "beginner"]
   },
   {
@@ -39,10 +41,12 @@
       "code": "# Run in terminal / command prompt\npython --version\n# or on macOS / Linux\npython3 --version",
       "output": "Python 3.13.0"
     },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": "2026-01-02",
     "status": "published",
+    "isPublic": true,
     "tags": ["setup", "vscode", "environment"]
   },
   {
@@ -58,13 +62,15 @@
     ],
     "codeSnippet": {
       "title": "hello.py",
-      "code": "print(\"Hello, World!\")\nprint(\"Welcome to Python Mama — Code. Learn. Grow.\")",
-      "output": "Hello, World!\nWelcome to Python Mama — Code. Learn. Grow."
+      "code": "print(\"Hello, World!\")\nprint(\"Welcome to Python Mama — Learn. Practice. Get Hired.\")",
+      "output": "Hello, World!\nWelcome to Python Mama — Learn. Practice. Get Hired."
     },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": "2026-01-03",
     "status": "published",
+    "isPublic": true,
     "tags": ["hello-world", "print", "beginner"]
   },
   {
@@ -83,10 +89,12 @@
       "code": "brand_name = \"Python Mama\"\nday_number = 4\nis_beginner_friendly = True\nprint(brand_name, day_number, is_beginner_friendly)",
       "output": "Python Mama 4 True"
     },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
+    "publishedDate": "2026-01-04",
+    "status": "published",
+    "isPublic": true,
     "tags": ["variables", "memory", "pep8"]
   },
   {
@@ -100,10 +108,17 @@
       "str for text sequences, bool for True or False",
       "Inspect any value's type at runtime with type(value)"
     ],
+    "codeSnippet": {
+      "title": "Inspecting built-in data types",
+      "code": "age = 21\nprice = 99.5\nname = \"Python Mama\"\nis_active = True\nprint(type(age), type(price), type(name), type(is_active))",
+      "output": "<class 'int'> <class 'float'> <class 'str'> <class 'bool'>"
+    },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
+    "publishedDate": "2026-01-05",
+    "status": "published",
+    "isPublic": true,
     "tags": ["data-types", "int", "str", "bool"]
   },
   {
@@ -117,10 +132,17 @@
       "Explicit casting uses int(), float(), str(), and bool()",
       "Handle invalid string-to-number casts carefully"
     ],
+    "codeSnippet": {
+      "title": "Explicit type casting",
+      "code": "raw_age = \"22\"\nage = int(raw_age)\nprint(age + 3, type(age))",
+      "output": "25 <class 'int'>"
+    },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
+    "publishedDate": "2026-01-06",
+    "status": "published",
+    "isPublic": true,
     "tags": ["casting", "conversion", "types"]
   },
   {
@@ -134,10 +156,17 @@
       "Combine int(input()) when reading numeric user input",
       "Customize print() output with sep and end parameters"
     ],
+    "codeSnippet": {
+      "title": "Reading input and converting to int",
+      "code": "name = input(\"Name: \")\nage = int(input(\"Age: \"))\nprint(\"Welcome\", name, \"Age:\", age)",
+      "output": "Welcome Mama Age: 20"
+    },
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
+    "publishedDate": "2026-01-07",
+    "status": "published",
+    "isPublic": true,
     "tags": ["input", "output", "cli"]
   },
   {
@@ -151,10 +180,12 @@
       "Standard indentation is 4 spaces per block level",
       "Consistent indentation prevents IndentationError"
     ],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": true,
     "tags": ["comments", "indentation", "clean-code"]
   },
   {
@@ -163,15 +194,13 @@
     "title": "Arithmetic Operators",
     "description": "Perform mathematical calculations with +, -, *, /, //, %, and ** exponentiation.",
     "summary": "Python supports standard arithmetic plus floor division (//), modulo remainder (%), and exponentiation (**) out of the box.",
-    "keyTakeaways": [
-      "/ always returns a float, while // performs floor division",
-      "% returns the remainder, ideal for even/odd checks",
-      "** computes powers, following standard operator precedence"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["operators", "math", "arithmetic"]
   },
   {
@@ -180,15 +209,13 @@
     "title": "Comparison Operators",
     "description": "Compare values and build conditional logic using ==, !=, >, <, >=, and <=.",
     "summary": "Comparison operators evaluate two operands and return a boolean (True or False), powering decision-making statements.",
-    "keyTakeaways": [
-      "Use == for equality checks and = for assignment",
-      "Python supports chained comparisons like 10 < x < 20",
-      "All comparisons return a bool result"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["operators", "comparison", "boolean"]
   },
   {
@@ -197,15 +224,13 @@
     "title": "Logical Operators",
     "description": "Combine multiple conditions cleanly using and, or, and not with short-circuit evaluation.",
     "summary": "Logical operators combine boolean expressions so programs can check compound conditions accurately and efficiently.",
-    "keyTakeaways": [
-      "and requires all conditions to be True",
-      "or succeeds if at least one condition is True",
-      "not inverts a boolean value"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["operators", "logic", "conditions"]
   },
   {
@@ -214,15 +239,13 @@
     "title": "Assignment Operators",
     "description": "Update variables concisely using compound assignments like +=, -=, *=, /=, and //=.",
     "summary": "Compound assignment operators modify a variable in place with shorter, cleaner syntax.",
-    "keyTakeaways": [
-      "score += 10 is shorthand for score = score + 10",
-      "Works across arithmetic operators (+=, -=, *=, /=, %=)",
-      "Improves readability in counters and loops"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["operators", "assignment", "shorthand"]
   },
   {
@@ -231,15 +254,13 @@
     "title": "Membership & Identity Operators",
     "description": "Check sequence membership with in / not in and object identity with is / is not.",
     "summary": "Membership operators check whether an element exists inside a sequence, while identity operators compare memory references.",
-    "keyTakeaways": [
-      "Use in and not in to search inside strings, lists, and sets",
-      "Use is None instead of == None in idiomatic Python",
-      "== checks value equality; is checks object identity"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["operators", "membership", "identity"]
   },
   {
@@ -248,15 +269,13 @@
     "title": "Strings",
     "description": "Work with text sequences, multiline strings, escape characters, and string immutability.",
     "summary": "Strings are immutable sequences of Unicode characters. Learn single, double, and triple-quoted strings along with escape sequences.",
-    "keyTakeaways": [
-      "Strings in Python are immutable once created",
-      "Triple quotes (''' or \"\"\") create multiline strings",
-      "Escape characters like \\n and \\t format text output"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["strings", "text", "immutability"]
   },
   {
@@ -265,15 +284,13 @@
     "title": "String Indexing & Slicing",
     "description": "Extract characters and substrings precisely using zero-based indexing, negative indices, and [start:stop:step].",
     "summary": "Python's slice notation makes extracting substrings, reversing strings, and stepping through characters effortless.",
-    "keyTakeaways": [
-      "Positive indices start at 0 from the left; -1 starts from the end",
-      "Slice syntax s[start:stop:step] excludes the stop index",
-      "s[::-1] reverses a string cleanly"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["strings", "indexing", "slicing"]
   },
   {
@@ -282,15 +299,13 @@
     "title": "String Methods",
     "description": "Transform, clean, search, and split text with upper(), strip(), replace(), split(), and join().",
     "summary": "Python ships with powerful built-in string methods that return transformed strings without mutating the original.",
-    "keyTakeaways": [
-      "strip(), lstrip(), and rstrip() remove whitespace cleanly",
-      "split() breaks text into a list; join() combines items back",
-      "find(), count(), startswith(), and replace() simplify parsing"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["strings", "methods", "parsing"]
   },
   {
@@ -299,15 +314,13 @@
     "title": "String Formatting & F-Strings",
     "description": "Format dynamic text, decimals, and alignment cleanly using modern Python f-strings.",
     "summary": "F-strings (formatted string literals) evaluate expressions directly inside curly braces, providing fast, readable output formatting.",
-    "keyTakeaways": [
-      "Prefix strings with f\"...\" and embed variables inside { }",
-      "Format decimals cleanly with {value:.2f}",
-      "Supports inline expressions and alignment specifiers"
-    ],
+    "keyTakeaways": [],
+    "handwrittenPages": [],
     "pdfUrl": null,
     "videoUrl": null,
     "publishedDate": null,
     "status": "coming_soon",
+    "isPublic": false,
     "tags": ["strings", "f-strings", "formatting"]
   }
 ]

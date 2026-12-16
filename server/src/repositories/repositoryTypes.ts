@@ -1,0 +1,302 @@
+import type {
+  AdminAuditLog,
+  AnnouncementRecord,
+  CertificateCorrectionRequest,
+  CertificateOverlayConfig,
+  CertificateTemplateRecord,
+  CertificateTranscriptRecord,
+  CodingEvaluationResult,
+  EmailOutboxRecord,
+  EmailTemplateRecord,
+  GrandTestAttemptRecord,
+  GrandTestResultSummary,
+  MediaAssetRecord,
+  OfficialDailyCompletion,
+  QuizAttemptRecord,
+  QuizResultSummary,
+  SavedQuizAnswer,
+  StoredQuestion,
+  StudentProfile,
+  UserRole,
+  V3CertificateIssuance,
+  XpTransaction,
+} from '../types/models.js';
+import type {
+  CertificateRecord,
+  DailyChallengeRecord,
+  FriendChallengeRecord,
+  RevisionConceptStat,
+} from '../data/store.js';
+
+export interface PlatformRepository {
+  // Curriculum & Notes
+  getPublishedNoteDays(): Promise<number[]>;
+  setNoteDayPublished(day: number, publish: boolean): Promise<number[]>;
+  getNotesCatalog(includeUnpublished?: boolean): Promise<Array<Record<string, unknown>>>;
+  getNoteDetail(day: number): Promise<Record<string, unknown> | null>;
+  addNoteAsset(day: number, pageNumber: number, imageUrl: string, caption?: string): Promise<void>;
+
+  // Careers
+  getCompanies(): Promise<Array<Record<string, unknown>>>;
+  getCompanyBySlug(slug: string): Promise<Record<string, unknown> | null>;
+  upsertCompany(company: Record<string, unknown>): Promise<Record<string, unknown>>;
+  getOpportunities(filters?: { status?: string; companyId?: string }): Promise<Array<Record<string, unknown>>>;
+  getOpportunityBySlug(slug: string): Promise<Record<string, unknown> | null>;
+  upsertOpportunity(opportunity: Record<string, unknown>): Promise<Record<string, unknown>>;
+
+  // Profiles, Progress & Bookmarks
+  getOrCreateProfile(
+    userId: string,
+    displayName?: string,
+    defaultRoles?: UserRole[]
+  ): Promise<StudentProfile>;
+  markNoteCompleted(userId: string, day: number): Promise<void>;
+  toggleNoteBookmark(userId: string, day: number): Promise<boolean>;
+  toggleSavedOpportunity(userId: string, opportunityId: string): Promise<boolean>;
+  listStudents(query?: string): Promise<StudentProfile[]>;
+  updateUserRole(userId: string, role: UserRole): Promise<void>;
+
+  // Question Bank
+  getQuestions(filter?: {
+    dayNumber?: number;
+    publishedOnly?: boolean;
+  }): Promise<StoredQuestion[]>;
+  getQuestionById(idOrKey: string): Promise<StoredQuestion | null>;
+  createQuestion(question: StoredQuestion): Promise<StoredQuestion>;
+  getUserRecentlySeenQuestionIds(userId: string): Promise<Set<string>>;
+
+  // Attempts, Answers, Results & Coding
+  createQuizAttempt(attempt: QuizAttemptRecord): Promise<void>;
+  getQuizAttempt(attemptId: string): Promise<QuizAttemptRecord | null>;
+  saveQuizAnswer(
+    attemptId: string,
+    answer: SavedQuizAnswer,
+    tabSwitchIncrement?: boolean
+  ): Promise<{ tabSwitchCount: number }>;
+  finalizeQuizAttempt(
+    attemptId: string,
+    status: 'submitted' | 'expired',
+    result: QuizResultSummary
+  ): Promise<void>;
+  getQuizResult(attemptId: string): Promise<QuizResultSummary | null>;
+  getUserQuizHistory(userId: string): Promise<QuizResultSummary[]>;
+  saveCodingSubmission(record: {
+    id: string;
+    attemptId?: string;
+    userId?: string;
+    questionId: string;
+    sourceCode: string;
+    mode: 'sample' | 'official';
+    evaluation: CodingEvaluationResult;
+  }): Promise<void>;
+  getCodingSubmission(id: string): Promise<Record<string, unknown> | null>;
+
+  // Gamification, Challenges & Leaderboards
+  awardXpIdempotent(
+    userId: string,
+    activityType: string,
+    xpAmount: number,
+    idempotencyKey: string,
+    metadata?: Record<string, unknown>
+  ): Promise<{ awarded: number; profile: StudentProfile }>;
+  getXpTransactions(userId: string): Promise<XpTransaction[]>;
+  updateStreak(
+    userId: string,
+    currentStreak: number,
+    longestStreak: number,
+    lastActiveDate: string,
+    activityDate: string,
+    activityType: string
+  ): Promise<void>;
+  grantBadge(userId: string, badgeId: string): Promise<boolean>;
+  getRevisionStats(userId: string): Promise<RevisionConceptStat[]>;
+  upsertRevisionStat(userId: string, stat: RevisionConceptStat): Promise<void>;
+  getDailyChallenge(dateIst: string): Promise<DailyChallengeRecord | null>;
+  createDailyChallenge(record: DailyChallengeRecord): Promise<DailyChallengeRecord>;
+  hasUserCompletedDaily(userId: string, dateIst: string): Promise<boolean>;
+  getLeaderboard(
+    boardType: string,
+    currentUserId?: string
+  ): Promise<
+    Array<{
+      rank: number;
+      displayName: string;
+      level: number;
+      levelTitle: string;
+      score: number;
+      badgesCount: number;
+      isCurrentUser: boolean;
+    }>
+  >;
+
+  // Friend Challenges
+  createFriendChallenge(record: FriendChallengeRecord): Promise<void>;
+  getFriendChallenge(token: string): Promise<FriendChallengeRecord | null>;
+  joinFriendChallenge(
+    token: string,
+    participant: { userId: string | null; displayName: string }
+  ): Promise<void>;
+  updateFriendChallengeResult(
+    token: string,
+    participant: {
+      userId: string | null;
+      attemptId: string;
+      score: number;
+      timeTakenSeconds: number;
+      completedAt: string;
+    }
+  ): Promise<void>;
+
+  // Certificates, Analytics & Admin
+  listUserCertificates(userId: string): Promise<CertificateRecord[]>;
+  getCertificateByCode(code: string): Promise<CertificateRecord | null>;
+  issueCertificate(cert: CertificateRecord): Promise<CertificateRecord>;
+  revokeCertificate(code: string, reason: string): Promise<CertificateRecord | null>;
+  recordAnalyticsEvent(
+    eventName: string,
+    userId?: string,
+    metadata?: Record<string, unknown>
+  ): Promise<void>;
+  logAdminAction(entry: Omit<AdminAuditLog, 'id' | 'createdAt'>): Promise<void>;
+  getAdminOverview(): Promise<{
+    totalStudents: number;
+    publishedNoteDays: number[];
+    totalQuestions: number;
+    publishedQuestions: number;
+    completedAttempts: number;
+    certificatesIssued: number;
+    recentAuditLogs: AdminAuditLog[];
+  }>;
+  getAuditLogs(): Promise<AdminAuditLog[]>;
+  getSiteSettings(): Promise<Record<string, unknown>>;
+  updateSiteSettings(updates: Record<string, unknown>): Promise<Record<string, unknown>>;
+
+  // V3 Certificate Name, Notes CMS & Media
+  updateCertificateName(userId: string, certificateName: string, confirmedAt?: string): Promise<StudentProfile>;
+  upsertNoteTopic(input: {
+    day: number;
+    title: string;
+    subtitle?: string;
+    description?: string;
+    lessonExplanation?: string;
+    learningObjectives?: string[];
+    youtubeVideoUrl?: string | null;
+    youtubeShortUrl?: string | null;
+    instagramReelUrl?: string | null;
+    instagramPostUrl?: string | null;
+    additionalReferenceUrl?: string | null;
+    pdfUrl?: string | null;
+    status?: string;
+    scheduledPublishAt?: string | null;
+  }): Promise<Record<string, unknown>>;
+  reorderNoteAssets(day: number, orderedAssetIds: string[]): Promise<void>;
+  deleteNoteAsset(assetId: string): Promise<void>;
+
+  // V3 Official Daily Course Completions & Grand Final Assessment
+  getOfficialCompletions(userId: string, courseId: string): Promise<OfficialDailyCompletion[]>;
+  getOfficialCompletionForDay(userId: string, courseId: string, dayNumber: number): Promise<OfficialDailyCompletion | null>;
+  lockOfficialDailyCompletion(params: {
+    userId: string;
+    courseId: string;
+    dayNumber: number;
+    passingAttemptId: string;
+    officialScore: number;
+  }): Promise<{ inserted: boolean; record: OfficialDailyCompletion }>;
+  correctOfficialDailyScore(params: {
+    userId: string;
+    courseId: string;
+    dayNumber: number;
+    newScore: number;
+    note: string;
+    adminId: string;
+  }): Promise<OfficialDailyCompletion>;
+  getActiveGrandTestAttempt(userId: string, courseId: string): Promise<GrandTestAttemptRecord | null>;
+  createGrandTestAttempt(attempt: GrandTestAttemptRecord): Promise<void>;
+  getGrandTestAttempt(attemptId: string): Promise<GrandTestAttemptRecord | null>;
+  saveGrandTestAnswer(
+    attemptId: string,
+    answer: SavedQuizAnswer,
+    tabSwitchIncrement?: boolean
+  ): Promise<{ tabSwitchCount: number }>;
+  finalizeGrandTestAttempt(
+    attemptId: string,
+    status: 'submitted' | 'expired',
+    result: GrandTestResultSummary
+  ): Promise<void>;
+  getGrandTestResults(userId: string, courseId: string): Promise<GrandTestResultSummary[]>;
+
+  // V3 Certificate Templates, Official Issuances, Transcripts & Corrections
+  getActiveCertificateTemplate(): Promise<CertificateTemplateRecord>;
+  updateCertificateTemplateConfig(
+    overlayConfig: CertificateOverlayConfig,
+    adminId: string
+  ): Promise<CertificateTemplateRecord>;
+  getActiveV3Certificate(userId: string, courseId: string): Promise<V3CertificateIssuance | null>;
+  listV3Certificates(filters?: { userId?: string }): Promise<V3CertificateIssuance[]>;
+  getV3CertificateByCode(code: string): Promise<V3CertificateIssuance | null>;
+  issueV3Certificate(
+    record: V3CertificateIssuance,
+    transcript: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>
+  ): Promise<{ issuance: V3CertificateIssuance; transcript: CertificateTranscriptRecord }>;
+  revokeV3Certificate(code: string, reason: string): Promise<V3CertificateIssuance | null>;
+  getTranscriptByIssuanceId(issuanceId: string): Promise<CertificateTranscriptRecord | null>;
+  listTranscripts(): Promise<CertificateTranscriptRecord[]>;
+  createCorrectionRequest(input: {
+    userId: string;
+    issuanceId: string | null;
+    currentName: string;
+    requestedName: string;
+    reason: string;
+  }): Promise<CertificateCorrectionRequest>;
+  listCorrectionRequests(userId?: string): Promise<CertificateCorrectionRequest[]>;
+  reviewCorrectionRequest(
+    requestId: string,
+    decision: 'approved' | 'rejected',
+    adminNotes: string,
+    adminId: string
+  ): Promise<CertificateCorrectionRequest>;
+
+  // V3 Email Templates, Outbox & Webhooks
+  getEmailTemplates(): Promise<EmailTemplateRecord[]>;
+  updateEmailTemplate(
+    id: string,
+    updates: Partial<EmailTemplateRecord>,
+    adminId: string
+  ): Promise<EmailTemplateRecord>;
+  createEmailOutbox(
+    entry: Omit<EmailOutboxRecord, 'id' | 'createdAt' | 'sentAt' | 'attempts'>
+  ): Promise<EmailOutboxRecord>;
+  updateEmailOutboxStatus(
+    id: string,
+    updates: Partial<EmailOutboxRecord>
+  ): Promise<EmailOutboxRecord>;
+  listEmailOutbox(): Promise<EmailOutboxRecord[]>;
+  recordEmailWebhookEvent(
+    providerEventId: string,
+    eventType: string,
+    payload: Record<string, unknown>
+  ): Promise<void>;
+
+  // V3 Media Library, Announcements & Official Leaderboards
+  registerMediaAsset(asset: Omit<MediaAssetRecord, 'id' | 'createdAt'>): Promise<MediaAssetRecord>;
+  listMediaAssets(): Promise<MediaAssetRecord[]>;
+  listAnnouncements(activeOnly?: boolean): Promise<AnnouncementRecord[]>;
+  upsertAnnouncement(
+    ann: Partial<AnnouncementRecord> & {
+      title: string;
+      body: string;
+      placement: AnnouncementRecord['placement'];
+    }
+  ): Promise<AnnouncementRecord>;
+  getOfficialCourseLeaderboard(currentUserId?: string): Promise<
+    Array<{
+      rank: number;
+      displayName: string;
+      totalOfficialPoints: number;
+      completedDays: number;
+      grandScore: number | null;
+      badgeTier: string | null;
+      isCurrentUser: boolean;
+    }>
+  >;
+}

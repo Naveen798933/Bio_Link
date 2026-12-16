@@ -1,0 +1,965 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { getRepository } from '../repositories/index.js';
+import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
+import { requireRoles } from '../middleware/auth.js';
+import { HttpError } from '../middleware/errorHandler.js';
+import {
+  escapeCsvCell,
+  renderCertificatePngBuffer,
+  sanitizeCertificateName,
+} from '../services/certificateService.js';
+import { issueOfficialCertificateAndTranscript } from '../services/certificateIssuanceOrchestrator.js';
+import {
+  dispatchViaResend,
+  renderEmailTemplateString,
+} from '../services/emailService.js';
+import { COURSE_ID } from '../services/officialCourseService.js';
+import { adminCreateQuestionSchema } from '../validators/schemas.js';
+import type {
+  BadgeTier,
+  CertificateOverlayConfig,
+  StoredQuestion,
+  UserRole,
+} from '../types/models.js';
+
+export const adminRouter = Router();
+
+// Strictly enforce super_admin exclusively across the independent Super Admin API
+adminRouter.use(requireRoles('super_admin'));
+
+adminRouter.get('/session', (req, res) => {
+  res.json({
+    authorized: true,
+    user: {
+      id: req.authUser!.id,
+      email: req.authUser!.email ?? null,
+      displayName: req.authUser!.displayName,
+      roles: req.authUser!.roles,
+    },
+  });
+});
+
+adminRouter.get('/overview', async (_req, res, next) => {
+  try {
+    const repo = getRepository();
+    const [baseOverview, v3Certs, correctionRequests, outbox] =
+      await Promise.all([
+        repo.getAdminOverview(),
+        repo.listV3Certificates(),
+        repo.listCorrectionRequests(),
+        repo.listEmailOutbox(),
+      ]);
+    res.json({
+      ...baseOverview,
+      v3CertificatesIssued: v3Certs.filter((c) => c.status === 'active').length,
+      pendingCorrections: correctionRequests.filter(
+        (r) => r.status === 'pending'
+      ).length,
+      failedEmails: outbox.filter((e) => e.status === 'failed').length,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// Curriculum, Notes CMS & Media Assets
+// ============================================================================
+
+adminRouter.get('/roadmap', async (_req, res, next) => {
+  try {
+    const notes = await getRepository().getNotesCatalog(true);
+    res.json({ notes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/notes/:day/publish', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const day = Number(req.params.day);
+    const publish = Boolean(req.body?.publish);
+    if (!Number.isInteger(day) || day < 1 || day > 100) {
+      throw new HttpError(400, 'Invalid day number');
+    }
+
+    const publishedDays = await repo.setNoteDayPublished(day, publish);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: publish ? 'publish_note_day' : 'unpublish_note_day',
+      targetTable: 'learning_topics',
+      targetId: `day-${String(day).padStart(2, '0')}`,
+      changes: { day, publish },
+    });
+
+    res.json({
+      day,
+      published: publishedDays.includes(day),
+      publishedDays,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/notes/:day', async (req, res, next) => {
+  try {
+    const day = Number(req.params.day);
+    if (!Number.isInteger(day) || day < 1 || day > 100) {
+      throw new HttpError(400, 'Invalid day number');
+    }
+    const repo = getRepository();
+    const saved = await repo.upsertNoteTopic({
+      day,
+      title: String(req.body?.title || `Day ${day}`),
+      subtitle: req.body?.subtitle ? String(req.body.subtitle) : undefined,
+      description: req.body?.description ? String(req.body.description) : undefined,
+      lessonExplanation: req.body?.lessonExplanation
+        ? String(req.body.lessonExplanation)
+        : undefined,
+      learningObjectives: Array.isArray(req.body?.learningObjectives)
+        ? req.body.learningObjectives.map(String)
+        : undefined,
+      youtubeVideoUrl: req.body?.youtubeVideoUrl ?? null,
+      youtubeShortUrl: req.body?.youtubeShortUrl ?? null,
+      instagramReelUrl: req.body?.instagramReelUrl ?? null,
+      instagramPostUrl: req.body?.instagramPostUrl ?? null,
+      additionalReferenceUrl: req.body?.additionalReferenceUrl ?? null,
+      pdfUrl: req.body?.pdfUrl ?? null,
+      status: req.body?.status ? String(req.body.status) : undefined,
+      scheduledPublishAt: req.body?.scheduledPublishAt ?? null,
+    });
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'upsert_note_topic',
+      targetTable: 'notes',
+      targetId: `day-${String(day).padStart(2, '0')}`,
+      changes: { day, status: saved.status },
+    });
+    res.json(saved);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/notes/:day/assets', async (req, res, next) => {
+  try {
+    const day = Number(req.params.day);
+    const pageNumber = Number(req.body?.pageNumber);
+    const imageUrl = String(req.body?.imageUrl || '');
+    if (!Number.isInteger(day) || day < 1 || day > 100 || !imageUrl) {
+      throw new HttpError(400, 'Valid day and imageUrl are required');
+    }
+    const repo = getRepository();
+    await repo.addNoteAsset(
+      day,
+      Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1,
+      imageUrl,
+      req.body?.caption ? String(req.body.caption) : undefined
+    );
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'add_note_asset',
+      targetTable: 'note_assets',
+      targetId: `day-${String(day).padStart(2, '0')}`,
+      changes: { day, pageNumber, imageUrl },
+    });
+    res.status(201).json({ added: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/notes/:day/assets/reorder', async (req, res, next) => {
+  try {
+    const day = Number(req.params.day);
+    const orderedAssetIds = Array.isArray(req.body?.orderedAssetIds)
+      ? req.body.orderedAssetIds.map(String)
+      : [];
+    await getRepository().reorderNoteAssets(day, orderedAssetIds);
+    res.json({ reordered: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/notes/assets/:assetId', async (req, res, next) => {
+  try {
+    await getRepository().deleteNoteAsset(String(req.params.assetId));
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// Question Bank & Bulk Import
+// ============================================================================
+
+adminRouter.get('/questions', async (req, res, next) => {
+  try {
+    const day = req.query.day ? Number(req.query.day) : undefined;
+    const questions = await getRepository().getQuestions(
+      day ? { dayNumber: day } : undefined
+    );
+    res.json({ questions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/questions', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const body = adminCreateQuestionSchema.parse(req.body);
+    const now = new Date().toISOString();
+    const question: StoredQuestion = {
+      id: `q-custom-${crypto.randomUUID().slice(0, 8)}`,
+      dayNumber: body.dayNumber,
+      topicId: `day-${String(body.dayNumber).padStart(2, '0')}`,
+      conceptId: body.conceptId,
+      questionType: body.questionType,
+      difficulty: body.difficulty,
+      questionText: body.questionText,
+      codeSnippet: body.codeSnippet,
+      starterCode: body.starterCode,
+      options: body.options,
+      correctOptionIds: body.correctOptionIds,
+      acceptedTextAnswers: body.acceptedTextAnswers,
+      referenceSolution: body.referenceSolution,
+      explanationEnglish: body.explanationEnglish,
+      explanationTenglish: body.explanationTenglish,
+      maxMarks: 1,
+      estimatedSeconds: 45,
+      relatedNoteDay: body.dayNumber,
+      version: 1,
+      publicationStatus: body.publicationStatus,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const created = await repo.createQuestion(question);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'create_question',
+      targetTable: 'questions',
+      targetId: created.id,
+      changes: {
+        dayNumber: created.dayNumber,
+        status: created.publicationStatus,
+      },
+    });
+    res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/questions/bulk-import', async (req, res, next) => {
+  try {
+    const items = Array.isArray(req.body?.questions) ? req.body.questions : [];
+    if (items.length === 0 || items.length > 200) {
+      throw new HttpError(400, 'Provide between 1 and 200 question records');
+    }
+    const repo = getRepository();
+    const now = new Date().toISOString();
+    const createdIds: string[] = [];
+
+    for (const raw of items) {
+      const body = adminCreateQuestionSchema.parse(raw);
+      const q: StoredQuestion = {
+        id: `q-bulk-${crypto.randomUUID().slice(0, 8)}`,
+        dayNumber: body.dayNumber,
+        topicId: `day-${String(body.dayNumber).padStart(2, '0')}`,
+        conceptId: body.conceptId,
+        questionType: body.questionType,
+        difficulty: body.difficulty,
+        questionText: body.questionText,
+        codeSnippet: body.codeSnippet,
+        starterCode: body.starterCode,
+        options: body.options,
+        correctOptionIds: body.correctOptionIds,
+        acceptedTextAnswers: body.acceptedTextAnswers,
+        referenceSolution: body.referenceSolution,
+        explanationEnglish: body.explanationEnglish,
+        explanationTenglish: body.explanationTenglish,
+        maxMarks: 1,
+        estimatedSeconds: 45,
+        relatedNoteDay: body.dayNumber,
+        version: 1,
+        publicationStatus: body.publicationStatus,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const saved = await repo.createQuestion(q);
+      createdIds.push(saved.id);
+    }
+
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'bulk_import_questions',
+      targetTable: 'questions',
+      targetId: `batch-${createdIds.length}`,
+      changes: { count: createdIds.length },
+    });
+
+    res.status(201).json({ importedCount: createdIds.length, ids: createdIds });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// Careers & Media Upload
+// ============================================================================
+
+adminRouter.get('/companies', async (_req, res, next) => {
+  try {
+    res.json({ companies: await getRepository().getCompanies() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/companies', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const company = await repo.upsertCompany(req.body);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'upsert_company',
+      targetTable: 'companies',
+      targetId: String(company.slug ?? 'company'),
+      changes: req.body,
+    });
+    res.status(201).json(company);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/opportunities', async (_req, res, next) => {
+  try {
+    res.json({ opportunities: await getRepository().getOpportunities() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/opportunities', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const opp = await repo.upsertOpportunity(req.body);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'upsert_opportunity',
+      targetTable: 'opportunities',
+      targetId: String(opp.slug ?? 'opportunity'),
+      changes: req.body,
+    });
+    res.status(201).json(opp);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/media', async (_req, res, next) => {
+  try {
+    res.json({ assets: await getRepository().listMediaAssets() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/media/register', async (req, res, next) => {
+  try {
+    const saved = await getRepository().registerMediaAsset({
+      bucket: String(req.body?.bucket || 'notes-assets'),
+      storagePath: String(req.body?.storagePath || ''),
+      publicUrl: String(req.body?.publicUrl || ''),
+      fileName: String(req.body?.fileName || 'asset'),
+      mimeType: String(req.body?.mimeType || 'image/webp'),
+      sizeBytes: Number(req.body?.sizeBytes || 0),
+      folder: String(req.body?.folder || 'general'),
+    });
+    res.status(201).json(saved);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/storage/signed-upload', async (req, res, next) => {
+  try {
+    const bucket = String(req.body?.bucket || '');
+    const objectPath = String(req.body?.path || '').replace(/^\/+/, '');
+    if (!['notes-assets', 'company-logos'].includes(bucket)) {
+      throw new HttpError(400, 'Invalid public upload bucket');
+    }
+    if (!objectPath || objectPath.includes('..')) {
+      throw new HttpError(400, 'Invalid storage path');
+    }
+    const supabase = getSupabaseAdmin();
+    if (!supabase) throw new HttpError(503, 'Storage unavailable');
+
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .createSignedUploadUrl(objectPath);
+
+    if (error || !data) {
+      throw new HttpError(500, error?.message || 'Failed to create upload URL');
+    }
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// Students, Roles, Exceptional Score Correction & CSV Exports
+// ============================================================================
+
+adminRouter.get('/students', async (req, res, next) => {
+  try {
+    const students = await getRepository().listStudents(
+      req.query.q ? String(req.query.q) : undefined
+    );
+    res.json({ students });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/students/:userId/role', async (req, res, next) => {
+  try {
+    const role = String(req.body?.role || '') as UserRole;
+    if (
+      !['student', 'content_editor', 'admin', 'super_admin'].includes(role)
+    ) {
+      throw new HttpError(400, 'Invalid role');
+    }
+    const repo = getRepository();
+    await repo.updateUserRole(String(req.params.userId), role);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'assign_role',
+      targetTable: 'user_roles',
+      targetId: String(req.params.userId),
+      changes: { role },
+    });
+    res.json({ updated: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/official-scores/correct', async (req, res, next) => {
+  try {
+    const userId = String(req.body?.userId || '');
+    const dayNumber = Number(req.body?.dayNumber);
+    const newScore = Number(req.body?.newScore);
+    const note = String(req.body?.note || '').trim();
+    if (
+      !userId ||
+      !Number.isInteger(dayNumber) ||
+      dayNumber < 1 ||
+      dayNumber > 100 ||
+      !Number.isInteger(newScore) ||
+      newScore < 6 ||
+      newScore > 10 ||
+      note.length < 5
+    ) {
+      throw new HttpError(
+        400,
+        'Provide valid userId, dayNumber (1..100), newScore (6..10), and correction note (>=5 chars).'
+      );
+    }
+
+    const repo = getRepository();
+    const record = await repo.correctOfficialDailyScore({
+      userId,
+      courseId: COURSE_ID,
+      dayNumber,
+      newScore,
+      note,
+      adminId: req.authUser!.id,
+    });
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'correct_official_score',
+      targetTable: 'official_daily_completions',
+      targetId: `${userId}:day-${dayNumber}`,
+      changes: { newScore, note },
+    });
+    res.json(record);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/export/students.csv', async (_req, res, next) => {
+  try {
+    const students = await getRepository().listStudents();
+    const header = [
+      'User ID',
+      'Display Name',
+      'Certificate Name',
+      'Roles',
+      'Total XP',
+      'Level',
+      'Current Streak',
+      'Completed Notes',
+      'Account Status',
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+
+    const lines = students.map((s) =>
+      [
+        s.id,
+        s.displayName,
+        s.certificateName || '',
+        s.roles.join('; '),
+        s.totalXp,
+        s.currentLevel,
+        s.currentStreak,
+        s.completedNoteDays.length,
+        s.accountStatus,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="python-mama-students.csv"'
+    );
+    res.send([header, ...lines].join('\n'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/export/certificates.csv', async (_req, res, next) => {
+  try {
+    const certs = await getRepository().listV3Certificates();
+    const header = [
+      'Certificate Code',
+      'Certificate Name',
+      'Badge Tier',
+      'Course Points',
+      'Grand Score',
+      'Grand Percentage',
+      'Status',
+      'Issued At',
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+
+    const lines = certs.map((c) =>
+      [
+        c.certificateCode,
+        c.certificateNameSnapshot,
+        c.badgeTier.toUpperCase(),
+        `${c.totalCoursePoints}/${c.maxCoursePoints}`,
+        `${c.grandTestScore}/${c.grandTestMax}`,
+        c.grandTestPercentage,
+        c.status,
+        c.issuedAt,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="python-mama-certificates.csv"'
+    );
+    res.send([header, ...lines].join('\n'));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// Certificate Studio, Issuance, Revocation, Reissue & Corrections
+// ============================================================================
+
+adminRouter.get('/certificates/template', async (_req, res, next) => {
+  try {
+    res.json(await getRepository().getActiveCertificateTemplate());
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/certificates/template', async (req, res, next) => {
+  try {
+    const overlayConfig = req.body?.overlayConfig as CertificateOverlayConfig;
+    if (!overlayConfig?.nameBox || !overlayConfig?.badgeBox) {
+      throw new HttpError(400, 'Invalid overlayConfig payload');
+    }
+    const repo = getRepository();
+    const updated = await repo.updateCertificateTemplateConfig(
+      overlayConfig,
+      req.authUser!.id
+    );
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'update_certificate_template',
+      targetTable: 'certificate_templates',
+      targetId: updated.id,
+      changes: { activeVersion: updated.activeVersion },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/certificates/preview', async (req, res, next) => {
+  try {
+    const template = await getRepository().getActiveCertificateTemplate();
+    const tier = (String(req.body?.badgeTier || 'gold') as BadgeTier);
+    const certName = String(req.body?.certificateName || 'Kota Naveen Kumar');
+    const points = Number(req.body?.totalCoursePoints ?? 880);
+    const pct = Number(req.body?.grandTestPercentage ?? 90);
+    const png = await renderCertificatePngBuffer({
+      certificateName: certName,
+      badgeTier: tier,
+      totalCoursePoints: points,
+      grandTestPercentage: pct,
+      issuedAt: new Date().toISOString(),
+      certificateCode: 'PM-PREVIEW-001',
+      verificationUrl: 'https://pythonmama.in/certificate/verify/PM-PREVIEW-001',
+      overlayConfig: req.body?.overlayConfig ?? template.overlayConfig,
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.send(png);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/certificates', async (_req, res, next) => {
+  try {
+    res.json({ certificates: await getRepository().listV3Certificates() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/transcripts', async (_req, res, next) => {
+  try {
+    res.json({ transcripts: await getRepository().listTranscripts() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/certificates/:code/revoke', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const code = String(req.params.code);
+    const reason = String(req.body?.reason || 'Revoked by administrator');
+    const v3Cert = await repo.revokeV3Certificate(code, reason);
+    if (v3Cert) {
+      await repo.logAdminAction({
+        adminUserId: req.authUser!.id,
+        action: 'revoke_v3_certificate',
+        targetTable: 'certificate_issuances',
+        targetId: v3Cert.certificateCode,
+        changes: { reason },
+      });
+      res.json(v3Cert);
+      return;
+    }
+
+    const cert = await repo.revokeCertificate(code, reason);
+    if (!cert) throw new HttpError(404, 'Certificate not found');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'revoke_certificate',
+      targetTable: 'issued_certificates',
+      targetId: cert.certificateCode,
+      changes: { reason },
+    });
+    res.json(cert);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/certificates/:code/reissue', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const prev = await repo.getV3CertificateByCode(String(req.params.code));
+    if (!prev) throw new HttpError(404, 'V3 Certificate not found');
+
+    const requestedName = req.body?.certificateName
+      ? sanitizeCertificateName(String(req.body.certificateName))
+      : { valid: true, sanitized: prev.certificateNameSnapshot };
+    if (!requestedName.valid) {
+      throw new HttpError(400, requestedName.error || 'Invalid certificate name');
+    }
+
+    if (requestedName.sanitized !== prev.certificateNameSnapshot) {
+      await repo.updateCertificateName(prev.userId, requestedName.sanitized);
+    }
+
+    const prevTranscript = await repo.getTranscriptByIssuanceId(prev.id);
+    const outcome = await issueOfficialCertificateAndTranscript({
+      userId: prev.userId,
+      grandTestAttemptId: prev.grandTestAttemptId,
+      certificateName: requestedName.sanitized,
+      badgeTier: prev.badgeTier,
+      totalCoursePoints: prev.totalCoursePoints,
+      grandTestScore: prev.grandTestScore,
+      grandTestMax: prev.grandTestMax,
+      grandTestPercentage: prev.grandTestPercentage,
+      sectionScores: prevTranscript?.sectionScores ?? [],
+    });
+
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'reissue_certificate',
+      targetTable: 'certificate_issuances',
+      targetId: outcome.issuance.certificateCode,
+      changes: {
+        supersededCode: prev.certificateCode,
+        newName: requestedName.sanitized,
+      },
+    });
+    res.status(201).json(outcome.issuance);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/correction-requests', async (_req, res, next) => {
+  try {
+    res.json({ requests: await getRepository().listCorrectionRequests() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/correction-requests/:id/review', async (req, res, next) => {
+  try {
+    const decision = req.body?.decision === 'approved' ? 'approved' : 'rejected';
+    const adminNotes = String(req.body?.adminNotes || '');
+    const repo = getRepository();
+    const reviewed = await repo.reviewCorrectionRequest(
+      String(req.params.id),
+      decision,
+      adminNotes,
+      req.authUser!.id
+    );
+
+    if (decision === 'approved') {
+      await repo.updateCertificateName(reviewed.userId, reviewed.requestedName);
+      if (reviewed.issuanceId) {
+        const all = await repo.listV3Certificates({ userId: reviewed.userId });
+        const target = all.find((c) => c.id === reviewed.issuanceId);
+        if (target && target.status === 'active') {
+          const prevTranscript = await repo.getTranscriptByIssuanceId(target.id);
+          await issueOfficialCertificateAndTranscript({
+            userId: target.userId,
+            grandTestAttemptId: target.grandTestAttemptId,
+            certificateName: reviewed.requestedName,
+            badgeTier: target.badgeTier,
+            totalCoursePoints: target.totalCoursePoints,
+            grandTestScore: target.grandTestScore,
+            grandTestMax: target.grandTestMax,
+            grandTestPercentage: target.grandTestPercentage,
+            sectionScores: prevTranscript?.sectionScores ?? [],
+          });
+        }
+      }
+    }
+
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: `correction_request_${decision}`,
+      targetTable: 'certificate_correction_requests',
+      targetId: reviewed.id,
+      changes: { requestedName: reviewed.requestedName, decision, adminNotes },
+    });
+
+    res.json(reviewed);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ============================================================================
+// Email Templates, Outbox, Announcements & Site Settings
+// ============================================================================
+
+adminRouter.get('/emails/templates', async (_req, res, next) => {
+  try {
+    res.json({ templates: await getRepository().getEmailTemplates() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/emails/templates/:id', async (req, res, next) => {
+  try {
+    const updated = await getRepository().updateEmailTemplate(
+      String(req.params.id),
+      {
+        subject: req.body?.subject,
+        htmlBody: req.body?.htmlBody,
+        isEnabled: req.body?.isEnabled,
+      },
+      req.authUser!.id
+    );
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/emails/outbox', async (_req, res, next) => {
+  try {
+    res.json({ outbox: await getRepository().listEmailOutbox() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/emails/outbox/:id/retry', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const list = await repo.listEmailOutbox();
+    const entry = list.find((e) => e.id === String(req.params.id));
+    if (!entry) throw new HttpError(404, 'Outbox entry not found');
+
+    const delivery = await dispatchViaResend({
+      outbox: entry,
+      htmlBody: `<p>Resent notification for ${entry.subject}</p>`,
+    });
+    const updated = await repo.updateEmailOutboxStatus(entry.id, {
+      status: delivery.status,
+      providerMessageId: delivery.providerMessageId,
+      attempts: entry.attempts + 1,
+      lastError: delivery.error ?? null,
+      sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/emails/test', async (req, res, next) => {
+  try {
+    const recipientEmail = String(req.body?.recipientEmail || '');
+    const templateId = String(req.body?.templateId || 'welcome');
+    if (!recipientEmail.includes('@')) {
+      throw new HttpError(400, 'Valid recipientEmail is required');
+    }
+    const repo = getRepository();
+    const templates = await repo.getEmailTemplates();
+    const tpl = templates.find((t) => t.id === templateId);
+    const vars = {
+      name: 'Super Admin Test',
+      tier: 'PLATINUM',
+      certificateCode: 'PM-TEST-2026',
+      points: 960,
+      days: 100,
+      milestone: '100',
+    };
+    const subject = tpl
+      ? renderEmailTemplateString(tpl.subject, vars)
+      : 'Python Mama Test Email';
+    const htmlBody = tpl
+      ? renderEmailTemplateString(tpl.htmlBody, vars)
+      : '<p>Python Mama Resend test email.</p>';
+
+    const outbox = await repo.createEmailOutbox({
+      userId: req.authUser!.id,
+      recipientEmail,
+      templateId,
+      subject,
+      payload: vars,
+      status: 'queued',
+      providerMessageId: null,
+      lastError: null,
+    });
+
+    const delivery = await dispatchViaResend({ outbox, htmlBody });
+    const final = await repo.updateEmailOutboxStatus(outbox.id, {
+      status: delivery.status,
+      providerMessageId: delivery.providerMessageId,
+      lastError: delivery.error ?? null,
+      sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
+    });
+    res.json(final);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/announcements', async (_req, res, next) => {
+  try {
+    res.json({ announcements: await getRepository().listAnnouncements(false) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/announcements', async (req, res, next) => {
+  try {
+    const ann = await getRepository().upsertAnnouncement({
+      id: req.body?.id,
+      title: String(req.body?.title || ''),
+      body: String(req.body?.body || ''),
+      ctaLabel: req.body?.ctaLabel ?? null,
+      ctaUrl: req.body?.ctaUrl ?? null,
+      placement: (req.body?.placement ?? 'homepage'),
+      isActive: Boolean(req.body?.isActive),
+    });
+    res.status(201).json(ann);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/settings', async (_req, res, next) => {
+  try {
+    res.json(await getRepository().getSiteSettings());
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/settings', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const updates = (req.body ?? {}) as Record<string, unknown>;
+    const updated = await repo.updateSiteSettings(updates);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'update_site_settings',
+      targetTable: 'site_settings',
+      targetId: 'global',
+      changes: updates,
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/audit-logs', async (_req, res, next) => {
+  try {
+    res.json({ logs: await getRepository().getAuditLogs() });
+  } catch (err) {
+    next(err);
+  }
+});

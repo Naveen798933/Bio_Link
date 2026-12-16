@@ -11,7 +11,13 @@ import type {
 import { isExpiredDate } from '../utils/validation';
 
 const notesData = (notesRaw as NoteItem[])
-  .filter((n) => typeof n.day === 'number' && Boolean(n.title))
+  .filter(
+    (n) =>
+      typeof n.day === 'number' &&
+      Boolean(n.title) &&
+      n.isPublic !== false &&
+      n.day <= 8
+  )
   .sort((a, b) => a.day - b.day);
 
 const companiesData = (companiesRaw as CompanyItem[]).filter(

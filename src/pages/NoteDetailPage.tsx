@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,16 +9,21 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Film,
+  Instagram,
   Sparkles,
   Terminal,
+  Trophy,
   Youtube,
 } from 'lucide-react';
+import { apiRequest, isBackendApiConfigured } from '../services/apiClient';
 import { getAdjacentNotes, getNoteByDay } from '../services/contentService';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { getSafeExternalUrl } from '../utils/validation';
 import { trackEvent } from '../services/analytics';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
+import { HandwrittenNotesViewer } from '../components/notes/HandwrittenNotesViewer';
 
 export function NoteDetailPage() {
   const { dayNumber } = useParams();
@@ -35,6 +40,37 @@ export function NoteDetailPage() {
     toggleBookmark,
     markVisitedDay,
   } = useLearningProgress();
+
+  const [liveLinks, setLiveLinks] = useState<{
+    videoUrl?: string | null;
+    shortUrl?: string | null;
+    reelUrl?: string | null;
+    postUrl?: string | null;
+  }>({});
+
+  useEffect(() => {
+    if (!note || !isBackendApiConfigured()) return;
+    apiRequest<{
+      notes?: Array<{
+        youtube_video_url?: string | null;
+        youtube_short_url?: string | null;
+        instagram_reel_url?: string | null;
+        instagram_post_url?: string | null;
+      }>;
+    }>(`/api/notes/${note.day}`)
+      .then((res) => {
+        const n = res.notes?.[0];
+        if (n) {
+          setLiveLinks({
+            videoUrl: n.youtube_video_url,
+            shortUrl: n.youtube_short_url,
+            reelUrl: n.instagram_reel_url,
+            postUrl: n.instagram_post_url,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [note]);
 
   usePageMeta(
     note
@@ -76,7 +112,9 @@ export function NoteDetailPage() {
   const isCompleted = completedDays.includes(note.day);
   const isBookmarked = bookmarkedDays.includes(note.day);
   const safePdfUrl = getSafeExternalUrl(note.pdfUrl);
-  const safeVideoUrl = getSafeExternalUrl(note.videoUrl);
+  const safeVideoUrl = getSafeExternalUrl(liveLinks.videoUrl || note.videoUrl);
+  const safeShortUrl = getSafeExternalUrl(liveLinks.shortUrl);
+  const safeReelUrl = getSafeExternalUrl(liveLinks.reelUrl);
   const isPublished = note.status === 'published';
 
   return (
@@ -147,62 +185,128 @@ export function NoteDetailPage() {
           {note.description}
         </p>
 
-        {/* Action buttons ONLY when real PDF or YouTube resources exist */}
-        {(safePdfUrl || safeVideoUrl) && (
-          <div className="mt-5 flex flex-wrap gap-3">
-            {safePdfUrl && (
-              <>
-                <a
-                  href={safePdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() =>
-                    trackEvent('pdf_download_click', {
-                      day: note.day,
-                      action: 'open',
-                    })
-                  }
-                  className="inline-flex items-center gap-2 rounded-full pm-btn-blue px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:brightness-110"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Open PDF
-                </a>
-                <a
-                  href={safePdfUrl}
-                  download
-                  onClick={() =>
-                    trackEvent('pdf_download_click', {
-                      day: note.day,
-                      action: 'download',
-                    })
-                  }
-                  className="inline-flex items-center gap-2 rounded-full pm-btn-yellow px-5 py-2.5 text-xs sm:text-sm font-bold transition hover:brightness-105"
-                >
-                  <Download className="h-4 w-4" />
-                  Download Notes
-                </a>
-              </>
-            )}
-            {safeVideoUrl && (
+        {/* Action buttons ONLY when real PDF, YouTube, or Topic Quiz are available */}
+        <div className="mt-5 flex flex-wrap gap-3">
+          {isPublished && (
+            <Link
+              to={`/quizzes/day/${note.day}`}
+              className="inline-flex items-center gap-2 rounded-full pm-btn-purple px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:brightness-110"
+            >
+              <Trophy className="h-4 w-4" />
+              Attempt Topic Quiz
+            </Link>
+          )}
+          {safePdfUrl && (
+            <>
               <a
-                href={safeVideoUrl}
+                href={safePdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() =>
-                  trackEvent('youtube_click', {
-                    location: 'note_detail',
+                  trackEvent('pdf_download_click', {
                     day: note.day,
+                    action: 'open',
                   })
                 }
-                className="inline-flex items-center gap-2 rounded-full border border-red-400/40 bg-red-500/15 px-5 py-2.5 text-xs sm:text-sm font-semibold text-red-200 transition hover:bg-red-500/25"
+                className="inline-flex items-center gap-2 rounded-full pm-btn-blue px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:brightness-110"
               >
-                <Youtube className="h-4 w-4 text-red-400" />
-                Watch Video Lesson
+                <ExternalLink className="h-4 w-4" />
+                Open PDF
               </a>
-            )}
-          </div>
-        )}
+              <a
+                href={safePdfUrl}
+                download
+                onClick={() =>
+                  trackEvent('pdf_download_click', {
+                    day: note.day,
+                    action: 'download',
+                  })
+                }
+                className="inline-flex items-center gap-2 rounded-full pm-btn-yellow px-5 py-2.5 text-xs sm:text-sm font-bold transition hover:brightness-105"
+              >
+                <Download className="h-4 w-4" />
+                Download Notes
+              </a>
+            </>
+          )}
+          {safeVideoUrl && (
+            <a
+              href={safeVideoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() =>
+                trackEvent('youtube_click', {
+                  location: 'note_detail',
+                  day: note.day,
+                })
+              }
+              className="inline-flex items-center gap-2 rounded-full border border-red-400/40 bg-red-500/15 px-5 py-2.5 text-xs sm:text-sm font-semibold text-red-200 transition hover:bg-red-500/25"
+            >
+              <Youtube className="h-4 w-4 text-red-400" />
+              Watch Video Lesson
+            </a>
+          )}
+        </div>
       </section>
+
+      {/* Handwritten Notes Gallery Viewer */}
+      <HandwrittenNotesViewer
+        dayNumber={note.day}
+        title={note.title}
+        pages={note.handwrittenPages ?? []}
+      />
+
+      {/* Having Doubts? Original Python Mama Lesson Section */}
+      {(safeReelUrl || safeShortUrl || safeVideoUrl) && (
+        <section className="rounded-3xl border border-[#FFD343]/30 bg-gradient-to-r from-[#101C30]/95 to-[#0C1936]/90 p-5 sm:p-6 shadow-lg">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FFD343]">
+                <Film className="h-3.5 w-3.5" />
+                Having Doubts?
+              </span>
+              <p className="mt-1 text-xs sm:text-sm text-slate-200">
+                Didn&apos;t understand this topic completely? Watch the original Python Mama lesson for a detailed explanation.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {safeReelUrl && (
+                <a
+                  href={safeReelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-400/40 bg-pink-500/15 px-4 py-2 text-xs font-semibold text-pink-200 hover:bg-pink-500/25"
+                >
+                  <Instagram className="h-3.5 w-3.5" />
+                  View Related Reel
+                </a>
+              )}
+              {safeShortUrl && (
+                <a
+                  href={safeShortUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/15 px-4 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/25"
+                >
+                  <Youtube className="h-3.5 w-3.5" />
+                  Watch YouTube Short
+                </a>
+              )}
+              {safeVideoUrl && (
+                <a
+                  href={safeVideoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500/30"
+                >
+                  <Youtube className="h-3.5 w-3.5 text-red-400" />
+                  Watch YouTube Lesson
+                </a>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Notes Preview & Key Takeaways */}
       <section className="grid gap-5 md:grid-cols-2">

@@ -7,7 +7,7 @@ export interface CylindricalCardProps {
   children: ReactNode;
   to?: string;
   onClick?: () => void;
-  accent?: 'blue' | 'yellow' | 'mixed';
+  accent?: 'blue' | 'yellow' | 'purple' | 'mixed';
   floating?: boolean;
   compact?: boolean;
   className?: string;
@@ -55,10 +55,12 @@ export function CylindricalCard({
 
   const ambientGlow =
     accent === 'yellow'
-      ? 'rgba(255, 212, 59, 0.16)'
-      : accent === 'mixed'
-        ? 'rgba(56, 189, 248, 0.14)'
-        : 'rgba(56, 189, 248, 0.18)';
+      ? 'rgba(255, 211, 67, 0.16)'
+      : accent === 'purple'
+        ? 'rgba(167, 139, 250, 0.18)'
+        : accent === 'mixed'
+          ? 'rgba(56, 189, 248, 0.14)'
+          : 'rgba(56, 189, 248, 0.18)';
 
   const outerClasses = [
     'group cylinder-card cylinder-card-border cylinder-card-compact-radius block w-full text-left transition-all duration-300',
@@ -109,7 +111,11 @@ export function CylindricalCard({
         aria-hidden="true"
         style={{
           backgroundColor:
-            accent === 'yellow' ? 'rgba(255, 212, 59, 0.28)' : 'rgba(56, 189, 248, 0.28)',
+            accent === 'yellow'
+              ? 'rgba(255, 211, 67, 0.28)'
+              : accent === 'purple'
+                ? 'rgba(167, 139, 250, 0.3)'
+                : 'rgba(56, 189, 248, 0.28)',
         }}
       />
       <div
