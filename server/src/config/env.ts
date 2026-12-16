@@ -7,7 +7,12 @@ export const serverEnv = {
   nodeEnv: process.env.NODE_ENV || 'development',
   frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
   adminOrigin: process.env.ADMIN_ORIGIN || 'http://localhost:5174',
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  frontendUrl:
+    process.env.FRONTEND_URL ||
+    (process.env.FRONTEND_ORIGIN
+      ? process.env.FRONTEND_ORIGIN.split(',')[0].trim()
+      : '') ||
+    'http://localhost:5173',
   supabaseUrl: process.env.SUPABASE_URL || '',
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   pythonSandboxUrl: process.env.PYTHON_SANDBOX_URL || '',

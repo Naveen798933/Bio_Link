@@ -225,7 +225,7 @@ export function QuestionsCareersEmailsSection({
               </strong>
               <span className="rounded-full bg-black/30 px-2.5 py-0.5 font-mono text-[11px]">
                 EMAIL_ENABLED: {String(Boolean(emailConfig.emailEnabled))} • API Key:{' '}
-                {emailConfig.resendApiKeyConfigured ? 'Set' : 'Missing'}
+                {emailConfig.resendApiKeyConfigured ? `Set (${String(emailConfig.keyScope || 'unknown')})` : 'Missing'}
               </span>
             </div>
             <p className="text-slate-200">

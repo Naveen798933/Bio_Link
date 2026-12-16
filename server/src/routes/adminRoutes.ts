@@ -1247,7 +1247,10 @@ adminRouter.post('/emails/outbox/:id/sync-status', async (req, res, next) => {
       );
     }
 
-    const checked = await fetchResendEmailStatus(entry.providerMessageId);
+    const checked = await fetchResendEmailStatus(
+      entry.providerMessageId,
+      entry.status
+    );
     const updated = await repo.updateEmailOutboxStatus(entry.id, {
       status: checked.status,
       providerResponse: checked.providerResponse,

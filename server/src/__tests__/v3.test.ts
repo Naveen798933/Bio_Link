@@ -11,6 +11,10 @@ import {
   renderTranscriptPdfBuffer,
   sanitizeCertificateName,
 } from '../services/certificateService.js';
+import {
+  buildCertificateIssuedEmailHtml,
+  wrapBrandedEmailHtml,
+} from '../services/emailService.js';
 import { COURSE_ID } from '../services/officialCourseService.js';
 
 const app = createApp();
@@ -732,5 +736,25 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     );
     expect(afterBounced?.status).toBe('bounced');
     expect(afterBounced?.bouncedAt).toBeTruthy();
+
+    // 6. Certificate email HTML includes student name, badge, score, points, verify link & social links
+    const bodyHtml = buildCertificateIssuedEmailHtml({
+      recipientName: 'Rohan Verma',
+      awardTitle: 'Python Mama Special Achievement Award',
+      badgeTier: 'gold',
+      certificateCode: code,
+      points: 850,
+      percentage: 92,
+      assessmentApplicable: true,
+      verificationUrl: `https://python-mama.vercel.app/certificate/verify/${code}`,
+    });
+    const fullEmailHtml = wrapBrandedEmailHtml(bodyHtml, 'Congratulations Rohan');
+    expect(fullEmailHtml).toContain('Rohan Verma');
+    expect(fullEmailHtml).toContain('GOLD');
+    expect(fullEmailHtml).toContain('850 / 1000');
+    expect(fullEmailHtml).toContain('92%');
+    expect(fullEmailHtml).toContain(`https://python-mama.vercel.app/certificate/verify/${code}`);
+    expect(fullEmailHtml).toContain('https://www.instagram.com/_python_mama/');
+    expect(fullEmailHtml).toContain('https://youtube.com/@python_mamaa');
   });
 });

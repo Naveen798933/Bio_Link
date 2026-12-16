@@ -10,6 +10,7 @@ import {
   renderTranscriptPdfBuffer,
 } from './certificateService.js';
 import {
+  buildCertificateIssuedEmailHtml,
   dispatchViaResend,
   renderEmailTemplateString,
 } from './emailService.js';
@@ -256,9 +257,17 @@ export async function issueOfficialCertificateAndTranscript(params: {
       const subject = tpl
         ? renderEmailTemplateString(tpl.subject, vars)
         : `Congratulations ${params.certificateName} — Your ${params.badgeTier.toUpperCase()} Certificate`;
-      const htmlBody = tpl
-        ? renderEmailTemplateString(tpl.htmlBody, vars)
-        : `<p>Congratulations ${params.certificateName}! Certificate ${code} (${params.badgeTier.toUpperCase()}) is attached.</p>`;
+      const htmlBody = buildCertificateIssuedEmailHtml({
+        templateHtml: tpl?.htmlBody,
+        recipientName: params.certificateName,
+        awardTitle,
+        badgeTier: params.badgeTier,
+        certificateCode: code,
+        points: params.totalCoursePoints,
+        percentage: params.grandTestPercentage,
+        assessmentApplicable,
+        verificationUrl,
+      });
 
       const outboxKey = `cert_issue:${code}:${targetRecipientEmail.toLowerCase()}`;
       const outbox = await repo.createEmailOutbox({
@@ -504,9 +513,17 @@ export async function resendCertificateEmailForCode(params: {
     const subject = tpl
       ? renderEmailTemplateString(tpl.subject, vars)
       : `Congratulations ${cert.certificateNameSnapshot} — Your ${cert.badgeTier.toUpperCase()} Certificate`;
-    const htmlBody = tpl
-      ? renderEmailTemplateString(tpl.htmlBody, vars)
-      : `<p>Congratulations ${cert.certificateNameSnapshot}! Certificate ${cert.certificateCode} (${cert.badgeTier.toUpperCase()}) is attached.</p>`;
+    const htmlBody = buildCertificateIssuedEmailHtml({
+      templateHtml: tpl?.htmlBody,
+      recipientName: cert.certificateNameSnapshot,
+      awardTitle: cert.awardTitle || 'Python Mama Certificate',
+      badgeTier: cert.badgeTier,
+      certificateCode: cert.certificateCode,
+      points: cert.totalCoursePoints,
+      percentage: cert.grandTestPercentage,
+      assessmentApplicable: cert.assessmentApplicable !== false,
+      verificationUrl: cert.verificationUrl,
+    });
 
     const outbox =
       matchedOutbox ??

@@ -65,9 +65,14 @@ export function wrapBrandedEmailHtml(innerHtml: string, subject: string): string
               </td>
             </tr>
             <tr>
-              <td style="padding:20px 28px;background:#091225;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#64748B;">
-                <p style="margin:0 0 6px;">Python Mama Education & Career Platform</p>
-                <p style="margin:0;">Need help? Reply to ${escapeHtmlValue(serverEnv.emailReplyTo)} or update notification preferences in your Student Dashboard.</p>
+              <td style="padding:20px 28px;background:#091225;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#94A3B8;">
+                <p style="margin:0 0 8px;font-weight:700;color:#E2E8F0;">Python Mama Education &amp; Career Platform</p>
+                <p style="margin:0 0 10px;">
+                  <a href="https://www.instagram.com/_python_mama/" style="color:#38BDF8;text-decoration:none;font-weight:600;">Instagram (@_python_mama)</a>
+                  &nbsp;&bull;&nbsp;
+                  <a href="https://youtube.com/@python_mamaa" style="color:#FFD343;text-decoration:none;font-weight:600;">YouTube (@python_mamaa)</a>
+                </p>
+                <p style="margin:0;color:#64748B;">Need help? Reply to ${escapeHtmlValue(serverEnv.emailReplyTo)} or update notification preferences in your Student Dashboard.</p>
               </td>
             </tr>
           </table>
@@ -163,7 +168,85 @@ export async function dispatchViaResend(params: {
   }
 }
 
-export async function fetchResendEmailStatus(providerMessageId: string): Promise<{
+export function buildCertificateIssuedEmailHtml(params: {
+  templateHtml?: string | null;
+  recipientName: string;
+  awardTitle: string;
+  badgeTier: string;
+  certificateCode: string;
+  points: number;
+  maxPoints?: number;
+  percentage: number | string;
+  assessmentApplicable: boolean;
+  verificationUrl: string;
+}): string {
+  const safeName = escapeHtmlValue(params.recipientName);
+  const safeAward = escapeHtmlValue(params.awardTitle);
+  const safeTier = escapeHtmlValue(params.badgeTier.toUpperCase());
+  const safeCode = escapeHtmlValue(params.certificateCode);
+  const safePoints = escapeHtmlValue(params.points);
+  const safeMax = escapeHtmlValue(params.maxPoints ?? 1000);
+  const safeScore = params.assessmentApplicable
+    ? `${escapeHtmlValue(params.percentage)}%`
+    : 'N/A (Special Achievement Award)';
+  const safeUrl = escapeHtmlValue(params.verificationUrl);
+
+  const customIntro = params.templateHtml
+    ? renderEmailTemplateString(params.templateHtml, {
+        name: params.recipientName,
+        tier: params.badgeTier.toUpperCase(),
+        certificateCode: params.certificateCode,
+        points: params.points,
+        percentage: params.assessmentApplicable ? params.percentage : 'N/A',
+        awardTitle: params.awardTitle,
+        verificationUrl: params.verificationUrl,
+      })
+    : `<h1 style="margin:0 0 10px;color:#FFD343;font-size:22px;">Congratulations, ${safeName}!</h1>
+       <p style="margin:0 0 14px;color:#E2E8F0;">Your official <strong>${safeAward}</strong> certificate and transcript PDFs are attached.</p>`;
+
+  return `
+    ${customIntro}
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin:18px 0;background:#080F20;border:1px solid rgba(255,211,67,0.3);border-radius:14px;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#38BDF8;margin-bottom:10px;">
+            Award &amp; Verification Summary
+          </div>
+          <table width="100%" cellpadding="4" cellspacing="0" role="presentation" style="font-size:13px;color:#CBD5E1;">
+            <tr><td style="color:#94A3B8;width:42%;">Student Name</td><td style="font-weight:700;color:#FFFFFF;">${safeName}</td></tr>
+            <tr><td style="color:#94A3B8;">Award Classification</td><td style="font-weight:600;color:#F8FAFC;">${safeAward}</td></tr>
+            <tr><td style="color:#94A3B8;">Awarded Badge</td><td><span style="display:inline-block;padding:2px 10px;border-radius:999px;background:rgba(255,211,67,0.18);border:1px solid rgba(255,211,67,0.45);color:#FFD343;font-weight:800;">${safeTier}</span></td></tr>
+            <tr><td style="color:#94A3B8;">Award Points</td><td style="font-weight:700;color:#FFFFFF;">${safePoints} / ${safeMax}</td></tr>
+            <tr><td style="color:#94A3B8;">Assessment Score</td><td style="font-weight:700;color:#FFFFFF;">${safeScore}</td></tr>
+            <tr><td style="color:#94A3B8;">Certificate ID</td><td style="font-family:monospace;font-weight:700;color:#38BDF8;">${safeCode}</td></tr>
+          </table>
+          <div style="margin-top:16px;">
+            <a href="${safeUrl}" style="display:inline-block;padding:11px 20px;border-radius:10px;background:linear-gradient(90deg,#3776AB,#FFD343);color:#080F20;font-weight:800;font-size:13px;text-decoration:none;">
+              Verify Official Certificate
+            </a>
+          </div>
+          <p style="margin:12px 0 0;font-size:12px;color:#94A3B8;">
+            Verification Link: <a href="${safeUrl}" style="color:#38BDF8;word-break:break-all;">${safeUrl}</a>
+          </p>
+        </td>
+      </tr>
+    </table>
+    <p style="margin:0 0 8px;font-size:13px;color:#CBD5E1;">
+      <strong>Attached Documents:</strong> ${safeCode}-certificate.pdf &amp; ${safeCode}-transcript.pdf
+    </p>
+    <p style="margin:12px 0 0;font-size:13px;color:#CBD5E1;">
+      Stay connected with Python Mama:
+      <a href="https://www.instagram.com/_python_mama/" style="color:#38BDF8;font-weight:600;text-decoration:none;">Instagram</a>
+      &bull;
+      <a href="https://youtube.com/@python_mamaa" style="color:#FFD343;font-weight:600;text-decoration:none;">YouTube</a>
+    </p>
+  `;
+}
+
+export async function fetchResendEmailStatus(
+  providerMessageId: string,
+  currentStatus: EmailOutboxStatus = 'sent'
+): Promise<{
   status: EmailOutboxStatus;
   lastEvent: string;
   providerResponse: Record<string, unknown>;
@@ -171,7 +254,7 @@ export async function fetchResendEmailStatus(providerMessageId: string): Promise
 }> {
   if (!serverEnv.resendApiKey) {
     return {
-      status: 'disabled',
+      status: currentStatus,
       lastEvent: 'api_key_missing',
       providerResponse: { error: 'RESEND_API_KEY not configured' },
       error: 'RESEND_API_KEY not configured on backend server.',
@@ -181,11 +264,21 @@ export async function fetchResendEmailStatus(providerMessageId: string): Promise
     const resend = new Resend(serverEnv.resendApiKey);
     const { data, error } = await resend.emails.get(providerMessageId);
     if (error || !data) {
+      const errName = String((error as { name?: string } | null)?.name || '');
+      const isRestrictedKey =
+        errName === 'restricted_api_key' ||
+        /restricted to only send emails/i.test(error?.message || '');
       return {
-        status: 'failed',
-        lastEvent: 'lookup_failed',
-        providerResponse: { error: error?.message || 'Unable to fetch email status' },
-        error: error?.message || 'Unable to fetch email status from Resend.',
+        status: isRestrictedKey ? currentStatus : currentStatus,
+        lastEvent: isRestrictedKey ? 'restricted_api_key' : 'lookup_failed',
+        providerResponse: {
+          error: error?.message || 'Unable to fetch email status',
+          name: errName || 'lookup_error',
+          checkedAt: new Date().toISOString(),
+        },
+        error: isRestrictedKey
+          ? 'Current RESEND_API_KEY has Sending-Only permissions (cannot read delivery status via GET /emails/:id). Configure Resend Webhooks (RESEND_WEBHOOK_SECRET) or upgrade to a Full Access API key.'
+          : error?.message || 'Unable to fetch email status from Resend.',
       };
     }
     const lastEvent = String((data as { last_event?: string }).last_event || 'sent').toLowerCase();
@@ -211,7 +304,7 @@ export async function fetchResendEmailStatus(providerMessageId: string): Promise
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Resend lookup failed';
     return {
-      status: 'failed',
+      status: currentStatus,
       lastEvent: 'lookup_error',
       providerResponse: { error: msg },
       error: msg,
@@ -222,6 +315,7 @@ export async function fetchResendEmailStatus(providerMessageId: string): Promise
 export async function getResendConfigDiagnostics(): Promise<{
   emailEnabled: boolean;
   resendApiKeyConfigured: boolean;
+  keyScope: 'missing' | 'sending_only' | 'full_access' | 'unknown';
   webhookSecretConfigured: boolean;
   emailFrom: string;
   emailReplyTo: string;
@@ -241,14 +335,24 @@ export async function getResendConfigDiagnostics(): Promise<{
 
   let verifiedDomains: Array<{ name: string; status: string; region?: string }> = [];
   let domainCheckError: string | null = null;
+  let keyScope: 'missing' | 'sending_only' | 'full_access' | 'unknown' =
+    serverEnv.resendApiKey ? 'unknown' : 'missing';
 
   if (serverEnv.resendApiKey) {
     try {
       const resend = new Resend(serverEnv.resendApiKey);
       const { data, error } = await resend.domains.list();
       if (error) {
+        const errName = String((error as { name?: string }).name || '');
+        if (
+          errName === 'restricted_api_key' ||
+          /restricted to only send emails/i.test(error.message)
+        ) {
+          keyScope = 'sending_only';
+        }
         domainCheckError = error.message;
       } else {
+        keyScope = 'full_access';
         verifiedDomains = ((data?.data ?? []) as Array<{ name: string; status: string; region?: string }>).map(
           (d) => ({
             name: d.name,
@@ -277,7 +381,9 @@ export async function getResendConfigDiagnostics(): Promise<{
     diagnosis = 'EMAIL_ENABLED is false — outbound emails are disabled.';
   } else if (isTestingSender) {
     diagnosis =
-      'EMAIL_FROM uses Resend testing domain (resend.dev). Resend strictly blocks emails to any student except the Resend account owner until you verify your own domain at resend.com/domains and update EMAIL_FROM.';
+      'EMAIL_FROM uses Resend testing domain (onboarding@resend.dev). Resend allows sending ONLY to your Resend account owner email and strictly rejects all other student emails until you verify a custom domain at resend.com/domains and update EMAIL_FROM.';
+  } else if (keyScope === 'sending_only') {
+    diagnosis = `Configured sender ${fromEmailMatch} with a Sending-Only API key (domain list API cannot be queried with a sending-only key; ensure ${senderDomain} is verified in resend.com/domains and configure RESEND_WEBHOOK_SECRET for delivery confirmation).`;
   } else if (domainCheckError) {
     diagnosis = `Configured sender ${fromEmailMatch}, but domain verification check returned: ${domainCheckError}`;
   } else if (!senderDomainVerified) {
@@ -287,6 +393,7 @@ export async function getResendConfigDiagnostics(): Promise<{
   return {
     emailEnabled: serverEnv.emailEnabled,
     resendApiKeyConfigured: Boolean(serverEnv.resendApiKey),
+    keyScope,
     webhookSecretConfigured: Boolean(serverEnv.resendWebhookSecret),
     emailFrom: serverEnv.emailFrom,
     emailReplyTo: serverEnv.emailReplyTo,
