@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ManualCertificateIssuancePanel } from '../components/ManualCertificateIssuancePanel';
+import { ManualCertificateIssuancePanel } from '../../admin/src/components/ManualCertificateIssuancePanel';
 
 const mockAdminFetch = vi.fn();
 const mockAdminFetchBlob = vi.fn();
 const mockDownloadBlobSafely = vi.fn();
 
-vi.mock('../lib/adminApi', () => ({
+vi.mock('../../admin/src/lib/adminApi', () => ({
   adminFetch: (...args: unknown[]) => mockAdminFetch(...args),
   adminFetchBlob: (...args: unknown[]) => mockAdminFetchBlob(...args),
   downloadBlobSafely: (...args: unknown[]) => mockDownloadBlobSafely(...args),
@@ -99,6 +99,19 @@ describe('ManualCertificateIssuancePanel — Mobile & Desktop Interactive Audit'
           },
         };
       }
+      if (path === '/api/admin/certificates/PM-2026-TEST01/resend-email') {
+        expect(opts?.method).toBe('POST');
+        return {
+          certificateCode: 'PM-2026-TEST01',
+          duplicatePrevented: false,
+          message: 'Resend API rejected testing recipient: verify domain at resend.com/domains.',
+          outbox: {
+            status: 'failed',
+            lastError: 'You can only send testing emails to your own email address.',
+            providerMessageId: null,
+          },
+        };
+      }
       if (path === '/api/admin/certificates/PM-2026-TEST01/revoke') {
         issuedState = false;
         return { certificateCode: 'PM-2026-TEST01', status: 'revoked' };
@@ -183,6 +196,14 @@ describe('ManualCertificateIssuancePanel — Mobile & Desktop Interactive Audit'
         expect.anything(),
         'PM-2026-TEST01.pdf'
       );
+    });
+
+    // 7b. Resend Certificate Email surfaces real provider error cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Resend Certificate Email/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/You can only send testing emails to your own email address/i)
+      ).toBeTruthy();
     });
 
     // 8. Revoke via In-App Revoke Modal (never window.prompt)

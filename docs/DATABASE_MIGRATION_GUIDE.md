@@ -30,6 +30,11 @@ Run these two files **in order** inside your Supabase Dashboard → **SQL Editor
    - Adds `idempotency_key` unique index on `public.email_outbox` to prevent duplicate email sends.
    - Creates confidential `public.certificate_override_audit` (revoked from `anon`/`authenticated`, `SELECT` strictly `super_admin`-only via `private.v3_has_any_role`) so internal administrative reasons are never leaked publicly or to students.
 
+4. **Email Delivery Observability Migration (`005_v3_email_delivery_observability.sql`)**
+   - Path: [005_v3_email_delivery_observability.sql](file:///Users/kotanaveen/Downloads/Bio%20website/supabase/migrations/005_v3_email_delivery_observability.sql)
+   - Expands `public.email_outbox.status` check constraint to track `'queued'`, `'sent'` (accepted by provider), `'delivered'`, `'bounced'`, `'failed'`, and `'disabled'`.
+   - Adds `provider_response`, `delivered_at`, and `bounced_at` columns to `public.email_outbox` plus indexes on `provider_message_id` and `email_delivery_logs(outbox_id, created_at desc)`.
+
 ## Data API Exposure Check
 In Supabase Dashboard → **Settings** → **API** → **Exposed schemas**:
 - Verify that `private` is **not** in the exposed schemas list (default: `public`, `graphql_public`).

@@ -19,6 +19,7 @@ import type {
   CertificateTemplateRecord,
   CertificateTranscriptRecord,
   CodingEvaluationResult,
+  EmailDeliveryLogRecord,
   EmailOutboxRecord,
   EmailTemplateRecord,
   GrandTestAttemptRecord,
@@ -74,6 +75,7 @@ export class TestMemoryRepository implements PlatformRepository {
     },
   ];
   private emailOutbox: EmailOutboxRecord[] = [];
+  private emailDeliveryLogs: EmailDeliveryLogRecord[] = [];
   private mediaAssets: MediaAssetRecord[] = [];
   private announcements: AnnouncementRecord[] = [];
 
@@ -888,7 +890,57 @@ export class TestMemoryRepository implements PlatformRepository {
     return this.emailOutbox;
   }
 
-  async recordEmailWebhookEvent() {}
+  async recordEmailDeliveryLog(
+    entry: Omit<EmailDeliveryLogRecord, 'id' | 'createdAt'>
+  ): Promise<EmailDeliveryLogRecord> {
+    const rec: EmailDeliveryLogRecord = {
+      id: crypto.randomUUID(),
+      ...entry,
+      createdAt: new Date().toISOString(),
+    };
+    this.emailDeliveryLogs.unshift(rec);
+    return rec;
+  }
+
+  async listEmailDeliveryLogs(outboxId?: string): Promise<EmailDeliveryLogRecord[]> {
+    if (outboxId) {
+      return this.emailDeliveryLogs.filter((l) => l.outboxId === outboxId);
+    }
+    return this.emailDeliveryLogs.slice(0, 100);
+  }
+
+  async recordEmailWebhookEvent(
+    providerEventId: string,
+    eventType: string,
+    payload: Record<string, unknown>
+  ) {
+    const emailId = String(
+      (payload.data as { email_id?: string } | undefined)?.email_id || ''
+    );
+    const outbox = emailId
+      ? this.emailOutbox.find((e) => e.providerMessageId === emailId)
+      : undefined;
+    if (outbox) {
+      const normalized = eventType.toLowerCase();
+      if (normalized === 'email.delivered') {
+        outbox.status = 'delivered';
+        outbox.deliveredAt = new Date().toISOString();
+        outbox.lastError = null;
+      } else if (normalized === 'email.bounced' || normalized === 'email.complained') {
+        outbox.status = 'bounced';
+        outbox.bouncedAt = new Date().toISOString();
+        outbox.lastError = `Webhook reported ${eventType}`;
+      } else if (normalized === 'email.delivery_delayed') {
+        outbox.lastError = 'Delivery delayed by recipient mail server';
+      }
+      await this.recordEmailDeliveryLog({
+        outboxId: outbox.id,
+        eventType,
+        providerEventId,
+        metadata: payload,
+      });
+    }
+  }
 
   async registerMediaAsset(asset: Omit<MediaAssetRecord, 'id' | 'createdAt'>) {
     const rec: MediaAssetRecord = {

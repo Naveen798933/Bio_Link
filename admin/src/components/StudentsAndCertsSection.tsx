@@ -3,6 +3,7 @@ import {
   Ban,
   Check,
   Download,
+  Mail,
   RefreshCw,
   Search,
   X,
@@ -101,6 +102,21 @@ export function StudentsAndCertsSection({
       onToast('Role updated cleanly.');
     } catch (e) {
       onToast(e instanceof Error ? e.message : 'Failed');
+    }
+  };
+
+  const handleResendEmail = async (code: string) => {
+    try {
+      const res = await adminFetch<{ message: string; outbox?: { lastError?: string | null } }>(
+        `/api/admin/certificates/${encodeURIComponent(code)}/resend-email`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ force: false }),
+        }
+      );
+      onToast(res.outbox?.lastError ? `${res.outbox.lastError}` : res.message);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : 'Resend email failed');
     }
   };
 
@@ -265,11 +281,18 @@ export function StudentsAndCertsSection({
                       {c.status}
                     </span>
                   </td>
-                  <td className="p-3 flex items-center gap-2">
+                  <td className="p-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleResendEmail(c.certificateCode)}
+                      className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300"
+                    >
+                      <Mail className="h-3 w-3" /> Resend Email
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleReissue(c.certificateCode)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-sky-300"
+                      className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-sky-300"
                     >
                       <RefreshCw className="h-3 w-3" /> Reissue
                     </button>
@@ -277,7 +300,7 @@ export function StudentsAndCertsSection({
                       <button
                         type="button"
                         onClick={() => handleRevoke(c.certificateCode)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-rose-300"
+                        className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-rose-300"
                       >
                         <Ban className="h-3 w-3" /> Revoke
                       </button>

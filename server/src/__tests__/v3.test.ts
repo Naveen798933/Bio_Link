@@ -623,4 +623,114 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     );
     expect(targetEntry.overrideAudits.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('audits & enforces certificate email diagnostics, Resend Certificate Email retry, duplicate guard, and delivery webhook status tracking', async () => {
+    const repo = getRepository();
+    const adminHeaders = { 'x-test-user-id': 'v3-email-admin', 'x-test-roles': 'super_admin' };
+    const studentId = 'v3-email-student-1';
+
+    await repo.getOrCreateProfile(studentId, 'Rohan Verma', ['student']);
+    await repo.updateCertificateName(studentId, 'Rohan Verma');
+
+    const issueRes = await request(app)
+      .post('/api/admin/certificates/manual-issue')
+      .set(adminHeaders)
+      .send({
+        userId: studentId,
+        certificateName: 'Rohan Verma',
+        badgeTier: 'silver',
+        awardedPoints: 720,
+        assessmentApplicable: false,
+        internalAdminReason: 'Testing email retry workflow',
+        mode: 'issue',
+        sendEmail: true,
+        recipientEmail: 'rohan@example.com',
+      });
+    expect(issueRes.status).toBe(201);
+    const code: string = issueRes.body.issuance.certificateCode;
+    const originalCertId: string = issueRes.body.issuance.id;
+
+    // 1. Config status endpoint returns non-secret diagnostics
+    const cfgRes = await request(app)
+      .get('/api/admin/emails/config-status')
+      .set(adminHeaders);
+    expect(cfgRes.status).toBe(200);
+    expect(cfgRes.body).toHaveProperty('emailEnabled');
+    expect(cfgRes.body).toHaveProperty('emailFrom');
+    expect(cfgRes.body).toHaveProperty('diagnosis');
+
+    // 2. Resend Certificate Email retries delivery WITHOUT issuing a new certificate
+    const certsBefore = await repo.listV3Certificates({ userId: studentId });
+    expect(certsBefore).toHaveLength(1);
+
+    const resendRes = await request(app)
+      .post(`/api/admin/certificates/${code}/resend-email`)
+      .set(adminHeaders)
+      .send({ recipientEmail: 'rohan@example.com', force: false });
+    expect(resendRes.status).toBe(200);
+    expect(resendRes.body.certificateCode).toBe(code);
+    expect(resendRes.body.duplicatePrevented).toBe(false);
+    expect(resendRes.body.outbox.attempts).toBeGreaterThanOrEqual(2);
+
+    const certsAfter = await repo.listV3Certificates({ userId: studentId });
+    expect(certsAfter).toHaveLength(1);
+    expect(certsAfter[0].id).toBe(originalCertId);
+
+    // 3. Outbox & delivery logs reflect attempts & provider response
+    const outboxListRes = await request(app)
+      .get('/api/admin/emails/outbox')
+      .set(adminHeaders);
+    expect(outboxListRes.status).toBe(200);
+    expect(Array.isArray(outboxListRes.body.deliveryLogs)).toBe(true);
+    expect(
+      outboxListRes.body.deliveryLogs.some(
+        (l: { outboxId: string }) => l.outboxId === resendRes.body.outbox.id
+      )
+    ).toBe(true);
+
+    // 4. Duplicate prevention blocks accidental resend when already sent/delivered unless force=true
+    await repo.updateEmailOutboxStatus(resendRes.body.outbox.id, {
+      status: 'sent',
+      providerMessageId: 're_msg_webhook_123',
+      lastError: null,
+    });
+
+    const dupGuardRes = await request(app)
+      .post(`/api/admin/certificates/${code}/resend-email`)
+      .set(adminHeaders)
+      .send({ recipientEmail: 'rohan@example.com', force: false });
+    expect(dupGuardRes.status).toBe(200);
+    expect(dupGuardRes.body.duplicatePrevented).toBe(true);
+
+    // 5. Webhook updates outbox status honestly from 'sent' -> 'delivered' -> 'bounced'
+    const deliveredWh = await request(app)
+      .post('/api/webhooks/resend')
+      .send({
+        id: 'evt-delivered-1',
+        type: 'email.delivered',
+        data: { email_id: 're_msg_webhook_123' },
+      });
+    expect(deliveredWh.status).toBe(200);
+
+    const afterDelivered = (await repo.listEmailOutbox()).find(
+      (e) => e.id === resendRes.body.outbox.id
+    );
+    expect(afterDelivered?.status).toBe('delivered');
+    expect(afterDelivered?.deliveredAt).toBeTruthy();
+
+    const bouncedWh = await request(app)
+      .post('/api/webhooks/resend')
+      .send({
+        id: 'evt-bounced-1',
+        type: 'email.bounced',
+        data: { email_id: 're_msg_webhook_123' },
+      });
+    expect(bouncedWh.status).toBe(200);
+
+    const afterBounced = (await repo.listEmailOutbox()).find(
+      (e) => e.id === resendRes.body.outbox.id
+    );
+    expect(afterBounced?.status).toBe('bounced');
+    expect(afterBounced?.bouncedAt).toBeTruthy();
+  });
 });

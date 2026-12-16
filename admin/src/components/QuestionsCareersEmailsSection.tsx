@@ -15,6 +15,10 @@ export function QuestionsCareersEmailsSection({
   const [opportunities, setOpportunities] = useState<Array<Record<string, unknown>>>([]);
   const [templates, setTemplates] = useState<Array<Record<string, unknown>>>([]);
   const [outbox, setOutbox] = useState<Array<Record<string, unknown>>>([]);
+  const [deliveryLogs, setDeliveryLogs] = useState<Array<Record<string, unknown>>>([]);
+  const [emailConfig, setEmailConfig] = useState<Record<string, unknown> | null>(null);
+  const [emailBusyId, setEmailBusyId] = useState<string | null>(null);
+  const [emailActionMsg, setEmailActionMsg] = useState<string | null>(null);
   const [testEmailAddr, setTestEmailAddr] = useState('');
   const [mediaAssets, setMediaAssets] = useState<Array<Record<string, unknown>>>([]);
   const [announcements, setAnnouncements] = useState<Array<Record<string, unknown>>>([]);
@@ -35,12 +39,18 @@ export function QuestionsCareersEmailsSection({
       setCompanies(c.companies);
       setOpportunities(o.opportunities);
     } else if (tab === 'emails') {
-      const [t, o] = await Promise.all([
+      const [t, o, cfg] = await Promise.all([
         adminFetch<{ templates: Array<Record<string, unknown>> }>('/api/admin/emails/templates'),
-        adminFetch<{ outbox: Array<Record<string, unknown>> }>('/api/admin/emails/outbox'),
+        adminFetch<{
+          outbox: Array<Record<string, unknown>>;
+          deliveryLogs?: Array<Record<string, unknown>>;
+        }>('/api/admin/emails/outbox'),
+        adminFetch<Record<string, unknown>>('/api/admin/emails/config-status').catch(() => null),
       ]);
       setTemplates(t.templates);
       setOutbox(o.outbox);
+      setDeliveryLogs(o.deliveryLogs ?? []);
+      setEmailConfig(cfg);
     } else if (tab === 'media') {
       const res = await adminFetch<{ assets: Array<Record<string, unknown>> }>('/api/admin/media');
       setMediaAssets(res.assets);
@@ -169,11 +179,67 @@ export function QuestionsCareersEmailsSection({
   }
 
   if (tab === 'emails') {
+    const formatStatusLabel = (status: string) => {
+      switch (status) {
+        case 'delivered':
+          return { text: 'Confirmed Delivered', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30' };
+        case 'sent':
+          return { text: 'Accepted by Resend (Not Yet Confirmed Delivered)', cls: 'bg-sky-500/20 text-sky-200 border-sky-400/30' };
+        case 'bounced':
+          return { text: 'Bounced', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/30' };
+        case 'failed':
+          return { text: 'Failed', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/30' };
+        case 'disabled':
+          return { text: 'Disabled', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/30' };
+        default:
+          return { text: status || 'queued', cls: 'bg-white/10 text-slate-300 border-white/15' };
+      }
+    };
+
     return (
       <div className="space-y-5">
-        <h2 className="text-xl font-bold text-white">
-          Email Management (Resend Templates & Outbox)
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold text-white">
+            Email Management (Resend Templates, Outbox &amp; Delivery Logs)
+          </h2>
+          <button
+            type="button"
+            onClick={() => load().catch((e) => onToast(e.message))}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Refresh Outbox
+          </button>
+        </div>
+
+        {emailConfig && (
+          <div
+            className={`rounded-2xl border p-4 text-xs space-y-2 ${
+              emailConfig.senderDomainVerified && emailConfig.emailEnabled
+                ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-100'
+                : 'border-amber-400/40 bg-amber-500/15 text-amber-100'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-sm text-white">
+                Resend Sender &amp; Configuration Diagnostics
+              </strong>
+              <span className="rounded-full bg-black/30 px-2.5 py-0.5 font-mono text-[11px]">
+                EMAIL_ENABLED: {String(Boolean(emailConfig.emailEnabled))} • API Key:{' '}
+                {emailConfig.resendApiKeyConfigured ? 'Set' : 'Missing'}
+              </span>
+            </div>
+            <p className="text-slate-200">
+              <strong>From:</strong> {String(emailConfig.emailFrom)} •{' '}
+              <strong>Reply-To:</strong> {String(emailConfig.emailReplyTo)} •{' '}
+              <strong>Webhook Secret:</strong>{' '}
+              {emailConfig.webhookSecretConfigured ? 'Configured' : 'Not Configured'}
+            </p>
+            <p className="font-medium text-amber-200">
+              {String(emailConfig.diagnosis || '')}
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4">
           <Mail className="h-4 w-4 text-[#FFD343]" />
           <input
@@ -181,36 +247,50 @@ export function QuestionsCareersEmailsSection({
             value={testEmailAddr}
             onChange={(e) => setTestEmailAddr(e.target.value)}
             placeholder="recipient@example.com for test email"
-            className="flex-1 min-w-[220px] rounded-xl border border-white/15 bg-[#080F20] px-3 py-2 text-xs text-white"
+            className="flex-1 min-w-[220px] min-h-[42px] rounded-xl border border-white/15 bg-[#080F20] px-3 py-2 text-xs text-white"
           />
           <button
             type="button"
             onClick={async () => {
+              setEmailActionMsg(null);
               try {
-                const res = await adminFetch<{ status: string }>(
-                  '/api/admin/emails/test',
-                  {
-                    method: 'POST',
-                    body: JSON.stringify({
-                      recipientEmail: testEmailAddr,
-                      templateId: 'welcome',
-                    }),
-                  }
-                );
+                const res = await adminFetch<{
+                  status: string;
+                  lastError?: string | null;
+                  providerMessageId?: string | null;
+                }>('/api/admin/emails/test', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    recipientEmail: testEmailAddr,
+                    templateId: 'welcome',
+                  }),
+                });
                 await load();
-                onToast(`Test email status: ${res.status}`);
+                const summary = res.lastError
+                  ? `Test email ${res.status}: ${res.lastError}`
+                  : `Test email status: ${res.status}${res.providerMessageId ? ` (ID: ${res.providerMessageId})` : ''}`;
+                setEmailActionMsg(summary);
+                onToast(summary);
               } catch (e) {
-                onToast(e instanceof Error ? e.message : 'Test send failed');
+                const msg = e instanceof Error ? e.message : 'Test send failed';
+                setEmailActionMsg(msg);
+                onToast(msg);
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] px-4 py-2 text-xs font-bold text-[#080F20]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] px-4 py-2 text-xs font-bold text-[#080F20]"
           >
             <Send className="h-3.5 w-3.5" /> Send Test Email
           </button>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4">
+        {emailActionMsg && (
+          <div className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 text-xs text-sky-100">
+            {emailActionMsg}
+          </div>
+        )}
+
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-4 space-y-2 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
               Email Templates ({templates.length})
             </h3>
@@ -228,43 +308,166 @@ export function QuestionsCareersEmailsSection({
             ))}
           </div>
 
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4">
+          <div className="lg:col-span-8 space-y-2 rounded-2xl border border-white/10 bg-[#101C30]/80 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#FFD343]">
-              Outbox & Delivery Queue ({outbox.length})
+              Outbox &amp; Real Provider Responses ({outbox.length})
             </h3>
             {outbox.length === 0 ? (
               <p className="text-xs text-slate-400">No emails queued yet.</p>
             ) : (
-              outbox.map((e) => (
-                <div
-                  key={String(e.id)}
-                  className="flex items-center justify-between rounded-xl border border-white/10 bg-[#080F20] p-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-white">
-                      {String(e.recipientEmail)} — {String(e.status)}
-                    </p>
-                    <p className="truncate text-slate-400">{String(e.subject)}</p>
+              outbox.map((e) => {
+                const badge = formatStatusLabel(String(e.status));
+                const id = String(e.id);
+                const payloadObj = (e.payload ?? {}) as Record<string, unknown>;
+                const certCode = payloadObj.certificateCode
+                  ? String(payloadObj.certificateCode)
+                  : null;
+                const provResp = e.providerResponse as Record<string, unknown> | undefined;
+                return (
+                  <div
+                    key={id}
+                    className="rounded-xl border border-white/10 bg-[#080F20] p-3.5 text-xs space-y-2"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-white break-all">
+                          {String(e.recipientEmail)}
+                        </p>
+                        <p className="text-slate-300 mt-0.5">{String(e.subject)}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          Template: {String(e.templateId || 'custom')} • Attempts:{' '}
+                          {String(e.attempts ?? 0)}
+                          {certCode ? ` • Cert: ${certCode}` : ''}
+                          {e.providerMessageId
+                            ? ` • Resend ID: ${String(e.providerMessageId)}`
+                            : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${badge.cls}`}
+                      >
+                        {badge.text}
+                      </span>
+                    </div>
+
+                    {Boolean(e.lastError) && (
+                      <div className="rounded-lg border border-rose-500/40 bg-rose-500/15 p-2 text-[11px] text-rose-200">
+                        <strong>Provider Error:</strong> {String(e.lastError)}
+                      </div>
+                    )}
+
+                    {provResp && Object.keys(provResp).length > 0 && (
+                      <pre className="overflow-x-auto rounded-lg bg-black/30 p-2 font-mono text-[10px] text-slate-300">
+                        {JSON.stringify(provResp, null, 2)}
+                      </pre>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {(e.status === 'failed' ||
+                        e.status === 'disabled' ||
+                        e.status === 'bounced' ||
+                        e.status === 'queued') && (
+                        <button
+                          type="button"
+                          disabled={emailBusyId === id}
+                          onClick={async () => {
+                            setEmailBusyId(id);
+                            setEmailActionMsg(null);
+                            try {
+                              const updated = await adminFetch<{
+                                status: string;
+                                lastError?: string | null;
+                              }>(`/api/admin/emails/outbox/${id}/retry`, {
+                                method: 'POST',
+                                body: JSON.stringify({ force: false }),
+                              });
+                              await load();
+                              const msg = updated.lastError
+                                ? `Retry status (${updated.status}): ${updated.lastError}`
+                                : `Retry status: ${updated.status}`;
+                              setEmailActionMsg(msg);
+                              onToast(msg);
+                            } catch (err) {
+                              const msg = err instanceof Error ? err.message : 'Retry failed';
+                              setEmailActionMsg(msg);
+                              onToast(msg);
+                            } finally {
+                              setEmailBusyId(null);
+                            }
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#FFD343]/40 bg-[#FFD343]/15 px-3 py-1 font-semibold text-[#FFD343] disabled:opacity-60"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          {certCode ? 'Resend Certificate Email' : 'Retry'}
+                        </button>
+                      )}
+
+                      {Boolean(e.providerMessageId) && (
+                        <button
+                          type="button"
+                          disabled={emailBusyId === id}
+                          onClick={async () => {
+                            setEmailBusyId(id);
+                            try {
+                              const res = await adminFetch<{
+                                lastEvent: string;
+                                outbox: { status: string; lastError?: string | null };
+                              }>(`/api/admin/emails/outbox/${id}/sync-status`, {
+                                method: 'POST',
+                              });
+                              await load();
+                              const msg = `Resend event: ${res.lastEvent} (status: ${res.outbox.status})`;
+                              setEmailActionMsg(msg);
+                              onToast(msg);
+                            } catch (err) {
+                              onToast(err instanceof Error ? err.message : 'Status sync failed');
+                            } finally {
+                              setEmailBusyId(null);
+                            }
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/10 px-3 py-1 font-semibold text-sky-300 disabled:opacity-60"
+                        >
+                          Sync Provider Status
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  {(e.status === 'failed' || e.status === 'disabled') && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await adminFetch(`/api/admin/emails/outbox/${e.id}/retry`, {
-                          method: 'POST',
-                        });
-                        await load();
-                        onToast('Retry attempted.');
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-sky-300"
-                    >
-                      <RefreshCw className="h-3 w-3" /> Retry
-                    </button>
-                  )}
-                </div>
-              ))
+                );
+              })
             )}
           </div>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 bg-[#101C30]/80 p-4 space-y-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            Email Delivery Event Logs ({deliveryLogs.length})
+          </h3>
+          {deliveryLogs.length === 0 ? (
+            <p className="text-xs text-slate-400">
+              No delivery event logs recorded yet. Send, retry, or sync an email to inspect live provider telemetry.
+            </p>
+          ) : (
+            <div className="space-y-1.5 max-h-60 overflow-y-auto">
+              {deliveryLogs.slice(0, 30).map((log) => (
+                <div
+                  key={String(log.id)}
+                  className="rounded-lg border border-white/10 bg-[#080F20] px-3 py-2 text-[11px] flex flex-wrap justify-between gap-2"
+                >
+                  <div>
+                    <span className="font-bold text-[#38BDF8]">
+                      {String(log.eventType)}
+                    </span>{' '}
+                    <span className="text-slate-400">
+                      • Outbox: {String(log.outboxId || 'n/a')}
+                    </span>
+                  </div>
+                  <span className="text-slate-400">
+                    {new Date(String(log.createdAt)).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );

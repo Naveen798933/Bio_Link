@@ -10,9 +10,14 @@ import {
   renderCertificatePngBuffer,
   sanitizeCertificateName,
 } from '../services/certificateService.js';
-import { issueOfficialCertificateAndTranscript } from '../services/certificateIssuanceOrchestrator.js';
+import {
+  issueOfficialCertificateAndTranscript,
+  resendCertificateEmailForCode,
+} from '../services/certificateIssuanceOrchestrator.js';
 import {
   dispatchViaResend,
+  fetchResendEmailStatus,
+  getResendConfigDiagnostics,
   renderEmailTemplateString,
 } from '../services/emailService.js';
 import { COURSE_ID } from '../services/officialCourseService.js';
@@ -1099,9 +1104,67 @@ adminRouter.put('/emails/templates/:id', async (req, res, next) => {
   }
 });
 
+adminRouter.post('/certificates/:code/resend-email', async (req, res, next) => {
+  try {
+    const code = String(req.params.code);
+    const recipientEmailOverride =
+      typeof req.body?.recipientEmail === 'string' && req.body.recipientEmail.trim()
+        ? req.body.recipientEmail.trim()
+        : undefined;
+    const force = Boolean(req.body?.force);
+
+    const outcome = await resendCertificateEmailForCode({
+      certificateCode: code,
+      recipientEmailOverride,
+      force,
+    });
+
+    await getRepository().logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: outcome.duplicatePrevented
+        ? 'resend_certificate_email_skipped_duplicate'
+        : 'resend_certificate_email',
+      targetTable: 'email_outbox',
+      targetId: outcome.outbox.id,
+      changes: {
+        certificateCode: code,
+        recipientEmail: outcome.outbox.recipientEmail,
+        status: outcome.outbox.status,
+        lastError: outcome.outbox.lastError,
+        duplicatePrevented: outcome.duplicatePrevented,
+      },
+    });
+
+    res.json(outcome);
+  } catch (err) {
+    if (err instanceof Error && /not found/i.test(err.message)) {
+      next(new HttpError(404, err.message));
+      return;
+    }
+    if (err instanceof Error && /already in progress/i.test(err.message)) {
+      next(new HttpError(429, err.message));
+      return;
+    }
+    next(err);
+  }
+});
+
+adminRouter.get('/emails/config-status', async (_req, res, next) => {
+  try {
+    res.json(await getResendConfigDiagnostics());
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.get('/emails/outbox', async (_req, res, next) => {
   try {
-    res.json({ outbox: await getRepository().listEmailOutbox() });
+    const repo = getRepository();
+    const [outbox, deliveryLogs] = await Promise.all([
+      repo.listEmailOutbox(),
+      repo.listEmailDeliveryLogs(),
+    ]);
+    res.json({ outbox, deliveryLogs });
   } catch (err) {
     next(err);
   }
@@ -1114,18 +1177,99 @@ adminRouter.post('/emails/outbox/:id/retry', async (req, res, next) => {
     const entry = list.find((e) => e.id === String(req.params.id));
     if (!entry) throw new HttpError(404, 'Outbox entry not found');
 
+    const force = Boolean(req.body?.force);
+    const certCode = entry.payload?.certificateCode
+      ? String(entry.payload.certificateCode)
+      : '';
+
+    if (entry.templateId === 'certificate_issued' && certCode) {
+      const outcome = await resendCertificateEmailForCode({
+        certificateCode: certCode,
+        recipientEmailOverride: entry.recipientEmail,
+        force,
+        existingOutboxId: entry.id,
+      });
+      res.json(outcome.outbox);
+      return;
+    }
+
+    const templates = await repo.getEmailTemplates();
+    const tpl = entry.templateId
+      ? templates.find((t) => t.id === entry.templateId)
+      : undefined;
+    const htmlBody = tpl
+      ? renderEmailTemplateString(
+          tpl.htmlBody,
+          (entry.payload ?? {}) as Record<string, string | number>
+        )
+      : `<p>Notification: ${entry.subject}</p>`;
+
     const delivery = await dispatchViaResend({
       outbox: entry,
-      htmlBody: `<p>Resent notification for ${entry.subject}</p>`,
+      htmlBody,
     });
+    const nextAttempts = entry.attempts + 1;
     const updated = await repo.updateEmailOutboxStatus(entry.id, {
       status: delivery.status,
       providerMessageId: delivery.providerMessageId,
-      attempts: entry.attempts + 1,
+      providerResponse: delivery.providerResponse,
+      attempts: nextAttempts,
       lastError: delivery.error ?? null,
-      sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
+      sentAt: delivery.status === 'sent' ? new Date().toISOString() : entry.sentAt,
     });
+    await repo
+      .recordEmailDeliveryLog({
+        outboxId: updated.id,
+        eventType:
+          delivery.status === 'sent'
+            ? 'retry.accepted'
+            : `retry.${delivery.status}`,
+        providerEventId: delivery.providerMessageId,
+        metadata: { attempt: nextAttempts, ...delivery.providerResponse },
+      })
+      .catch(() => {});
     res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/emails/outbox/:id/sync-status', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const list = await repo.listEmailOutbox();
+    const entry = list.find((e) => e.id === String(req.params.id));
+    if (!entry) throw new HttpError(404, 'Outbox entry not found');
+    if (!entry.providerMessageId) {
+      throw new HttpError(
+        400,
+        'No Resend provider message ID exists for this entry because Resend never accepted it.'
+      );
+    }
+
+    const checked = await fetchResendEmailStatus(entry.providerMessageId);
+    const updated = await repo.updateEmailOutboxStatus(entry.id, {
+      status: checked.status,
+      providerResponse: checked.providerResponse,
+      lastError: checked.error ?? entry.lastError,
+      ...(checked.status === 'delivered'
+        ? { deliveredAt: new Date().toISOString(), lastError: null }
+        : {}),
+      ...(checked.status === 'bounced'
+        ? { bouncedAt: new Date().toISOString() }
+        : {}),
+    });
+
+    await repo
+      .recordEmailDeliveryLog({
+        outboxId: updated.id,
+        eventType: `sync.${checked.lastEvent}`,
+        providerEventId: entry.providerMessageId,
+        metadata: checked.providerResponse,
+      })
+      .catch(() => {});
+
+    res.json({ outbox: updated, lastEvent: checked.lastEvent });
   } catch (err) {
     next(err);
   }
@@ -1164,6 +1308,7 @@ adminRouter.post('/emails/test', async (req, res, next) => {
       payload: vars,
       status: 'queued',
       providerMessageId: null,
+      providerResponse: {},
       lastError: null,
     });
 
@@ -1171,9 +1316,21 @@ adminRouter.post('/emails/test', async (req, res, next) => {
     const final = await repo.updateEmailOutboxStatus(outbox.id, {
       status: delivery.status,
       providerMessageId: delivery.providerMessageId,
+      providerResponse: delivery.providerResponse,
       lastError: delivery.error ?? null,
       sentAt: delivery.status === 'sent' ? new Date().toISOString() : null,
     });
+    await repo
+      .recordEmailDeliveryLog({
+        outboxId: final.id,
+        eventType:
+          delivery.status === 'sent'
+            ? 'test.accepted'
+            : `test.${delivery.status}`,
+        providerEventId: delivery.providerMessageId,
+        metadata: delivery.providerResponse,
+      })
+      .catch(() => {});
     res.json(final);
   } catch (err) {
     next(err);

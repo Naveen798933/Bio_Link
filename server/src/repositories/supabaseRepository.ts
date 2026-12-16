@@ -14,6 +14,7 @@ import type {
   CertificateTemplateRecord,
   CertificateTranscriptRecord,
   CodingEvaluationResult,
+  EmailDeliveryLogRecord,
   EmailOutboxRecord,
   EmailTemplateRecord,
   GrandTestAttemptRecord,
@@ -2640,6 +2641,30 @@ export class SupabasePlatformRepository implements PlatformRepository {
     };
   }
 
+  private mapEmailOutboxRow(row: Record<string, unknown>): EmailOutboxRecord {
+    return {
+      id: String(row.id),
+      userId: row.user_id ? String(row.user_id) : null,
+      recipientEmail: String(row.recipient_email),
+      templateId: row.template_id ? String(row.template_id) : null,
+      subject: String(row.subject),
+      payload: (row.payload as Record<string, unknown>) ?? {},
+      idempotencyKey: row.idempotency_key ? String(row.idempotency_key) : null,
+      status: String(row.status) as EmailOutboxRecord['status'],
+      providerMessageId: row.provider_message_id
+        ? String(row.provider_message_id)
+        : null,
+      providerResponse:
+        (row.provider_response as Record<string, unknown> | undefined) ?? {},
+      attempts: Number(row.attempts ?? 0),
+      lastError: row.last_error ? String(row.last_error) : null,
+      createdAt: String(row.created_at),
+      sentAt: row.sent_at ? String(row.sent_at) : null,
+      deliveredAt: row.delivered_at ? String(row.delivered_at) : null,
+      bouncedAt: row.bounced_at ? String(row.bounced_at) : null,
+    };
+  }
+
   async createEmailOutbox(
     entry: Omit<EmailOutboxRecord, 'id' | 'createdAt' | 'sentAt' | 'attempts'>
   ): Promise<EmailOutboxRecord> {
@@ -2651,61 +2676,47 @@ export class SupabasePlatformRepository implements PlatformRepository {
         .eq('idempotency_key', entry.idempotencyKey)
         .maybeSingle();
       if (existing) {
-        return {
-          id: String(existing.id),
-          userId: existing.user_id ? String(existing.user_id) : null,
-          recipientEmail: String(existing.recipient_email),
-          templateId: existing.template_id ? String(existing.template_id) : null,
-          subject: String(existing.subject),
-          payload: (existing.payload as Record<string, unknown>) ?? {},
-          idempotencyKey: existing.idempotency_key
-            ? String(existing.idempotency_key)
-            : null,
-          status: String(existing.status) as EmailOutboxRecord['status'],
-          providerMessageId: existing.provider_message_id
-            ? String(existing.provider_message_id)
-            : null,
-          attempts: Number(existing.attempts),
-          lastError: existing.last_error ? String(existing.last_error) : null,
-          createdAt: String(existing.created_at),
-          sentAt: existing.sent_at ? String(existing.sent_at) : null,
-        };
+        return this.mapEmailOutboxRow(existing as Record<string, unknown>);
       }
     }
+
+    const baseInsert = {
+      user_id: entry.userId,
+      recipient_email: entry.recipientEmail,
+      template_id: entry.templateId,
+      subject: entry.subject,
+      payload: entry.payload,
+      idempotency_key: entry.idempotencyKey ?? null,
+      status: entry.status,
+      provider_message_id: entry.providerMessageId,
+      last_error: entry.lastError,
+      attempts: 1,
+      sent_at: entry.status === 'sent' ? new Date().toISOString() : null,
+    };
 
     const { data, error } = await db
       .from('email_outbox')
       .insert({
-        user_id: entry.userId,
-        recipient_email: entry.recipientEmail,
-        template_id: entry.templateId,
-        subject: entry.subject,
-        payload: entry.payload,
-        idempotency_key: entry.idempotencyKey ?? null,
-        status: entry.status,
-        provider_message_id: entry.providerMessageId,
-        last_error: entry.lastError,
-        attempts: 1,
-        sent_at: entry.status === 'sent' ? new Date().toISOString() : null,
+        ...baseInsert,
+        provider_response: entry.providerResponse ?? {},
       })
       .select()
       .single();
+
+    if (error && /provider_response/i.test(error.message)) {
+      const retry = await db
+        .from('email_outbox')
+        .insert(baseInsert)
+        .select()
+        .single();
+      if (retry.error) {
+        throw new Error(`createEmailOutbox failed: ${retry.error.message}`);
+      }
+      return this.mapEmailOutboxRow(retry.data as Record<string, unknown>);
+    }
+
     if (error) throw new Error(`createEmailOutbox failed: ${error.message}`);
-    return {
-      id: String(data.id),
-      userId: data.user_id ? String(data.user_id) : null,
-      recipientEmail: String(data.recipient_email),
-      templateId: data.template_id ? String(data.template_id) : null,
-      subject: String(data.subject),
-      payload: (data.payload as Record<string, unknown>) ?? {},
-      idempotencyKey: data.idempotency_key ? String(data.idempotency_key) : null,
-      status: String(data.status) as EmailOutboxRecord['status'],
-      providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
-      attempts: Number(data.attempts),
-      lastError: data.last_error ? String(data.last_error) : null,
-      createdAt: String(data.created_at),
-      sentAt: data.sent_at ? String(data.sent_at) : null,
-    };
+    return this.mapEmailOutboxRow(data as Record<string, unknown>);
   }
 
   async updateEmailOutboxStatus(
@@ -2713,35 +2724,60 @@ export class SupabasePlatformRepository implements PlatformRepository {
     updates: Partial<EmailOutboxRecord>
   ): Promise<EmailOutboxRecord> {
     const db = getDb();
+    const basePatch: Record<string, unknown> = {
+      ...(updates.status !== undefined ? { status: updates.status } : {}),
+      ...(updates.providerMessageId !== undefined
+        ? { provider_message_id: updates.providerMessageId }
+        : {}),
+      ...(updates.attempts !== undefined ? { attempts: updates.attempts } : {}),
+      ...(updates.lastError !== undefined ? { last_error: updates.lastError } : {}),
+      ...(updates.sentAt !== undefined ? { sent_at: updates.sentAt } : {}),
+    };
+    const extendedPatch: Record<string, unknown> = {
+      ...basePatch,
+      ...(updates.providerResponse !== undefined
+        ? { provider_response: updates.providerResponse }
+        : {}),
+      ...(updates.deliveredAt !== undefined
+        ? { delivered_at: updates.deliveredAt }
+        : {}),
+      ...(updates.bouncedAt !== undefined
+        ? { bounced_at: updates.bouncedAt }
+        : {}),
+    };
+
     const { data, error } = await db
       .from('email_outbox')
-      .update({
-        ...(updates.status !== undefined ? { status: updates.status } : {}),
-        ...(updates.providerMessageId !== undefined
-          ? { provider_message_id: updates.providerMessageId }
-          : {}),
-        ...(updates.attempts !== undefined ? { attempts: updates.attempts } : {}),
-        ...(updates.lastError !== undefined ? { last_error: updates.lastError } : {}),
-        ...(updates.sentAt !== undefined ? { sent_at: updates.sentAt } : {}),
-      })
+      .update(extendedPatch)
       .eq('id', id)
       .select()
       .single();
+
+    if (error && /(provider_response|delivered_at|bounced_at|status_check)/i.test(error.message)) {
+      // Fallback safely if migration 005 hasn't been executed on live DB yet
+      const safeStatus =
+        basePatch.status === 'delivered'
+          ? 'sent'
+          : basePatch.status === 'bounced'
+            ? 'failed'
+            : basePatch.status;
+      const retry = await db
+        .from('email_outbox')
+        .update({
+          ...basePatch,
+          ...(safeStatus !== undefined ? { status: safeStatus } : {}),
+        })
+        .eq('id', id)
+        .select()
+        .single();
+      if (retry.error) {
+        throw new Error(`updateEmailOutboxStatus failed: ${retry.error.message}`);
+      }
+      return this.mapEmailOutboxRow(retry.data as Record<string, unknown>);
+    }
+
     if (error) throw new Error(`updateEmailOutboxStatus failed: ${error.message}`);
-    return {
-      id: String(data.id),
-      userId: data.user_id ? String(data.user_id) : null,
-      recipientEmail: String(data.recipient_email),
-      templateId: data.template_id ? String(data.template_id) : null,
-      subject: String(data.subject),
-      payload: (data.payload as Record<string, unknown>) ?? {},
-      status: String(data.status) as EmailOutboxRecord['status'],
-      providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
-      attempts: Number(data.attempts),
-      lastError: data.last_error ? String(data.last_error) : null,
-      createdAt: String(data.created_at),
-      sentAt: data.sent_at ? String(data.sent_at) : null,
-    };
+    return this.mapEmailOutboxRow(data as Record<string, unknown>);
   }
 
   async listEmailOutbox(): Promise<EmailOutboxRecord[]> {
@@ -2751,19 +2787,52 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .select('*')
       .order('created_at', { ascending: false })
       .limit(100);
-    return (data ?? []).map((data) => ({
+    return (data ?? []).map((row) =>
+      this.mapEmailOutboxRow(row as Record<string, unknown>)
+    );
+  }
+
+  async recordEmailDeliveryLog(
+    entry: Omit<EmailDeliveryLogRecord, 'id' | 'createdAt'>
+  ): Promise<EmailDeliveryLogRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('email_delivery_logs')
+      .insert({
+        outbox_id: entry.outboxId,
+        event_type: entry.eventType,
+        provider_event_id: entry.providerEventId,
+        metadata: entry.metadata,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(`recordEmailDeliveryLog failed: ${error.message}`);
+    return {
       id: String(data.id),
-      userId: data.user_id ? String(data.user_id) : null,
-      recipientEmail: String(data.recipient_email),
-      templateId: data.template_id ? String(data.template_id) : null,
-      subject: String(data.subject),
-      payload: (data.payload as Record<string, unknown>) ?? {},
-      status: String(data.status) as EmailOutboxRecord['status'],
-      providerMessageId: data.provider_message_id ? String(data.provider_message_id) : null,
-      attempts: Number(data.attempts),
-      lastError: data.last_error ? String(data.last_error) : null,
+      outboxId: data.outbox_id ? String(data.outbox_id) : null,
+      eventType: String(data.event_type),
+      providerEventId: data.provider_event_id ? String(data.provider_event_id) : null,
+      metadata: (data.metadata as Record<string, unknown>) ?? {},
       createdAt: String(data.created_at),
-      sentAt: data.sent_at ? String(data.sent_at) : null,
+    };
+  }
+
+  async listEmailDeliveryLogs(outboxId?: string): Promise<EmailDeliveryLogRecord[]> {
+    const db = getDb();
+    let q = db
+      .from('email_delivery_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (outboxId) q = q.eq('outbox_id', outboxId);
+    const { data } = await q;
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      outboxId: row.outbox_id ? String(row.outbox_id) : null,
+      eventType: String(row.event_type),
+      providerEventId: row.provider_event_id ? String(row.provider_event_id) : null,
+      metadata: (row.metadata as Record<string, unknown>) ?? {},
+      createdAt: String(row.created_at),
     }));
   }
 
@@ -2783,6 +2852,51 @@ export class SupabasePlatformRepository implements PlatformRepository {
         },
         { onConflict: 'provider_event_id', ignoreDuplicates: true }
       );
+
+    const dataObj = (payload.data ?? {}) as Record<string, unknown>;
+    const providerMessageId = dataObj.email_id ? String(dataObj.email_id) : '';
+    if (!providerMessageId) return;
+
+    const { data: matchedOutbox } = await db
+      .from('email_outbox')
+      .select('id')
+      .eq('provider_message_id', providerMessageId)
+      .maybeSingle();
+
+    if (!matchedOutbox) return;
+    const outboxId = String(matchedOutbox.id);
+    const normalized = eventType.toLowerCase();
+
+    if (normalized === 'email.delivered') {
+      await this.updateEmailOutboxStatus(outboxId, {
+        status: 'delivered',
+        deliveredAt: new Date().toISOString(),
+        lastError: null,
+        providerResponse: payload,
+      });
+    } else if (normalized === 'email.bounced' || normalized === 'email.complained') {
+      const bounceMsg =
+        (dataObj.bounce as { message?: string } | undefined)?.message ||
+        `Resend webhook reported ${eventType}`;
+      await this.updateEmailOutboxStatus(outboxId, {
+        status: 'bounced',
+        bouncedAt: new Date().toISOString(),
+        lastError: bounceMsg,
+        providerResponse: payload,
+      });
+    } else if (normalized === 'email.delivery_delayed') {
+      await this.updateEmailOutboxStatus(outboxId, {
+        lastError: 'Delivery delayed by recipient mail server',
+        providerResponse: payload,
+      });
+    }
+
+    await this.recordEmailDeliveryLog({
+      outboxId,
+      eventType,
+      providerEventId,
+      metadata: payload,
+    });
   }
 
   // --------------------------------------------------------------------------

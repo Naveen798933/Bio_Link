@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   Loader2,
+  Mail,
   MailWarning,
   RefreshCw,
   Search,
@@ -105,7 +106,7 @@ export function ManualCertificateIssuancePanel({
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<
-    null | 'preview' | 'issue' | 'revoke' | 'download'
+    null | 'preview' | 'issue' | 'revoke' | 'download' | 'resend_email'
   >(null);
 
   // Mobile-visible inline banners (replacing top-only toast + blocking window.confirm/prompt)
@@ -331,6 +332,10 @@ export function ManualCertificateIssuancePanel({
           res.emailDelivery.error ||
           `Email status: ${res.emailDelivery.status}. The certificate is safely issued and downloadable, but email delivery did not complete.`;
         setEmailWarning(emailMsg);
+      } else if (res.emailDelivery?.status === 'sent' && sendEmail) {
+        setEmailWarning(
+          `Resend API accepted email for ${res.emailDelivery.recipientEmail || 'student'}. Final delivery confirmation can be checked in the Resend Emails tab.`
+        );
       } else if (res.storageWarning) {
         setEmailWarning(res.storageWarning);
       }
@@ -390,6 +395,40 @@ export function ManualCertificateIssuancePanel({
       onToast(msg);
     } finally {
       submitLockRef.current = false;
+      setBusyAction(null);
+    }
+  };
+
+  const handleResendCertificateEmail = async (force = false) => {
+    if (!selected?.activeCertificate || busyAction) return;
+    const code = selected.activeCertificate.certificateCode;
+    setBusyAction('resend_email');
+    setActionError(null);
+    setEmailWarning(null);
+    try {
+      const res = await adminFetch<{
+        certificateCode: string;
+        duplicatePrevented: boolean;
+        message: string;
+        outbox: { status: string; lastError: string | null; providerMessageId: string | null };
+      }>(`/api/admin/certificates/${encodeURIComponent(code)}/resend-email`, {
+        method: 'POST',
+        body: JSON.stringify({
+          recipientEmail: selected.email || undefined,
+          force,
+        }),
+      });
+      if (res.outbox.status === 'failed' || res.outbox.status === 'disabled' || res.outbox.status === 'bounced') {
+        setEmailWarning(res.outbox.lastError || res.message);
+      } else {
+        setEmailWarning(res.message);
+      }
+      onToast(res.message);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Resend certificate email failed';
+      setActionError(msg);
+      onToast(msg);
+    } finally {
       setBusyAction(null);
     }
   };
@@ -551,6 +590,21 @@ export function ManualCertificateIssuancePanel({
                   >
                     <Download className="h-3.5 w-3.5" />
                     Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleResendCertificateEmail(false)}
+                    className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 disabled:opacity-60"
+                  >
+                    {busyAction === 'resend_email' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Mail className="h-3.5 w-3.5" />
+                    )}
+                    {busyAction === 'resend_email'
+                      ? 'Sending Email...'
+                      : 'Resend Certificate Email'}
                   </button>
                 </div>
               )}

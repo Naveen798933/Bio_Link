@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import { Resend } from 'resend';
 import { serverEnv } from '../config/env.js';
-import type { BadgeTier, EmailOutboxRecord } from '../types/models.js';
+import type {
+  BadgeTier,
+  EmailOutboxRecord,
+  EmailOutboxStatus,
+} from '../types/models.js';
 
 export interface EmailAttachmentInput {
   filename: string;
@@ -81,13 +85,23 @@ export async function dispatchViaResend(params: {
 }): Promise<{
   status: 'sent' | 'failed' | 'disabled';
   providerMessageId: string | null;
+  providerResponse: Record<string, unknown>;
   error?: string;
 }> {
   if (!serverEnv.emailEnabled || !serverEnv.resendApiKey) {
+    const reason = !serverEnv.emailEnabled
+      ? 'EMAIL_ENABLED is not set to "true".'
+      : 'RESEND_API_KEY is missing from backend environment.';
     return {
       status: 'disabled',
       providerMessageId: null,
-      error: 'Resend email delivery is disabled or RESEND_API_KEY is not configured.',
+      providerResponse: {
+        accepted: false,
+        reason,
+        emailFrom: serverEnv.emailFrom,
+        checkedAt: new Date().toISOString(),
+      },
+      error: reason,
     };
   }
 
@@ -106,24 +120,182 @@ export async function dispatchViaResend(params: {
     });
 
     if (error || !data?.id) {
+      const errObj = error as { name?: string; message?: string; statusCode?: number } | null;
       return {
         status: 'failed',
         providerMessageId: null,
-        error: error?.message || 'Unknown Resend API error',
+        providerResponse: {
+          accepted: false,
+          emailFrom: serverEnv.emailFrom,
+          errorName: errObj?.name ?? 'resend_error',
+          statusCode: errObj?.statusCode ?? null,
+          message: errObj?.message || 'Unknown Resend API error',
+          checkedAt: new Date().toISOString(),
+        },
+        error: errObj?.message || 'Unknown Resend API error',
       };
     }
 
     return {
       status: 'sent',
       providerMessageId: data.id,
+      providerResponse: {
+        accepted: true,
+        id: data.id,
+        emailFrom: serverEnv.emailFrom,
+        note: 'Accepted by Resend API (delivery confirmation pending webhook or sync check).',
+        acceptedAt: new Date().toISOString(),
+      },
     };
   } catch (err) {
+    const message = err instanceof Error ? err.message : 'Email dispatch failed';
     return {
       status: 'failed',
       providerMessageId: null,
-      error: err instanceof Error ? err.message : 'Email dispatch failed',
+      providerResponse: {
+        accepted: false,
+        emailFrom: serverEnv.emailFrom,
+        message,
+        checkedAt: new Date().toISOString(),
+      },
+      error: message,
     };
   }
+}
+
+export async function fetchResendEmailStatus(providerMessageId: string): Promise<{
+  status: EmailOutboxStatus;
+  lastEvent: string;
+  providerResponse: Record<string, unknown>;
+  error?: string;
+}> {
+  if (!serverEnv.resendApiKey) {
+    return {
+      status: 'disabled',
+      lastEvent: 'api_key_missing',
+      providerResponse: { error: 'RESEND_API_KEY not configured' },
+      error: 'RESEND_API_KEY not configured on backend server.',
+    };
+  }
+  try {
+    const resend = new Resend(serverEnv.resendApiKey);
+    const { data, error } = await resend.emails.get(providerMessageId);
+    if (error || !data) {
+      return {
+        status: 'failed',
+        lastEvent: 'lookup_failed',
+        providerResponse: { error: error?.message || 'Unable to fetch email status' },
+        error: error?.message || 'Unable to fetch email status from Resend.',
+      };
+    }
+    const lastEvent = String((data as { last_event?: string }).last_event || 'sent').toLowerCase();
+    let status: EmailOutboxStatus = 'sent';
+    if (lastEvent === 'delivered') status = 'delivered';
+    else if (lastEvent === 'bounced' || lastEvent === 'complained' || lastEvent === 'suppressed') status = 'bounced';
+    else if (lastEvent === 'failed' || lastEvent === 'canceled') status = 'failed';
+
+    return {
+      status,
+      lastEvent,
+      providerResponse: {
+        id: data.id,
+        from: (data as { from?: string }).from ?? serverEnv.emailFrom,
+        last_event: lastEvent,
+        created_at: (data as { created_at?: string }).created_at ?? null,
+        checkedAt: new Date().toISOString(),
+      },
+      ...(status === 'bounced' || status === 'failed'
+        ? { error: `Resend reported status: ${lastEvent}` }
+        : {}),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Resend lookup failed';
+    return {
+      status: 'failed',
+      lastEvent: 'lookup_error',
+      providerResponse: { error: msg },
+      error: msg,
+    };
+  }
+}
+
+export async function getResendConfigDiagnostics(): Promise<{
+  emailEnabled: boolean;
+  resendApiKeyConfigured: boolean;
+  webhookSecretConfigured: boolean;
+  emailFrom: string;
+  emailReplyTo: string;
+  senderDomain: string | null;
+  isTestingSender: boolean;
+  verifiedDomains: Array<{ name: string; status: string; region?: string }>;
+  senderDomainVerified: boolean;
+  diagnosis: string;
+}> {
+  const fromEmailMatch =
+    serverEnv.emailFrom.match(/<([^>]+)>/)?.[1] || serverEnv.emailFrom;
+  const senderDomain = fromEmailMatch.includes('@')
+    ? fromEmailMatch.split('@')[1].trim().toLowerCase()
+    : null;
+  const isTestingSender =
+    senderDomain === 'resend.dev' || fromEmailMatch.toLowerCase().includes('resend.dev');
+
+  let verifiedDomains: Array<{ name: string; status: string; region?: string }> = [];
+  let domainCheckError: string | null = null;
+
+  if (serverEnv.resendApiKey) {
+    try {
+      const resend = new Resend(serverEnv.resendApiKey);
+      const { data, error } = await resend.domains.list();
+      if (error) {
+        domainCheckError = error.message;
+      } else {
+        verifiedDomains = ((data?.data ?? []) as Array<{ name: string; status: string; region?: string }>).map(
+          (d) => ({
+            name: d.name,
+            status: d.status,
+            region: d.region,
+          })
+        );
+      }
+    } catch (err) {
+      domainCheckError = err instanceof Error ? err.message : 'Domain check failed';
+    }
+  }
+
+  const senderDomainVerified = Boolean(
+    senderDomain &&
+      !isTestingSender &&
+      verifiedDomains.some(
+        (d) => d.name.toLowerCase() === senderDomain && d.status.toLowerCase() === 'verified'
+      )
+  );
+
+  let diagnosis = 'Ready for verified domain delivery.';
+  if (!serverEnv.resendApiKey) {
+    diagnosis = 'RESEND_API_KEY is missing from backend environment.';
+  } else if (!serverEnv.emailEnabled) {
+    diagnosis = 'EMAIL_ENABLED is false — outbound emails are disabled.';
+  } else if (isTestingSender) {
+    diagnosis =
+      'EMAIL_FROM uses Resend testing domain (resend.dev). Resend strictly blocks emails to any student except the Resend account owner until you verify your own domain at resend.com/domains and update EMAIL_FROM.';
+  } else if (domainCheckError) {
+    diagnosis = `Configured sender ${fromEmailMatch}, but domain verification check returned: ${domainCheckError}`;
+  } else if (!senderDomainVerified) {
+    diagnosis = `Sender domain "${senderDomain}" is NOT verified in Resend (${verifiedDomains.length ? `found: ${verifiedDomains.map((d) => `${d.name}=${d.status}`).join(', ')}` : 'no verified domains found'}). Verify your domain at resend.com/domains before sending to students.`;
+  }
+
+  return {
+    emailEnabled: serverEnv.emailEnabled,
+    resendApiKeyConfigured: Boolean(serverEnv.resendApiKey),
+    webhookSecretConfigured: Boolean(serverEnv.resendWebhookSecret),
+    emailFrom: serverEnv.emailFrom,
+    emailReplyTo: serverEnv.emailReplyTo,
+    senderDomain,
+    isTestingSender,
+    verifiedDomains,
+    senderDomainVerified,
+    diagnosis,
+  };
 }
 
 export function verifyResendWebhookSignature(params: {

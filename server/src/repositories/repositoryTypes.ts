@@ -7,6 +7,7 @@ import type {
   CertificateTemplateRecord,
   CertificateTranscriptRecord,
   CodingEvaluationResult,
+  EmailDeliveryLogRecord,
   EmailOutboxRecord,
   EmailTemplateRecord,
   GrandTestAttemptRecord,
@@ -291,6 +292,10 @@ export interface PlatformRepository {
     updates: Partial<EmailOutboxRecord>
   ): Promise<EmailOutboxRecord>;
   listEmailOutbox(): Promise<EmailOutboxRecord[]>;
+  recordEmailDeliveryLog(
+    entry: Omit<EmailDeliveryLogRecord, 'id' | 'createdAt'>
+  ): Promise<EmailDeliveryLogRecord>;
+  listEmailDeliveryLogs(outboxId?: string): Promise<EmailDeliveryLogRecord[]>;
   recordEmailWebhookEvent(
     providerEventId: string,
     eventType: string,

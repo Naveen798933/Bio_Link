@@ -452,6 +452,14 @@ export interface EmailTemplateRecord {
   updatedAt: string;
 }
 
+export type EmailOutboxStatus =
+  | 'queued'
+  | 'sent'
+  | 'delivered'
+  | 'bounced'
+  | 'failed'
+  | 'disabled';
+
 export interface EmailOutboxRecord {
   id: string;
   userId: string | null;
@@ -460,12 +468,24 @@ export interface EmailOutboxRecord {
   subject: string;
   payload: Record<string, unknown>;
   idempotencyKey?: string | null;
-  status: 'queued' | 'sent' | 'failed' | 'disabled';
+  status: EmailOutboxStatus;
   providerMessageId: string | null;
+  providerResponse?: Record<string, unknown>;
   attempts: number;
   lastError: string | null;
   createdAt: string;
   sentAt: string | null;
+  deliveredAt?: string | null;
+  bouncedAt?: string | null;
+}
+
+export interface EmailDeliveryLogRecord {
+  id: string;
+  outboxId: string | null;
+  eventType: string;
+  providerEventId: string | null;
+  metadata: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface MediaAssetRecord {
