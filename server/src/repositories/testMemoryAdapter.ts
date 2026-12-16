@@ -9,6 +9,7 @@ import {
   type FriendChallengeRecord,
   type RevisionConceptStat,
 } from '../data/store.js';
+import { HttpError } from '../middleware/errorHandler.js';
 import { getDefaultCertificateOverlayConfig } from '../services/certificateService.js';
 import type {
   AdminAuditLog,
@@ -717,27 +718,62 @@ export class TestMemoryRepository implements PlatformRepository {
 
   async issueV3Certificate(
     record: V3CertificateIssuance,
-    transcriptInput: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>
+    transcriptInput: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>,
+    options?: { mode?: 'issue' | 'reissue' }
   ) {
-    // Supersede any existing active certificate cleanly
-    for (const cert of this.v3Certs.values()) {
-      if (
+    const mode = options?.mode ?? 'reissue';
+    const priorActive = Array.from(this.v3Certs.values()).filter(
+      (cert) =>
         cert.userId === record.userId &&
         cert.courseId === record.courseId &&
         cert.status === 'active'
-      ) {
+    );
+
+    if (mode === 'issue' && priorActive.length > 0) {
+      throw new HttpError(
+        409,
+        `Student already has an active certificate (${priorActive[0].certificateCode}). Use Reissue or Revoke first to prevent duplicates.`
+      );
+    }
+
+    // Atomic rollback snapshot for in-memory test adapter
+    const prevSnapshots = priorActive.map((c) => ({
+      code: c.certificateCode,
+      status: c.status,
+      supersededById: c.supersededById,
+    }));
+
+    try {
+      // Step 1: Mark superseded before inserting replacement (frees active constraint without dangling FK)
+      for (const cert of priorActive) {
         cert.status = 'superseded';
+      }
+      // Step 2: Insert new certificate
+      this.v3Certs.set(record.certificateCode, record);
+      // Step 3: Link supersededById after replacement row exists
+      for (const cert of priorActive) {
         cert.supersededById = record.id;
       }
+      // Step 4: Create transcript
+      const transcript: CertificateTranscriptRecord = {
+        id: crypto.randomUUID(),
+        ...transcriptInput,
+        generatedAt: new Date().toISOString(),
+      };
+      this.transcripts.set(record.id, transcript);
+      return { issuance: record, transcript };
+    } catch (err) {
+      this.v3Certs.delete(record.certificateCode);
+      this.transcripts.delete(record.id);
+      for (const snap of prevSnapshots) {
+        const c = this.v3Certs.get(snap.code);
+        if (c) {
+          c.status = snap.status;
+          c.supersededById = snap.supersededById;
+        }
+      }
+      throw err;
     }
-    this.v3Certs.set(record.certificateCode, record);
-    const transcript: CertificateTranscriptRecord = {
-      id: crypto.randomUUID(),
-      ...transcriptInput,
-      generatedAt: new Date().toISOString(),
-    };
-    this.transcripts.set(record.id, transcript);
-    return { issuance: record, transcript };
   }
 
   async revokeV3Certificate(code: string, reason: string) {

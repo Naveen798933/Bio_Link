@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
+import { HttpError } from '../middleware/errorHandler.js';
 import { LEVELS, type CertificateRecord, type DailyChallengeRecord, type FriendChallengeRecord, type RevisionConceptStat } from '../data/store.js';
 import { getDefaultCertificateOverlayConfig } from '../services/certificateService.js';
 import type {
@@ -2188,19 +2189,134 @@ export class SupabasePlatformRepository implements PlatformRepository {
 
   async issueV3Certificate(
     record: V3CertificateIssuance,
-    transcriptInput: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>
+    transcriptInput: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>,
+    options?: { mode?: 'issue' | 'reissue' }
   ): Promise<{
     issuance: V3CertificateIssuance;
     transcript: CertificateTranscriptRecord;
   }> {
     const db = getDb();
-    // Mark any prior active cert for same user+course as superseded
-    await db
+    const mode = options?.mode ?? 'reissue';
+
+    // Primary path: Single ACID PostgreSQL transaction RPC with advisory lock
+    // (006_v3_atomic_certificate_reissue.sql)
+    const { data: rpcData, error: rpcError } = await db.rpc(
+      'v3_issue_certificate_atomic',
+      {
+        p_id: record.id,
+        p_certificate_code: record.certificateCode,
+        p_user_id: record.userId,
+        p_course_id: record.courseId,
+        p_grand_test_attempt_id: record.grandTestAttemptId,
+        p_certificate_name_snapshot: record.certificateNameSnapshot,
+        p_issuance_type: record.issuanceType ?? 'course_completion',
+        p_award_title: record.awardTitle ?? '100 Days of Python Completion',
+        p_assessment_applicable: record.assessmentApplicable ?? true,
+        p_reveal_seen_at: record.revealSeenAt ?? null,
+        p_badge_tier: record.badgeTier,
+        p_total_course_points: record.totalCoursePoints,
+        p_max_course_points: record.maxCoursePoints,
+        p_grand_test_score: record.grandTestScore,
+        p_grand_test_max: record.grandTestMax,
+        p_grand_test_percentage: record.grandTestPercentage,
+        p_template_id: record.templateId,
+        p_template_version: record.templateVersion,
+        p_png_storage_path: record.pngStoragePath ?? null,
+        p_pdf_storage_path: record.pdfStoragePath ?? null,
+        p_verification_url: record.verificationUrl,
+        p_issued_at: record.issuedAt,
+        p_daily_scores: transcriptInput.dailyScores,
+        p_section_scores: transcriptInput.sectionScores,
+        p_transcript_pdf_storage_path: transcriptInput.pdfStoragePath ?? null,
+        p_mode: mode,
+      }
+    );
+
+    if (!rpcError && rpcData) {
+      const payload = rpcData as {
+        issuance: Record<string, unknown>;
+        transcript: Record<string, unknown>;
+      };
+      return {
+        issuance: this.mapV3CertificateRow(payload.issuance),
+        transcript: {
+          id: String(payload.transcript.id),
+          issuanceId: String(payload.transcript.issuance_id),
+          userId: String(payload.transcript.user_id),
+          courseId: String(payload.transcript.course_id),
+          dailyScores:
+            (payload.transcript.daily_scores as CertificateTranscriptRecord['dailyScores']) ??
+            [],
+          sectionScores:
+            (payload.transcript.section_scores as GrandTestSectionScore[]) ?? [],
+          pdfStoragePath: payload.transcript.pdf_storage_path
+            ? String(payload.transcript.pdf_storage_path)
+            : null,
+          generatedAt: String(payload.transcript.generated_at),
+        },
+      };
+    }
+
+    if (rpcError) {
+      const isMissingRpc =
+        rpcError.code === 'PGRST202' ||
+        /Could not find the function public\.v3_issue_certificate_atomic/i.test(
+          rpcError.message
+        );
+      if (!isMissingRpc) {
+        if (
+          rpcError.code === '23505' ||
+          /ACTIVE_CERTIFICATE_EXISTS|idx_cert_issuance_one_active_per_course/i.test(
+            rpcError.message
+          )
+        ) {
+          throw new HttpError(
+            409,
+            'An active certificate already exists for this student and course. Use Reissue or Revoke first.'
+          );
+        }
+        throw new Error(`issueV3Certificate failed: ${rpcError.message}`);
+      }
+    }
+
+    // FK-safe fallback path ONLY when 006_v3_atomic_certificate_reissue.sql has not yet been applied
+    const { data: activeRows, error: activeErr } = await db
       .from('certificate_issuances')
-      .update({ status: 'superseded', superseded_by_id: record.id })
+      .select('id, certificate_code')
       .eq('user_id', record.userId)
       .eq('course_id', record.courseId)
       .eq('status', 'active');
+    if (activeErr) {
+      throw new Error(`issueV3Certificate lookup failed: ${activeErr.message}`);
+    }
+
+    const prevIds = (activeRows ?? []).map((r) => String(r.id));
+    if (mode === 'issue' && prevIds.length > 0) {
+      throw new HttpError(
+        409,
+        `Student already has an active certificate (${String(activeRows![0].certificate_code)}). Use Reissue or Revoke first.`
+      );
+    }
+
+    if (prevIds.length > 0) {
+      // Step 1: Mark superseded WITHOUT superseded_by_id first so FK is never violated
+      const { error: supErr } = await db
+        .from('certificate_issuances')
+        .update({ status: 'superseded' })
+        .in('id', prevIds);
+      if (supErr) {
+        throw new Error(`issueV3Certificate supersede step failed: ${supErr.message}`);
+      }
+    }
+
+    const restorePriorActive = async () => {
+      if (prevIds.length > 0) {
+        await db
+          .from('certificate_issuances')
+          .update({ status: 'active', superseded_by_id: null })
+          .in('id', prevIds);
+      }
+    };
 
     const { data: insData, error: insErr } = await db
       .from('certificate_issuances')
@@ -2231,7 +2347,33 @@ export class SupabasePlatformRepository implements PlatformRepository {
       })
       .select()
       .single();
-    if (insErr) throw new Error(`issueV3Certificate failed: ${insErr.message}`);
+
+    if (insErr) {
+      await restorePriorActive();
+      if (
+        insErr.code === '23505' ||
+        /idx_cert_issuance_one_active_per_course/i.test(insErr.message)
+      ) {
+        throw new HttpError(
+          409,
+          'Concurrent issuance conflict: an active certificate already exists for this course.'
+        );
+      }
+      throw new Error(`issueV3Certificate failed: ${insErr.message}`);
+    }
+
+    if (prevIds.length > 0) {
+      // Step 3: Link superseded_by_id AFTER replacement row exists
+      const { error: linkErr } = await db
+        .from('certificate_issuances')
+        .update({ superseded_by_id: record.id })
+        .in('id', prevIds);
+      if (linkErr) {
+        await db.from('certificate_issuances').delete().eq('id', record.id);
+        await restorePriorActive();
+        throw new Error(`issueV3Certificate link step failed: ${linkErr.message}`);
+      }
+    }
 
     const { data: trData, error: trErr } = await db
       .from('certificate_transcripts')
@@ -2245,7 +2387,17 @@ export class SupabasePlatformRepository implements PlatformRepository {
       })
       .select()
       .single();
-    if (trErr) throw new Error(`issueV3Certificate transcript failed: ${trErr.message}`);
+    if (trErr) {
+      if (prevIds.length > 0) {
+        await db
+          .from('certificate_issuances')
+          .update({ superseded_by_id: null })
+          .in('id', prevIds);
+      }
+      await db.from('certificate_issuances').delete().eq('id', record.id);
+      await restorePriorActive();
+      throw new Error(`issueV3Certificate transcript failed: ${trErr.message}`);
+    }
 
     return {
       issuance: this.mapV3CertificateRow(insData as Record<string, unknown>),

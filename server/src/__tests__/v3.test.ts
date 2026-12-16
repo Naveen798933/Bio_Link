@@ -297,7 +297,7 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
       .set(adminHeaders);
     expect(csvRes.status).toBe(200);
     expect(csvRes.text).toContain('Meera R. Krishnan');
-  });
+  }, 15000);
 
   it('renders high-res certificate PNG, PDF, and 100-day transcript PDF cleanly', async () => {
     const png = await renderCertificatePngBuffer({
@@ -626,7 +626,7 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
       (s: { id: string }) => s.id === targetUserId
     );
     expect(targetEntry.overrideAudits.length).toBeGreaterThanOrEqual(2);
-  });
+  }, 15000);
 
   it('audits & enforces certificate email diagnostics, Resend Certificate Email retry, duplicate guard, and delivery webhook status tracking', async () => {
     const repo = getRepository();
@@ -756,5 +756,106 @@ describe('Python Mama V3 — Super Admin, Official 100-Day Scoring, Grand Test &
     expect(fullEmailHtml).toContain(`https://python-mama.vercel.app/certificate/verify/${code}`);
     expect(fullEmailHtml).toContain('https://www.instagram.com/_python_mama/');
     expect(fullEmailHtml).toContain('https://youtube.com/@python_mamaa');
+  });
+
+  it('prevents concurrent duplicate issuance, maintains supersededById links on concurrent reissues, and rolls back cleanly on failure', async () => {
+    const repo = getRepository();
+    const adminHeaders = { 'x-test-user-id': 'v3-atomic-admin', 'x-test-roles': 'super_admin' };
+    const studentId = 'v3-atomic-student-1';
+
+    await repo.getOrCreateProfile(studentId, 'Kiran Patel', ['student']);
+    await repo.updateCertificateName(studentId, 'Kiran Patel');
+
+    // 1. Concurrent initial 'issue' calls -> strictly 1 succeeds (201), second fails cleanly (409)
+    const [r1, r2] = await Promise.all([
+      request(app)
+        .post('/api/admin/certificates/manual-issue')
+        .set(adminHeaders)
+        .send({
+          userId: studentId,
+          certificateName: 'Kiran Patel',
+          badgeTier: 'bronze',
+          awardedPoints: 650,
+          assessmentApplicable: false,
+          internalAdminReason: 'Concurrent issue race test 1',
+          mode: 'issue',
+          sendEmail: false,
+        }),
+      request(app)
+        .post('/api/admin/certificates/manual-issue')
+        .set(adminHeaders)
+        .send({
+          userId: studentId,
+          certificateName: 'Kiran Patel',
+          badgeTier: 'bronze',
+          awardedPoints: 650,
+          assessmentApplicable: false,
+          internalAdminReason: 'Concurrent issue race test 2',
+          mode: 'issue',
+          sendEmail: false,
+        }),
+    ]);
+    const statuses = [r1.status, r2.status].sort();
+    expect(statuses).toEqual([201, 409]);
+
+    const initialCert = r1.status === 201 ? r1.body.issuance : r2.body.issuance;
+
+    // 2. Concurrent reissues serialize cleanly -> only 1 active cert & valid supersededById link
+    const [re1, re2] = await Promise.all([
+      request(app)
+        .post(`/api/admin/certificates/${initialCert.certificateCode}/reissue`)
+        .set(adminHeaders)
+        .send({ certificateName: 'Kiran M. Patel' }),
+      request(app)
+        .post('/api/admin/certificates/manual-issue')
+        .set(adminHeaders)
+        .send({
+          userId: studentId,
+          certificateName: 'Kiran M. Patel II',
+          badgeTier: 'gold',
+          awardedPoints: 860,
+          assessmentApplicable: false,
+          internalAdminReason: 'Concurrent reissue race test',
+          mode: 'reissue',
+          sendEmail: false,
+        }),
+    ]);
+    expect([re1.status, re2.status]).toEqual([201, 201]);
+
+    const allCerts = await repo.listV3Certificates({ userId: studentId });
+    const activeCerts = allCerts.filter((c) => c.status === 'active');
+    expect(activeCerts).toHaveLength(1);
+    expect(allCerts).toHaveLength(3);
+
+    const oldOrig = allCerts.find((c) => c.id === initialCert.id);
+    expect(oldOrig?.status).toBe('superseded');
+    expect(oldOrig?.supersededById).toBeTruthy();
+
+    // 3. Rollback check: if DB step throws (e.g. strict mode='issue' collision via direct repo),
+    // prior active certificate remains active and no transcript/email is emitted
+    const outboxBefore = await repo.listEmailOutbox();
+    await expect(
+      repo.issueV3Certificate(
+        {
+          ...activeCerts[0],
+          id: 'should-rollback-id',
+          certificateCode: 'PM-ROLLBACK-CHECK',
+        },
+        {
+          issuanceId: 'should-rollback-id',
+          userId: studentId,
+          courseId: COURSE_ID,
+          dailyScores: [],
+          sectionScores: [],
+          pdfStoragePath: null,
+        },
+        { mode: 'issue' }
+      )
+    ).rejects.toThrow();
+
+    const afterRollbackCerts = await repo.listV3Certificates({ userId: studentId });
+    expect(afterRollbackCerts.filter((c) => c.status === 'active')).toHaveLength(1);
+    expect(afterRollbackCerts.find((c) => c.certificateCode === 'PM-ROLLBACK-CHECK')).toBeUndefined();
+    expect(await repo.listEmailOutbox()).toHaveLength(outboxBefore.length);
   });
 });

@@ -238,7 +238,8 @@ export interface PlatformRepository {
   getV3CertificateByCode(code: string): Promise<V3CertificateIssuance | null>;
   issueV3Certificate(
     record: V3CertificateIssuance,
-    transcript: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>
+    transcript: Omit<CertificateTranscriptRecord, 'id' | 'generatedAt'>,
+    options?: { mode?: 'issue' | 'reissue' }
   ): Promise<{ issuance: V3CertificateIssuance; transcript: CertificateTranscriptRecord }>;
   revokeV3Certificate(code: string, reason: string): Promise<V3CertificateIssuance | null>;
   markCertificateRevealSeen(code: string, userId: string): Promise<V3CertificateIssuance | null>;

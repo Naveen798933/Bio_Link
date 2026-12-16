@@ -52,6 +52,27 @@ export interface EmailDeliveryOutcome {
   error: string | null;
 }
 
+const issuanceLocksByUserCourse = new Map<string, Promise<unknown>>();
+
+async function withCourseIssuanceLock<T>(
+  userId: string,
+  courseId: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const key = `${userId}:${courseId}`;
+  const prev = issuanceLocksByUserCourse.get(key) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  const tracked = next
+    .catch(() => undefined)
+    .finally(() => {
+      if (issuanceLocksByUserCourse.get(key) === tracked) {
+        issuanceLocksByUserCourse.delete(key);
+      }
+    });
+  issuanceLocksByUserCourse.set(key, tracked);
+  return next;
+}
+
 export async function issueOfficialCertificateAndTranscript(params: {
   userId: string;
   courseId?: string;
@@ -68,6 +89,7 @@ export async function issueOfficialCertificateAndTranscript(params: {
   sectionScores: GrandTestSectionScore[];
   recipientEmail?: string;
   skipEmail?: boolean;
+  mode?: 'issue' | 'reissue';
 }): Promise<{
   issuance: V3CertificateIssuance;
   transcript: CertificateTranscriptRecord;
@@ -77,8 +99,22 @@ export async function issueOfficialCertificateAndTranscript(params: {
   emailDelivery: EmailDeliveryOutcome;
   storageWarning: string | null;
 }> {
-  const repo = getRepository();
   const targetCourseId = params.courseId || COURSE_ID;
+  return withCourseIssuanceLock(params.userId, targetCourseId, () =>
+    executeIssueOfficialCertificateAndTranscript({
+      ...params,
+      targetCourseId,
+    })
+  );
+}
+
+async function executeIssueOfficialCertificateAndTranscript(
+  params: Parameters<typeof issueOfficialCertificateAndTranscript>[0] & {
+    targetCourseId: string;
+  }
+) {
+  const repo = getRepository();
+  const targetCourseId = params.targetCourseId;
   const issuanceType: CertificateIssuanceType =
     params.issuanceType ?? 'course_completion';
   const awardTitle =
@@ -157,6 +193,46 @@ export async function issueOfficialCertificateAndTranscript(params: {
   const pdfStoragePath = `${params.userId}/${code}.pdf`;
   const transcriptStoragePath = `${params.userId}/${code}-transcript.pdf`;
 
+  const issuanceRecord: V3CertificateIssuance = {
+    id,
+    certificateCode: code,
+    userId: params.userId,
+    courseId: targetCourseId,
+    grandTestAttemptId: params.grandTestAttemptId,
+    certificateNameSnapshot: params.certificateName,
+    issuanceType,
+    awardTitle,
+    assessmentApplicable,
+    revealSeenAt: null,
+    badgeTier: params.badgeTier,
+    totalCoursePoints: params.totalCoursePoints,
+    maxCoursePoints: 1000,
+    grandTestScore: params.grandTestScore,
+    grandTestMax: params.grandTestMax,
+    grandTestPercentage: params.grandTestPercentage,
+    templateId: template.id,
+    templateVersion: template.activeVersion,
+    pngStoragePath,
+    pdfStoragePath,
+    verificationUrl,
+    status: 'active',
+    issuedAt,
+  };
+
+  // Atomic DB commit BEFORE any Storage uploads or Resend email queueing
+  const { issuance, transcript } = await repo.issueV3Certificate(
+    issuanceRecord,
+    {
+      issuanceId: id,
+      userId: params.userId,
+      courseId: targetCourseId,
+      dailyScores,
+      sectionScores: params.sectionScores,
+      pdfStoragePath: transcriptStoragePath,
+    },
+    { mode: params.mode ?? 'reissue' }
+  );
+
   const storageWarnings: string[] = [];
   const supabase = getSupabaseAdmin();
   if (supabase && serverEnv.nodeEnv !== 'test') {
@@ -186,44 +262,6 @@ export async function issueOfficialCertificateAndTranscript(params: {
       }
     }
   }
-
-  const issuanceRecord: V3CertificateIssuance = {
-    id,
-    certificateCode: code,
-    userId: params.userId,
-    courseId: targetCourseId,
-    grandTestAttemptId: params.grandTestAttemptId,
-    certificateNameSnapshot: params.certificateName,
-    issuanceType,
-    awardTitle,
-    assessmentApplicable,
-    revealSeenAt: null,
-    badgeTier: params.badgeTier,
-    totalCoursePoints: params.totalCoursePoints,
-    maxCoursePoints: 1000,
-    grandTestScore: params.grandTestScore,
-    grandTestMax: params.grandTestMax,
-    grandTestPercentage: params.grandTestPercentage,
-    templateId: template.id,
-    templateVersion: template.activeVersion,
-    pngStoragePath,
-    pdfStoragePath,
-    verificationUrl,
-    status: 'active',
-    issuedAt,
-  };
-
-  const { issuance, transcript } = await repo.issueV3Certificate(
-    issuanceRecord,
-    {
-      issuanceId: id,
-      userId: params.userId,
-      courseId: targetCourseId,
-      dailyScores,
-      sectionScores: params.sectionScores,
-      pdfStoragePath: transcriptStoragePath,
-    }
-  );
 
   // Send transactional email via outbox if recipient email exists & not suppressed.
   // Never fail or roll back an already-issued certificate if email delivery fails.

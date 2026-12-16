@@ -278,6 +278,7 @@ v3Router.post('/grand-test/:attemptId/submit', requireAuth, async (req, res, nex
           grandTestPercentage: result.percentage,
           sectionScores: result.sectionScores,
           recipientEmail: req.authUser?.email,
+          mode: 'issue',
         });
         issuedCertificate = outcome.issuance;
       } else {

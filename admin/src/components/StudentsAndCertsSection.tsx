@@ -58,6 +58,8 @@ export function StudentsAndCertsSection({
   const [query, setQuery] = useState('');
   const [certs, setCerts] = useState<CertRow[]>([]);
   const [corrections, setCorrections] = useState<CorrectionRow[]>([]);
+  const [busyCode, setBusyCode] = useState<string | null>(null);
+  const [sectionError, setSectionError] = useState<string | null>(null);
 
   const loadAll = async () => {
     if (mode === 'students') {
@@ -106,6 +108,9 @@ export function StudentsAndCertsSection({
   };
 
   const handleResendEmail = async (code: string) => {
+    if (busyCode) return;
+    setBusyCode(code);
+    setSectionError(null);
     try {
       const res = await adminFetch<{ message: string; outbox?: { lastError?: string | null } }>(
         `/api/admin/certificates/${encodeURIComponent(code)}/resend-email`,
@@ -116,13 +121,20 @@ export function StudentsAndCertsSection({
       );
       onToast(res.outbox?.lastError ? `${res.outbox.lastError}` : res.message);
     } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Resend email failed');
+      const msg = e instanceof Error ? e.message : 'Resend email failed';
+      setSectionError(msg);
+      onToast(msg);
+    } finally {
+      setBusyCode(null);
     }
   };
 
   const handleRevoke = async (code: string) => {
+    if (busyCode) return;
     const reason = window.prompt(`Reason to revoke ${code}:`);
     if (!reason) return;
+    setBusyCode(code);
+    setSectionError(null);
     try {
       await adminFetch(`/api/admin/certificates/${code}/revoke`, {
         method: 'POST',
@@ -131,12 +143,19 @@ export function StudentsAndCertsSection({
       await loadAll();
       onToast(`Certificate ${code} revoked.`);
     } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Revoke failed');
+      const msg = e instanceof Error ? e.message : 'Revoke failed';
+      setSectionError(msg);
+      onToast(msg);
+    } finally {
+      setBusyCode(null);
     }
   };
 
   const handleReissue = async (code: string) => {
+    if (busyCode) return;
     if (!window.confirm(`Reissue certificate ${code} with latest verified data & supersede old version?`)) return;
+    setBusyCode(code);
+    setSectionError(null);
     try {
       const res = await adminFetch<CertRow>(`/api/admin/certificates/${code}/reissue`, {
         method: 'POST',
@@ -145,7 +164,11 @@ export function StudentsAndCertsSection({
       await loadAll();
       onToast(`Reissued new certificate ${res.certificateCode}.`);
     } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Reissue failed');
+      const msg = e instanceof Error ? e.message : 'Reissue failed';
+      setSectionError(msg);
+      onToast(msg);
+    } finally {
+      setBusyCode(null);
     }
   };
 
@@ -253,6 +276,15 @@ export function StudentsAndCertsSection({
           </button>
         </div>
 
+        {sectionError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs text-rose-100"
+          >
+            {sectionError}
+          </div>
+        )}
+
         <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#101C30]/80">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/10 text-slate-400 uppercase">
@@ -284,23 +316,27 @@ export function StudentsAndCertsSection({
                   <td className="p-3 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      disabled={busyCode !== null}
                       onClick={() => handleResendEmail(c.certificateCode)}
-                      className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300"
+                      className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300 disabled:opacity-60"
                     >
                       <Mail className="h-3 w-3" /> Resend Email
                     </button>
                     <button
                       type="button"
+                      disabled={busyCode !== null}
                       onClick={() => handleReissue(c.certificateCode)}
-                      className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-sky-300"
+                      className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-sky-300 disabled:opacity-60"
                     >
-                      <RefreshCw className="h-3 w-3" /> Reissue
+                      <RefreshCw className="h-3 w-3" />{' '}
+                      {busyCode === c.certificateCode ? 'Working...' : 'Reissue'}
                     </button>
                     {c.status === 'active' && (
                       <button
                         type="button"
+                        disabled={busyCode !== null}
                         onClick={() => handleRevoke(c.certificateCode)}
-                        className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-rose-300"
+                        className="inline-flex min-h-[36px] touch-manipulation items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-rose-300 disabled:opacity-60"
                       >
                         <Ban className="h-3 w-3" /> Revoke
                       </button>

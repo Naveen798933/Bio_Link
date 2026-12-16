@@ -858,6 +858,7 @@ adminRouter.post('/certificates/manual-issue', async (req, res, next) => {
       sectionScores: [],
       recipientEmail: resolvedRecipientEmail,
       skipEmail: !body.sendEmail,
+      mode: body.mode,
     });
 
     await repo.logCertificateOverrideAudit({
@@ -997,7 +998,29 @@ adminRouter.post('/certificates/:code/reissue', async (req, res, next) => {
       grandTestMax: prev.grandTestMax,
       grandTestPercentage: prev.grandTestPercentage,
       sectionScores: prevTranscript?.sectionScores ?? [],
+      mode: 'reissue',
     });
+
+    if (prev.issuanceType === 'admin_special_award') {
+      await repo.logCertificateOverrideAudit({
+        issuanceId: outcome.issuance.id,
+        studentUserId: prev.userId,
+        adminUserId: req.authUser!.id,
+        actionType: 'reissue',
+        courseId: prev.courseId,
+        awardTitle: prev.awardTitle || 'Python Mama Special Achievement Award',
+        badgeTier: prev.badgeTier,
+        awardedPoints: prev.totalCoursePoints,
+        assessmentApplicable: prev.assessmentApplicable ?? false,
+        internalAdminReason:
+          String(req.body?.reason || '').trim() ||
+          `Reissued from ${prev.certificateCode}`,
+        changes: {
+          certificateCode: outcome.issuance.certificateCode,
+          supersededCode: prev.certificateCode,
+        },
+      });
+    }
 
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
@@ -1007,9 +1030,13 @@ adminRouter.post('/certificates/:code/reissue', async (req, res, next) => {
       changes: {
         supersededCode: prev.certificateCode,
         newName: requestedName.sanitized,
+        emailStatus: outcome.emailDelivery.status,
       },
     });
-    res.status(201).json(outcome.issuance);
+    res.status(201).json({
+      ...outcome.issuance,
+      emailDelivery: outcome.emailDelivery,
+    });
   } catch (err) {
     next(err);
   }
@@ -1028,8 +1055,39 @@ adminRouter.post('/correction-requests/:id/review', async (req, res, next) => {
     const decision = req.body?.decision === 'approved' ? 'approved' : 'rejected';
     const adminNotes = String(req.body?.adminNotes || '');
     const repo = getRepository();
+    const requestId = String(req.params.id);
+    const existingList = await repo.listCorrectionRequests();
+    const existingReq = existingList.find((r) => r.id === requestId);
+    if (!existingReq) {
+      throw new HttpError(404, 'Correction request not found');
+    }
+
+    if (decision === 'approved' && existingReq.issuanceId) {
+      const all = await repo.listV3Certificates({ userId: existingReq.userId });
+      const target = all.find((c) => c.id === existingReq.issuanceId);
+      if (target && target.status === 'active') {
+        const prevTranscript = await repo.getTranscriptByIssuanceId(target.id);
+        await issueOfficialCertificateAndTranscript({
+          userId: target.userId,
+          courseId: target.courseId,
+          grandTestAttemptId: target.grandTestAttemptId,
+          certificateName: existingReq.requestedName,
+          badgeTier: target.badgeTier,
+          totalCoursePoints: target.totalCoursePoints,
+          grandTestScore: target.grandTestScore,
+          grandTestMax: target.grandTestMax,
+          grandTestPercentage: target.grandTestPercentage,
+          sectionScores: prevTranscript?.sectionScores ?? [],
+          issuanceType: target.issuanceType,
+          awardTitle: target.awardTitle,
+          assessmentApplicable: target.assessmentApplicable,
+          mode: 'reissue',
+        });
+      }
+    }
+
     const reviewed = await repo.reviewCorrectionRequest(
-      String(req.params.id),
+      requestId,
       decision,
       adminNotes,
       req.authUser!.id
@@ -1037,28 +1095,6 @@ adminRouter.post('/correction-requests/:id/review', async (req, res, next) => {
 
     if (decision === 'approved') {
       await repo.updateCertificateName(reviewed.userId, reviewed.requestedName);
-      if (reviewed.issuanceId) {
-        const all = await repo.listV3Certificates({ userId: reviewed.userId });
-        const target = all.find((c) => c.id === reviewed.issuanceId);
-        if (target && target.status === 'active') {
-          const prevTranscript = await repo.getTranscriptByIssuanceId(target.id);
-          await issueOfficialCertificateAndTranscript({
-            userId: target.userId,
-            courseId: target.courseId,
-            grandTestAttemptId: target.grandTestAttemptId,
-            certificateName: reviewed.requestedName,
-            badgeTier: target.badgeTier,
-            totalCoursePoints: target.totalCoursePoints,
-            grandTestScore: target.grandTestScore,
-            grandTestMax: target.grandTestMax,
-            grandTestPercentage: target.grandTestPercentage,
-            sectionScores: prevTranscript?.sectionScores ?? [],
-            issuanceType: target.issuanceType,
-            awardTitle: target.awardTitle,
-            assessmentApplicable: target.assessmentApplicable,
-          });
-        }
-      }
     }
 
     await repo.logAdminAction({

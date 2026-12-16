@@ -35,6 +35,11 @@ Run these two files **in order** inside your Supabase Dashboard → **SQL Editor
    - Expands `public.email_outbox.status` check constraint to track `'queued'`, `'sent'` (accepted by provider), `'delivered'`, `'bounced'`, `'failed'`, and `'disabled'`.
    - Adds `provider_response`, `delivered_at`, and `bounced_at` columns to `public.email_outbox` plus indexes on `provider_message_id` and `email_delivery_logs(outbox_id, created_at desc)`.
 
+5. **Atomic Certificate Issuance & Reissue RPC (`006_v3_atomic_certificate_reissue.sql`)**
+   - Path: [006_v3_atomic_certificate_reissue.sql](file:///Users/kotanaveen/Downloads/Bio%20website/supabase/migrations/006_v3_atomic_certificate_reissue.sql)
+   - Adds `public.v3_issue_certificate_atomic(...)` PL/pgSQL transaction function (`SECURITY DEFINER`, `SET search_path = ''`) using `pg_advisory_xact_lock` + `FOR UPDATE` row locking to supersede prior active certificates, insert the replacement certificate, link `superseded_by_id` after the replacement row exists, and insert the transcript atomically.
+   - Revokes execute from `public, anon, authenticated` and grants strictly to `service_role`.
+
 ## Data API Exposure Check
 In Supabase Dashboard → **Settings** → **API** → **Exposed schemas**:
 - Verify that `private` is **not** in the exposed schemas list (default: `public`, `graphql_public`).
