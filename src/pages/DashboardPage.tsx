@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
   BookOpen,
+  CheckCircle2,
   Download,
   Flame,
   History,
+  KeyRound,
   LogOut,
   Settings,
+  ShieldCheck,
   Sparkles,
   Swords,
   Trophy,
@@ -26,6 +29,10 @@ import {
   isBackendApiConfigured,
 } from '../services/apiClient';
 import { useAuthStore } from '../stores/useAuthStore';
+import {
+  hasEmailPasswordIdentity,
+  hasGoogleIdentity,
+} from '../utils/authHelpers';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { useSavedJobs } from '../hooks/useSavedItems';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -70,6 +77,23 @@ interface DashboardPayload {
   }>;
 }
 
+interface V3WalletPayload {
+  certificateName: string | null;
+  certificateNameConfirmedAt: string | null;
+  activeCertificate: {
+    id: string;
+    certificateCode: string;
+    certificateNameSnapshot: string;
+    badgeTier: 'bronze' | 'silver' | 'gold' | 'platinum';
+    totalCoursePoints: number;
+    maxCoursePoints: number;
+    grandTestScore: number;
+    grandTestMax: number;
+    grandTestPercentage: number;
+    issuedAt: string;
+  } | null;
+}
+
 export function DashboardPage() {
   usePageMeta('Student Dashboard — Python Mama');
   const { pathname } = useLocation();
@@ -77,6 +101,11 @@ export function DashboardPage() {
   const {
     user,
     signOut,
+    setWebsitePassword,
+    changePassword,
+    loading: authLoading,
+    error: authError,
+    clearError,
     mascotEnabled,
     setMascotEnabled,
     explanationLang,
@@ -97,40 +126,34 @@ export function DashboardPage() {
       unlocked: boolean;
     }>
   >([]);
-interface V3WalletPayload {
-  certificateName: string | null;
-  certificateNameConfirmedAt: string | null;
-  activeCertificate: {
-    id: string;
-    certificateCode: string;
-    certificateNameSnapshot: string;
-    badgeTier: 'bronze' | 'silver' | 'gold' | 'platinum';
-    totalCoursePoints: number;
-    maxCoursePoints: number;
-    grandTestScore: number;
-    grandTestMax: number;
-    grandTestPercentage: number;
-    issuedAt: string;
-  } | null;
-}
-
   const [wallet, setWallet] = useState<V3WalletPayload | null>(null);
   const [certName, setCertName] = useState('');
   const [certConfirmedCheck, setCertConfirmedCheck] = useState(false);
   const [correctionReason, setCorrectionReason] = useState('');
   const [certStatusMsg, setCertStatusMsg] = useState<string | null>(null);
 
-  const loadV3Wallet = () => {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [pwLocalError, setPwLocalError] = useState<string | null>(null);
+  const [pwSuccessMsg, setPwSuccessMsg] = useState<string | null>(null);
+
+  const loadV3Wallet = useCallback(() => {
     if (!user || !isBackendApiConfigured()) return;
     apiRequest<V3WalletPayload>('/api/v3/certificates/me')
       .then((res) => {
         setWallet(res);
-        if (res.certificateName && !certName) {
-          setCertName(res.certificateName);
+        const fallbackMetaName = user.user_metadata?.certificate_name as
+          | string
+          | undefined;
+        if (res.certificateName) {
+          setCertName((prev) => prev || res.certificateName!);
+        } else if (fallbackMetaName) {
+          setCertName((prev) => prev || fallbackMetaName);
         }
       })
       .catch(() => {});
-  };
+  }, [user]);
 
   useEffect(() => {
     if (!user || !isBackendApiConfigured()) return;
@@ -149,7 +172,35 @@ interface V3WalletPayload {
       .then((res) => setBadges(res.badges))
       .catch(() => {});
     loadV3Wallet();
-  }, [user]);
+  }, [user, loadV3Wallet]);
+
+  const handlePasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    clearError();
+    setPwLocalError(null);
+    setPwSuccessMsg(null);
+
+    if (newPassword !== confirmNewPassword) {
+      setPwLocalError('New passwords do not match.');
+      return;
+    }
+
+    const emailLinked = hasEmailPasswordIdentity(user);
+    const ok = emailLinked
+      ? await changePassword(currentPassword, newPassword)
+      : await setWebsitePassword(newPassword);
+
+    if (ok) {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPwSuccessMsg(
+        emailLinked
+          ? 'Your password was updated successfully.'
+          : 'Website password set! You can now sign in with email & password or Google on any device with your exact same account.'
+      );
+    }
+  };
 
   const handleConfirmCertName = async () => {
     if (!certName.trim() || !certConfirmedCheck) {
@@ -571,6 +622,114 @@ interface V3WalletPayload {
           )}
         </div>
       </section>
+
+      {/* Account Security & Cross-Device Password Management */}
+      {user && (
+        <section className="rounded-3xl border border-white/10 bg-[#101C30]/80 p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
+                <KeyRound className="h-4 w-4 text-[#FFD343]" />
+                {hasEmailPasswordIdentity(user)
+                  ? 'Account Security — Change Password'
+                  : 'Set Website Password (Google Sign-In Linked)'}
+              </h2>
+              <p className="mt-1 text-xs text-slate-300">
+                {hasEmailPasswordIdentity(user)
+                  ? `Signed in as ${user.email}. Update your password without changing your certificates or course points.`
+                  : `You signed in via Google (${user.email}). Set a password to also log in with Email & Password across devices while preserving the exact same Account UUID, XP, notes, and certificates.`}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              {hasGoogleIdentity(user) && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-200">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Google Linked
+                </span>
+              )}
+              {hasEmailPasswordIdentity(user) && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#38BDF8]/35 bg-[#38BDF8]/15 px-3 py-1 font-semibold text-[#38BDF8]">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Password Enabled
+                </span>
+              )}
+            </div>
+          </div>
+
+          {(pwLocalError || authError) && (
+            <div className="rounded-2xl border border-rose-400/40 bg-rose-500/15 p-3 text-xs text-rose-200">
+              {pwLocalError || authError}
+            </div>
+          )}
+
+          {pwSuccessMsg && (
+            <div className="rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-xs text-emerald-200">
+              {pwSuccessMsg}
+            </div>
+          )}
+
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="grid gap-3 sm:grid-cols-3 items-end"
+          >
+            {hasEmailPasswordIdentity(user) && (
+              <label className="block text-xs text-slate-300">
+                Current Password
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Current password"
+                  className="mt-1 w-full rounded-full border border-white/15 bg-[#080F20] px-4 py-2 text-xs text-white focus:border-[#38BDF8] focus:outline-none"
+                />
+              </label>
+            )}
+            <label className="block text-xs text-slate-300">
+              New Password (8+ chars, letters &amp; numbers)
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="New password"
+                className="mt-1 w-full rounded-full border border-white/15 bg-[#080F20] px-4 py-2 text-xs text-white focus:border-[#38BDF8] focus:outline-none"
+              />
+            </label>
+            <label className="block text-xs text-slate-300">
+              Confirm New Password
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                placeholder="Confirm password"
+                className="mt-1 w-full rounded-full border border-white/15 bg-[#080F20] px-4 py-2 text-xs text-white focus:border-[#38BDF8] focus:outline-none"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="inline-flex items-center gap-2 rounded-full pm-btn-yellow px-5 py-2 text-xs font-bold disabled:opacity-60"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {authLoading
+                  ? 'Saving...'
+                  : hasEmailPasswordIdentity(user)
+                    ? 'Change Password'
+                    : 'Set Website Password'}
+              </button>
+              <Link
+                to="/reset-password"
+                className="text-xs text-[#38BDF8] hover:underline"
+              >
+                Forgot / Reset via Email
+              </Link>
+            </div>
+          </form>
+        </section>
+      )}
 
       {/* Preferences & Quick Links */}
       <section className="rounded-3xl border border-white/10 bg-[#101C30]/75 p-5 flex flex-wrap items-center justify-between gap-4">

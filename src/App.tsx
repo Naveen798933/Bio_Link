@@ -4,6 +4,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Analytics } from '@vercel/analytics/react';
@@ -78,6 +79,11 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage }))
 );
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({
+    default: m.ResetPasswordPage,
+  }))
+);
 const SavedPage = lazy(() =>
   import('./pages/SavedPage').then((m) => ({ default: m.SavedPage }))
 );
@@ -107,12 +113,20 @@ function ScrollToTop() {
 
 function AppRouter() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
   const initAuth = useAuthStore((s) => s.init);
+  const passwordRecoveryActive = useAuthStore((s) => s.passwordRecoveryActive);
 
   useEffect(() => {
     initAuth();
   }, [initAuth]);
+
+  useEffect(() => {
+    if (passwordRecoveryActive && pathname !== '/reset-password') {
+      navigate('/reset-password', { replace: true });
+    }
+  }, [passwordRecoveryActive, pathname, navigate]);
 
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     if (!siteConfig.intro.enabled || reducedMotion) return false;
@@ -162,6 +176,7 @@ function AppRouter() {
 
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               <Route path="/dashboard/*" element={<DashboardPage />} />
               <Route path="/profile" element={<DashboardPage />} />

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, LogIn, Mail } from 'lucide-react';
+import { KeyRound, LogIn, Mail, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { isSupabaseConfigured } from '../services/supabaseClient';
@@ -13,6 +13,7 @@ export function LoginPage() {
     signInWithEmail,
     signInWithGoogle,
     sendPasswordReset,
+    resendVerificationEmail,
     loading,
     error,
     clearError,
@@ -21,19 +22,44 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [resetSent, setResetSent] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     clearError();
+    setLocalError(null);
+    setResendMessage(null);
     const ok = await signInWithEmail(email, password);
     if (ok) navigate('/dashboard');
   };
 
   const handleReset = async () => {
-    if (!email) return;
+    clearError();
+    setLocalError(null);
+    if (!email.trim()) {
+      setLocalError('Enter your account email above first so we can send your reset link.');
+      return;
+    }
     const ok = await sendPasswordReset(email);
     if (ok) setResetSent(true);
   };
+
+  const handleResendConfirmation = async () => {
+    if (!email.trim()) {
+      setLocalError('Enter your account email above to resend verification.');
+      return;
+    }
+    setResendMessage(null);
+    const ok = await resendVerificationEmail(email);
+    if (ok) {
+      setResendMessage(
+        'If this email awaits verification, a fresh confirmation link has been sent.'
+      );
+    }
+  };
+
+  const needsVerification = Boolean(error && /not verified|not confirmed/i.test(error));
 
   return (
     <div className="mx-auto max-w-md py-6">
@@ -56,21 +82,37 @@ export function LoginPage() {
           </div>
         )}
 
-        {error && (
-          <div className="mt-4 rounded-2xl border border-rose-400/40 bg-rose-500/15 p-3 text-xs text-rose-200">
-            {error}
+        {(error || localError) && (
+          <div className="mt-4 space-y-2 rounded-2xl border border-rose-400/40 bg-rose-500/15 p-3 text-xs text-rose-200">
+            <p>{localError || error}</p>
+            {needsVerification && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleResendConfirmation}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold text-[#FFD343] hover:bg-white/20"
+              >
+                <RefreshCw className="h-3 w-3" /> Resend Confirmation Email
+              </button>
+            )}
+          </div>
+        )}
+
+        {resendMessage && (
+          <div className="mt-4 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-xs text-emerald-200">
+            {resendMessage}
           </div>
         )}
 
         {resetSent && (
           <div className="mt-4 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 p-3 text-xs text-emerald-200">
-            Password reset link sent to {email}.
+            If an account exists for {email}, a password reset link has been sent. Please check your inbox and spam folder.
           </div>
         )}
 
         <button
           type="button"
-          onClick={() => signInWithGoogle()}
+          onClick={() => signInWithGoogle('/dashboard')}
           disabled={loading}
           className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-white/10"
         >
@@ -118,11 +160,14 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between text-xs">
+            <Link to="/reset-password" className="text-slate-400 hover:text-white">
+              Reset password page
+            </Link>
             <button
               type="button"
               onClick={handleReset}
-              className="text-xs text-[#38BDF8] hover:underline"
+              className="text-[#38BDF8] hover:underline"
             >
               Forgot password?
             </button>
