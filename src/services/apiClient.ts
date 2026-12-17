@@ -62,7 +62,8 @@ async function fetchWithTimeout(
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS
 ): Promise<T> {
   if (!API_BASE) {
     throw new ApiError(
@@ -92,7 +93,7 @@ export async function apiRequest<T>(
       const response = await fetchWithTimeout(`${API_BASE}${path}`, {
         ...options,
         headers,
-      });
+      }, timeoutMs);
 
       if (
         isIdempotent &&
@@ -124,7 +125,7 @@ export async function apiRequest<T>(
               ...headers,
               'x-turnstile-token': turnstileToken,
             },
-          });
+          }, timeoutMs);
           const replayPayload = await replayRes.json().catch(() => ({}));
           if (replayRes.ok) {
             return replayPayload as T;
