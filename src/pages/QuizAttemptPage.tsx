@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { QuizWrites } from '../utils/quizWrites';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -32,11 +33,18 @@ export function QuizAttemptPage() {
 
   const [attempt, setAttempt] = useState<AttemptResponse | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const promptRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (attempt) promptRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [attempt, currentIndex]);
   const [answers, setAnswers] = useState<Record<string, SavedQuizAnswer>>({});
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [tabWarningCount, setTabWarningCount] = useState(0);
   const [showTabWarning, setShowTabWarning] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const writes = useMemo(() => new QuizWrites(), [attemptId]);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const locked = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -75,8 +83,18 @@ export function QuizAttemptPage() {
   }, [attemptId, guestSessionId, navigate]);
 
   const handleSubmitFinal = useCallback(async () => {
-    if (!attemptId || submitting) return;
+    if (!attemptId || locked.current) return;
+    locked.current = true;
     setSubmitting(true);
+    try {
+      await writes.flush();
+    } catch {
+      locked.current = false;
+      setSubmitting(false);
+      setShowConfirmModal(false);
+      setSaveState('failed');
+      return;
+    }
     try {
       await apiRequest(`/api/quizzes/attempt/${attemptId}/submit`, {
         method: 'POST',
@@ -87,9 +105,10 @@ export function QuizAttemptPage() {
       setLoadError(
         err instanceof Error ? err.message : 'Failed to submit quiz.'
       );
+      locked.current = false;
       setSubmitting(false);
     }
-  }, [attemptId, guestSessionId, navigate, submitting]);
+  }, [attemptId, guestSessionId, navigate, writes]);
 
   // Server-controlled timer countdown & auto-submit on expiry
   useEffect(() => {
@@ -109,27 +128,28 @@ export function QuizAttemptPage() {
     if (!attempt) return;
     const currentQ = attempt.questions[currentIndex];
     const onVisChange = () => {
-      if (document.hidden && attemptId && currentQ) {
+      if (document.hidden && attemptId && currentQ && !locked.current) {
         setTabWarningCount((c) => c + 1);
         setShowTabWarning(true);
-        apiRequest(`/api/quizzes/attempt/${attemptId}/answer`, {
+        writes.enqueue(currentQ.attemptQuestionId, () => apiRequest(`/api/quizzes/attempt/${attemptId}/answer`, {
           method: 'PATCH',
           body: JSON.stringify({
             attemptQuestionId: currentQ.attemptQuestionId,
             tabSwitchIncrement: true,
             guestSessionId: guestSessionId ?? undefined,
           }),
-        }).catch(() => {});
+        }), true).catch(() => setSaveState('failed'));
       }
     };
     document.addEventListener('visibilitychange', onVisChange);
     return () => document.removeEventListener('visibilitychange', onVisChange);
-  }, [attempt, attemptId, currentIndex, guestSessionId]);
+  }, [attempt, attemptId, currentIndex, guestSessionId, writes]);
 
   const persistAnswer = async (
     attemptQuestionId: string,
     patch: Partial<SavedQuizAnswer>
   ) => {
+    if (locked.current) return;
     const nextEntry: SavedQuizAnswer = {
       attemptQuestionId,
       selectedOptionIds:
@@ -148,7 +168,8 @@ export function QuizAttemptPage() {
     setAnswers((prev) => ({ ...prev, [attemptQuestionId]: nextEntry }));
 
     if (!attemptId) return;
-    await apiRequest(`/api/quizzes/attempt/${attemptId}/answer`, {
+    setSaveState('saving');
+    await writes.enqueue(attemptQuestionId, () => apiRequest(`/api/quizzes/attempt/${attemptId}/answer`, {
       method: 'PATCH',
       body: JSON.stringify({
         attemptQuestionId,
@@ -159,7 +180,7 @@ export function QuizAttemptPage() {
         markedForReview: nextEntry.markedForReview,
         guestSessionId: guestSessionId ?? undefined,
       }),
-    }).catch(() => {});
+    })).then(() => setSaveState('saved'), () => setSaveState('failed'));
   };
 
   if (loadError) {
@@ -308,6 +329,16 @@ export function QuizAttemptPage() {
         </div>
       </div>
 
+      <div role="status" className="text-xs text-slate-300">
+        {saveState === 'saving' && 'Saving…'}
+        {saveState === 'saved' && 'Saved'}
+        {saveState === 'failed' && (
+          <button type="button" className="text-amber-200 underline" onClick={() => {
+            setSaveState('saving');
+            writes.flush().then(() => setSaveState('saved'), () => setSaveState('failed'));
+          }}>Save failed. Stay on this page and retry saving before submitting.</button>
+        )}
+      </div>
       {/* Transparent Tab-Switch Notice */}
       {showTabWarning && (
         <div className="relative z-10 flex items-center justify-between gap-2 rounded-2xl border border-[#FFD343]/40 bg-[#FFD343]/10 px-4 py-2.5 text-xs text-amber-100">
@@ -328,6 +359,7 @@ export function QuizAttemptPage() {
 
       {/* Question Card (Anti-copy deterrents ONLY inside active question container) */}
       <div
+        inert={submitting || undefined}
         onCopy={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
         className="relative z-10 select-none rounded-3xl border border-white/10 bg-[#101C30]/85 p-5 sm:p-7 backdrop-blur-xl space-y-5"
@@ -363,7 +395,7 @@ export function QuizAttemptPage() {
           </button>
         </div>
 
-        <h2 className="font-display text-base sm:text-xl font-bold leading-relaxed text-white whitespace-pre-line">
+        <h2 ref={promptRef} className="scroll-mt-28 break-words whitespace-pre-wrap text-base font-bold leading-relaxed text-white sm:text-xl">
           {question.questionText}
         </h2>
 
@@ -525,13 +557,19 @@ export function QuizAttemptPage() {
                 <span className="font-semibold text-[#FFD343]">
                   Sample Test Case:
                 </span>
-                <p className="mt-1 font-mono text-slate-300">
-                  Stdin: {question.sampleTestCases[0].stdin || '(none)'} |
-                  Expected: {question.sampleTestCases[0].expectedOutput}
-                </p>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <div>Input (keep the line breaks)
+                    <pre className="mt-1 overflow-auto text-sky-200">{question.sampleTestCases[0].stdin || '(none)'}</pre>
+                  </div>
+                  <div>Expected output
+                    <pre className="mt-1 overflow-auto text-emerald-200">{question.sampleTestCases[0].expectedOutput}</pre>
+                  </div>
+                </div>
               </div>
             )}
             <PythonCodeEditor
+              key={question.attemptQuestionId}
+              initialStdin={question.sampleTestCases?.[0]?.stdin}
               initialCode={question.starterCode ?? ''}
               immutablePrefix={question.immutablePrefix}
               value={saved?.submittedCode ?? question.starterCode ?? ''}

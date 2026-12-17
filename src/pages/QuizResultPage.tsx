@@ -368,6 +368,9 @@ export function QuizResultPage() {
                 {item.questionText}
               </h3>
 
+              {item.codingFeedback && (
+                <p className="text-sm text-amber-200">{item.codingFeedback}</p>
+              )}
               {item.codeSnippet && (
                 <pre className="overflow-x-auto rounded-2xl bg-[#080F20] p-3 font-mono text-xs text-sky-200">
                   <code>{item.codeSnippet}</code>
@@ -379,7 +382,7 @@ export function QuizResultPage() {
                   <span className="block text-[10px] uppercase tracking-wider text-slate-400">
                     Your Answer
                   </span>
-                  <span className="mt-1 block font-mono text-white">
+                  <span className="mt-1 block whitespace-pre-wrap break-words font-mono text-white">
                     {item.studentAnswer.textAnswer ||
                       item.studentAnswer.submittedCode ||
                       (item.studentAnswer.selectedOptionIds?.length
@@ -399,7 +402,7 @@ export function QuizResultPage() {
                   <span className="block text-[10px] uppercase tracking-wider text-emerald-400">
                     Correct Answer
                   </span>
-                  <span className="mt-1 block font-mono text-emerald-200">
+                  <span className="mt-1 block whitespace-pre-wrap break-words font-mono text-emerald-200">
                     {item.correctAnswer.acceptedTextAnswers?.join(' / ') ||
                       item.correctAnswer.referenceSolution ||
                       item.correctAnswer.correctOptionIds
