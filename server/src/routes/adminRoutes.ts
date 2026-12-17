@@ -22,7 +22,13 @@ import {
   renderEmailTemplateString,
 } from '../services/emailService.js';
 import { COURSE_ID } from '../services/officialCourseService.js';
-import { adminCreateQuestionSchema } from '../validators/schemas.js';
+import {
+  adminAnnouncementSchema,
+  adminCompanySchema,
+  adminCreateQuestionSchema,
+  adminOpportunitySchema,
+} from '../validators/schemas.js';
+import { slugify } from '../services/cmsMappers.js';
 import type {
   BadgeTier,
   CertificateOverlayConfig,
@@ -47,12 +53,13 @@ adminRouter.get('/session', (req, res) => {
   });
 });
 
-adminRouter.get('/overview', async (_req, res, next) => {
+adminRouter.get('/overview', async (req, res, next) => {
   try {
     const repo = getRepository();
+    const days = req.query.days ? Number(req.query.days) : 14;
     const [baseOverview, v3Certs, correctionRequests, outbox] =
       await Promise.all([
-        repo.getAdminOverview(),
+        repo.getAdminOverview(Number.isFinite(days) ? days : 14),
         repo.listV3Certificates(),
         repo.listCorrectionRequests(),
         repo.listEmailOutbox(),
@@ -74,7 +81,7 @@ adminRouter.get('/overview', async (_req, res, next) => {
 // Curriculum, Notes CMS & Media Assets
 // ============================================================================
 
-adminRouter.get('/roadmap', async (_req, res, next) => {
+adminRouter.get(['/roadmap', '/notes/catalog'], async (_req, res, next) => {
   try {
     const notes = await getRepository().getNotesCatalog(true);
     res.json({ notes });
@@ -127,8 +134,20 @@ adminRouter.put('/notes/:day', async (req, res, next) => {
       lessonExplanation: req.body?.lessonExplanation
         ? String(req.body.lessonExplanation)
         : undefined,
+      studyNotes:
+        req.body?.studyNotes !== undefined
+          ? req.body.studyNotes
+            ? String(req.body.studyNotes)
+            : null
+          : undefined,
       learningObjectives: Array.isArray(req.body?.learningObjectives)
         ? req.body.learningObjectives.map(String)
+        : undefined,
+      codingExamples: Array.isArray(req.body?.codingExamples)
+        ? req.body.codingExamples
+        : undefined,
+      interviewQa: Array.isArray(req.body?.interviewQa)
+        ? req.body.interviewQa
         : undefined,
       youtubeVideoUrl: req.body?.youtubeVideoUrl ?? null,
       youtubeShortUrl: req.body?.youtubeShortUrl ?? null,
@@ -136,6 +155,7 @@ adminRouter.put('/notes/:day', async (req, res, next) => {
       instagramPostUrl: req.body?.instagramPostUrl ?? null,
       additionalReferenceUrl: req.body?.additionalReferenceUrl ?? null,
       pdfUrl: req.body?.pdfUrl ?? null,
+      pdfStoragePath: req.body?.pdfStoragePath ?? null,
       status: req.body?.status ? String(req.body.status) : undefined,
       scheduledPublishAt: req.body?.scheduledPublishAt ?? null,
     });
@@ -196,6 +216,22 @@ adminRouter.put('/notes/:day/assets/reorder', async (req, res, next) => {
   }
 });
 
+adminRouter.put('/notes/assets/:assetId/replace', async (req, res, next) => {
+  try {
+    const imageUrl = String(req.body?.imageUrl || '').trim();
+    if (!imageUrl) throw new HttpError(400, 'imageUrl is required');
+    await getRepository().replaceNoteAsset(
+      String(req.params.assetId),
+      imageUrl,
+      req.body?.caption !== undefined ? String(req.body.caption) : undefined
+    );
+    invalidatePublicCache('notes:');
+    res.json({ replaced: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.delete('/notes/assets/:assetId', async (req, res, next) => {
   try {
     await getRepository().deleteNoteAsset(String(req.params.assetId));
@@ -213,10 +249,18 @@ adminRouter.delete('/notes/assets/:assetId', async (req, res, next) => {
 adminRouter.get('/questions', async (req, res, next) => {
   try {
     const day = req.query.day ? Number(req.query.day) : undefined;
-    const questions = await getRepository().getQuestions(
-      day ? { dayNumber: day } : undefined
-    );
-    res.json({ questions });
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const pageSize = req.query.pageSize ? Number(req.query.pageSize) : 50;
+    const result = await getRepository().listQuestionsPaginated({
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 50,
+      dayNumber: day && Number.isFinite(day) ? day : undefined,
+      questionType: req.query.type ? String(req.query.type) : undefined,
+      difficulty: req.query.difficulty ? String(req.query.difficulty) : undefined,
+      publicationStatus: req.query.status ? String(req.query.status) : undefined,
+      q: req.query.q ? String(req.query.q) : undefined,
+    });
+    res.json({ questions: result.items, ...result });
   } catch (err) {
     next(err);
   }
@@ -241,10 +285,31 @@ adminRouter.post('/questions', async (req, res, next) => {
       correctOptionIds: body.correctOptionIds,
       acceptedTextAnswers: body.acceptedTextAnswers,
       referenceSolution: body.referenceSolution,
+      sampleTestCases: body.sampleTestCases?.map((tc, idx) => ({
+        id: tc.id || `sample-${idx + 1}`,
+        stdin: tc.stdin ?? '',
+        expectedOutput: tc.expectedOutput,
+        isHidden: false,
+        marksWeight: tc.marksWeight ?? 1,
+        normalizeWhitespace: tc.normalizeWhitespace ?? true,
+      })),
+      hiddenTestCases: body.hiddenTestCases?.map((tc, idx) => ({
+        id: tc.id || `hidden-${idx + 1}`,
+        stdin: tc.stdin ?? '',
+        expectedOutput: tc.expectedOutput,
+        isHidden: true,
+        marksWeight: tc.marksWeight ?? 1,
+        normalizeWhitespace: tc.normalizeWhitespace ?? true,
+      })),
+      exampleCode: body.exampleCode,
+      expectedOutput: body.expectedOutput,
       explanationEnglish: body.explanationEnglish,
-      explanationTenglish: body.explanationTenglish,
-      maxMarks: 1,
-      estimatedSeconds: 45,
+      explanationTenglish:
+        body.explanationTenglish && body.explanationTenglish.trim().length >= 3
+          ? body.explanationTenglish.trim()
+          : body.explanationEnglish,
+      maxMarks: body.maxMarks ?? 1,
+      estimatedSeconds: body.estimatedSeconds ?? 45,
       relatedNoteDay: body.dayNumber,
       version: 1,
       publicationStatus: body.publicationStatus,
@@ -264,6 +329,93 @@ adminRouter.post('/questions', async (req, res, next) => {
       },
     });
     res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/questions/:id', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const idOrKey = String(req.params.id);
+    const body = adminCreateQuestionSchema.partial().parse(req.body);
+    const updated = await repo.updateQuestion(idOrKey, {
+      ...body,
+      sampleTestCases: body.sampleTestCases?.map((tc, idx) => ({
+        id: tc.id || `sample-${idx + 1}`,
+        stdin: tc.stdin ?? '',
+        expectedOutput: tc.expectedOutput,
+        isHidden: false,
+        marksWeight: tc.marksWeight ?? 1,
+        normalizeWhitespace: tc.normalizeWhitespace ?? true,
+      })),
+      hiddenTestCases: body.hiddenTestCases?.map((tc, idx) => ({
+        id: tc.id || `hidden-${idx + 1}`,
+        stdin: tc.stdin ?? '',
+        expectedOutput: tc.expectedOutput,
+        isHidden: true,
+        marksWeight: tc.marksWeight ?? 1,
+        normalizeWhitespace: tc.normalizeWhitespace ?? true,
+      })),
+    });
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'update_question',
+      targetTable: 'questions',
+      targetId: updated.id,
+      changes: { version: updated.version, status: updated.publicationStatus },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/questions/:id/status', async (req, res, next) => {
+  try {
+    const status = String(req.body?.status || '') as 'draft' | 'published' | 'archived';
+    if (!['draft', 'published', 'archived'].includes(status)) {
+      throw new HttpError(400, 'Invalid question publication status');
+    }
+    const repo = getRepository();
+    const updated = await repo.updateQuestionStatus(String(req.params.id), status);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: `question_status_${status}`,
+      targetTable: 'questions',
+      targetId: updated.id,
+      changes: { status },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/questions/:id/duplicate', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const existing = await repo.getQuestionById(String(req.params.id));
+    if (!existing) throw new HttpError(404, 'Question not found');
+    const now = new Date().toISOString();
+    const cloned: StoredQuestion = {
+      ...existing,
+      id: `q-copy-${crypto.randomUUID().slice(0, 8)}`,
+      questionText: `${existing.questionText} (Copy)`,
+      publicationStatus: 'draft',
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const saved = await repo.createQuestion(cloned);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'duplicate_question',
+      targetTable: 'questions',
+      targetId: saved.id,
+      changes: { sourceId: existing.id },
+    });
+    res.status(201).json(saved);
   } catch (err) {
     next(err);
   }
@@ -296,9 +448,12 @@ adminRouter.post('/questions/bulk-import', async (req, res, next) => {
         acceptedTextAnswers: body.acceptedTextAnswers,
         referenceSolution: body.referenceSolution,
         explanationEnglish: body.explanationEnglish,
-        explanationTenglish: body.explanationTenglish,
-        maxMarks: 1,
-        estimatedSeconds: 45,
+        explanationTenglish:
+          body.explanationTenglish && body.explanationTenglish.trim().length >= 3
+            ? body.explanationTenglish.trim()
+            : body.explanationEnglish,
+        maxMarks: body.maxMarks ?? 1,
+        estimatedSeconds: body.estimatedSeconds ?? 45,
         relatedNoteDay: body.dayNumber,
         version: 1,
         publicationStatus: body.publicationStatus,
@@ -327,9 +482,19 @@ adminRouter.post('/questions/bulk-import', async (req, res, next) => {
 // Careers & Media Upload
 // ============================================================================
 
-adminRouter.get('/companies', async (_req, res, next) => {
+adminRouter.get('/companies', async (req, res, next) => {
   try {
-    res.json({ companies: await getRepository().getCompanies() });
+    const includeInactive = req.query.includeInactive !== 'false';
+    const companies = await getRepository().getCompanies(includeInactive);
+    const q = req.query.q ? String(req.query.q).trim().toLowerCase() : '';
+    const filtered = q
+      ? companies.filter(
+          (c) =>
+            String(c.name).toLowerCase().includes(q) ||
+            String(c.industry || '').toLowerCase().includes(q)
+        )
+      : companies;
+    res.json({ companies: filtered });
   } catch (err) {
     next(err);
   }
@@ -338,24 +503,119 @@ adminRouter.get('/companies', async (_req, res, next) => {
 adminRouter.post('/companies', async (req, res, next) => {
   try {
     const repo = getRepository();
-    const company = await repo.upsertCompany(req.body);
+    const parsed = adminCompanySchema.parse(req.body);
+    const company = await repo.upsertCompany({
+      ...parsed,
+      logo: parsed.logo || null,
+      website: parsed.website || null,
+      careersUrl: parsed.careersUrl || null,
+    });
     invalidatePublicCache('careers:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
-      action: 'upsert_company',
+      action: parsed.id ? 'update_company' : 'create_company',
       targetTable: 'companies',
-      targetId: String(company.slug ?? 'company'),
-      changes: req.body,
+      targetId: String(company.slug ?? company.id ?? 'company'),
+      changes: { name: company.name, status: company.status },
     });
-    res.status(201).json(company);
+    res.status(parsed.id ? 200 : 201).json(company);
   } catch (err) {
     next(err);
   }
 });
 
-adminRouter.get('/opportunities', async (_req, res, next) => {
+adminRouter.put('/companies/:id', async (req, res, next) => {
   try {
-    res.json({ opportunities: await getRepository().getOpportunities() });
+    const repo = getRepository();
+    const parsed = adminCompanySchema.parse({
+      ...req.body,
+      id: String(req.params.id),
+    });
+    const company = await repo.upsertCompany({
+      ...parsed,
+      logo: parsed.logo || null,
+      website: parsed.website || null,
+      careersUrl: parsed.careersUrl || null,
+    });
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'update_company',
+      targetTable: 'companies',
+      targetId: String(company.slug ?? company.id),
+      changes: { name: company.name, status: company.status },
+    });
+    res.json(company);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/companies/:id/status', async (req, res, next) => {
+  try {
+    const status = String(req.body?.status || '') as 'draft' | 'published' | 'archived';
+    if (!['draft', 'published', 'archived'].includes(status)) {
+      throw new HttpError(400, 'Invalid company status');
+    }
+    const repo = getRepository();
+    const updated = await repo.updateCompanyStatus(String(req.params.id), status);
+    if (!updated) throw new HttpError(404, 'Company not found');
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: `company_status_${status}`,
+      targetTable: 'companies',
+      targetId: String(updated.slug ?? updated.id),
+      changes: { status },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/companies/:id', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const id = String(req.params.id);
+    await repo.deleteCompany(id);
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'delete_company',
+      targetTable: 'companies',
+      targetId: id,
+      changes: {},
+    });
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/opportunities', async (req, res, next) => {
+  try {
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const pageSize = req.query.pageSize ? Number(req.query.pageSize) : 25;
+    const result = await getRepository().listOpportunitiesPaginated({
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 25,
+      q: req.query.q ? String(req.query.q) : undefined,
+      status: req.query.status ? String(req.query.status) : undefined,
+      type: req.query.type ? String(req.query.type) : undefined,
+      companyId: req.query.companyId ? String(req.query.companyId) : undefined,
+      featured:
+        req.query.featured === 'true'
+          ? true
+          : req.query.featured === 'false'
+            ? false
+            : undefined,
+      sort:
+        req.query.sort === 'oldest' || req.query.sort === 'deadline'
+          ? req.query.sort
+          : 'newest',
+    });
+    res.json({ opportunities: result.items, ...result });
   } catch (err) {
     next(err);
   }
@@ -364,24 +624,201 @@ adminRouter.get('/opportunities', async (_req, res, next) => {
 adminRouter.post('/opportunities', async (req, res, next) => {
   try {
     const repo = getRepository();
-    const opp = await repo.upsertOpportunity(req.body);
+    const parsed = adminOpportunitySchema.parse(req.body);
+
+    if (!parsed.id && !req.body?.allowDuplicateRole && !req.body?.confirmDuplicate) {
+      const existing = await repo.getOpportunities({
+        companyId: parsed.companyId,
+        includeNonPublic: true,
+      });
+      const dup = existing.find(
+        (o) =>
+          String(o.role).trim().toLowerCase() ===
+            parsed.role.trim().toLowerCase() &&
+          String(o.rawStatus ?? o.status) !== 'archived'
+      );
+      if (dup) {
+        throw new HttpError(
+          409,
+          `An active or draft "${parsed.role}" opportunity already exists for this company. Edit the existing listing or pass confirmDuplicate to create another.`
+        );
+      }
+    }
+
+    const opp = await repo.upsertOpportunity({
+      ...parsed,
+      applyUrl: parsed.applyUrl || null,
+      sourceUrl: parsed.sourceUrl || null,
+    });
     invalidatePublicCache('careers:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
-      action: 'upsert_opportunity',
+      action: parsed.id ? 'update_opportunity' : 'create_opportunity',
       targetTable: 'opportunities',
-      targetId: String(opp.slug ?? 'opportunity'),
-      changes: req.body,
+      targetId: String(opp.slug ?? opp.id ?? 'opportunity'),
+      changes: {
+        role: opp.role,
+        type: opp.opportunityType,
+        status: opp.rawStatus ?? opp.status,
+      },
     });
-    res.status(201).json(opp);
+    res.status(parsed.id ? 200 : 201).json(opp);
   } catch (err) {
     next(err);
   }
 });
 
-adminRouter.get('/media', async (_req, res, next) => {
+adminRouter.put('/opportunities/:id', async (req, res, next) => {
   try {
-    res.json({ assets: await getRepository().listMediaAssets() });
+    const repo = getRepository();
+    const parsed = adminOpportunitySchema.parse({
+      ...req.body,
+      id: String(req.params.id),
+    });
+    const opp = await repo.upsertOpportunity({
+      ...parsed,
+      applyUrl: parsed.applyUrl || null,
+      sourceUrl: parsed.sourceUrl || null,
+    });
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'update_opportunity',
+      targetTable: 'opportunities',
+      targetId: String(opp.slug ?? opp.id),
+      changes: {
+        role: opp.role,
+        status: opp.rawStatus ?? opp.status,
+      },
+    });
+    res.json(opp);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/opportunities/:id/status', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const id = String(req.params.id);
+    const existing = await repo.getOpportunityById(id);
+    if (!existing) throw new HttpError(404, 'Opportunity not found');
+    const nextStatus = String(req.body?.status || '');
+    if (
+      !['draft', 'scheduled', 'active', 'closed', 'demo_preview', 'archived'].includes(
+        nextStatus
+      )
+    ) {
+      throw new HttpError(400, 'Invalid opportunity status');
+    }
+    const updated = await repo.upsertOpportunity({
+      ...existing,
+      id,
+      status: nextStatus,
+      scheduledPublishAt: req.body?.scheduledPublishAt ?? existing.scheduledPublishAt ?? null,
+    });
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: `opportunity_status_${nextStatus}`,
+      targetTable: 'opportunities',
+      targetId: String(updated.slug ?? id),
+      changes: { status: nextStatus },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/opportunities/:id/duplicate', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const existing = await repo.getOpportunityById(String(req.params.id));
+    if (!existing) throw new HttpError(404, 'Opportunity not found');
+    const cloned = await repo.upsertOpportunity({
+      ...existing,
+      id: undefined,
+      slug: slugify(`${String(existing.role)}-copy`),
+      role: `${String(existing.role)} (Draft Copy)`,
+      status: 'draft',
+      featured: false,
+      published_at: null,
+      archived_at: null,
+    });
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'duplicate_opportunity',
+      targetTable: 'opportunities',
+      targetId: String(cloned.slug ?? cloned.id),
+      changes: { sourceId: String(req.params.id) },
+    });
+    res.status(201).json(cloned);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/opportunities/bulk', async (req, res, next) => {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+    const action = String(req.body?.action || '');
+    const statusMap: Record<string, 'active' | 'draft' | 'closed' | 'archived'> = {
+      publish: 'active',
+      unpublish: 'draft',
+      close: 'closed',
+      archive: 'archived',
+      restore: 'draft',
+    };
+    const nextStatus = statusMap[action];
+    if (!nextStatus || ids.length === 0) {
+      throw new HttpError(400, 'Provide valid opportunity ids and bulk action');
+    }
+    const repo = getRepository();
+    const updatedCount = await repo.bulkUpdateOpportunityStatus(ids, nextStatus);
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: `bulk_opportunity_${action}`,
+      targetTable: 'opportunities',
+      targetId: `bulk-${updatedCount}`,
+      changes: { ids, status: nextStatus },
+    });
+    res.json({ updatedCount, status: nextStatus });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/opportunities/:id', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const id = String(req.params.id);
+    await repo.deleteOpportunity(id);
+    invalidatePublicCache('careers:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'delete_opportunity',
+      targetTable: 'opportunities',
+      targetId: id,
+      changes: {},
+    });
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/media', async (req, res, next) => {
+  try {
+    const assets = await getRepository().listMediaAssets({
+      bucket: req.query.bucket ? String(req.query.bucket) : undefined,
+      folder: req.query.folder ? String(req.query.folder) : undefined,
+      q: req.query.q ? String(req.query.q) : undefined,
+    });
+    const totalBytes = assets.reduce((sum, a) => sum + Number(a.sizeBytes ?? 0), 0);
+    res.json({ assets, totalBytes });
   } catch (err) {
     next(err);
   }
@@ -397,8 +834,41 @@ adminRouter.post('/media/register', async (req, res, next) => {
       mimeType: String(req.body?.mimeType || 'image/webp'),
       sizeBytes: Number(req.body?.sizeBytes || 0),
       folder: String(req.body?.folder || 'general'),
+      title: req.body?.title ? String(req.body.title) : null,
+      altText: req.body?.altText ? String(req.body.altText) : null,
     });
     res.status(201).json(saved);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/media/:id', async (req, res, next) => {
+  try {
+    const updated = await getRepository().updateMediaAsset(String(req.params.id), {
+      title: req.body?.title !== undefined ? (req.body.title ? String(req.body.title) : null) : undefined,
+      altText: req.body?.altText !== undefined ? (req.body.altText ? String(req.body.altText) : null) : undefined,
+      folder: req.body?.folder ? String(req.body.folder) : undefined,
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/media/:id', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const id = String(req.params.id);
+    const out = await repo.deleteMediaAsset(id);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'delete_media_asset',
+      targetTable: 'media_assets',
+      targetId: id,
+      changes: {},
+    });
+    res.json(out);
   } catch (err) {
     next(err);
   }
@@ -408,18 +878,57 @@ adminRouter.post('/storage/signed-upload', async (req, res, next) => {
   try {
     const bucket = String(req.body?.bucket || '');
     const objectPath = String(req.body?.path || '').replace(/^\/+/, '');
-    if (!['notes-assets', 'company-logos'].includes(bucket)) {
+    const mimeType = req.body?.mimeType ? String(req.body.mimeType) : '';
+    const sizeBytes = req.body?.sizeBytes ? Number(req.body.sizeBytes) : 0;
+
+    if (
+      ![
+        'notes-assets',
+        'company-logos',
+        'website-assets',
+        'certificate-assets',
+      ].includes(bucket)
+    ) {
       throw new HttpError(400, 'Invalid public upload bucket');
     }
     if (!objectPath || objectPath.includes('..')) {
       throw new HttpError(400, 'Invalid storage path');
     }
+    if (
+      mimeType &&
+      ![
+        'image/webp',
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/svg+xml',
+        'application/pdf',
+      ].includes(mimeType.toLowerCase())
+    ) {
+      throw new HttpError(
+        400,
+        'Unsupported file type. Allowed: WebP, PNG, JPG, SVG, or PDF.'
+      );
+    }
+    if (sizeBytes > 15 * 1024 * 1024) {
+      throw new HttpError(413, 'File exceeds maximum 15 MB upload limit.');
+    }
+
     const supabase = getSupabaseAdmin();
     if (!supabase) throw new HttpError(503, 'Storage unavailable');
 
-    const { data, error } = await supabase.storage
+    let { data, error } = await supabase.storage
       .from(bucket)
       .createSignedUploadUrl(objectPath);
+
+    if (error && /not found|bucket/i.test(error.message)) {
+      await supabase.storage.createBucket(bucket, { public: true }).catch(() => {});
+      const retry = await supabase.storage
+        .from(bucket)
+        .createSignedUploadUrl(objectPath);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) {
       throw new HttpError(500, error?.message || 'Failed to create upload URL');
@@ -436,10 +945,100 @@ adminRouter.post('/storage/signed-upload', async (req, res, next) => {
 
 adminRouter.get('/students', async (req, res, next) => {
   try {
-    const students = await getRepository().listStudents(
-      req.query.q ? String(req.query.q) : undefined
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const pageSize = req.query.pageSize ? Number(req.query.pageSize) : 25;
+    const result = await getRepository().listStudentsPaginated({
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 25,
+      q: req.query.q ? String(req.query.q) : undefined,
+      role: req.query.role ? String(req.query.role) : undefined,
+      status: req.query.status ? String(req.query.status) : undefined,
+      sort:
+        req.query.sort === 'xp' || req.query.sort === 'streak'
+          ? req.query.sort
+          : 'newest',
+    });
+    res.json({ students: result.items, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/students/lookup', async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '');
+    const repo = getRepository();
+    const matches = await repo.searchStudentsForAdmin(q);
+
+    const enriched = await Promise.all(
+      matches.map(async (student) => {
+        const [completions, grandResults, certs, audits] = await Promise.all([
+          repo.getOfficialCompletions(student.id, COURSE_ID),
+          repo.getGrandTestResults(student.id, COURSE_ID),
+          repo.listV3Certificates({ userId: student.id }),
+          repo.listCertificateOverrideAudits(student.id),
+        ]);
+        const genuineOfficialPoints = completions.reduce(
+          (sum, c) => sum + c.officialScore,
+          0
+        );
+        return {
+          ...student,
+          genuineCompletedDays: completions.length,
+          genuineOfficialPoints,
+          genuineGrandTestPassed: grandResults.some((r) => r.passed),
+          genuineLatestGrandScore: grandResults[0]
+            ? {
+                marksObtained: grandResults[0].marksObtained,
+                maximumMarks: grandResults[0].maximumMarks,
+                percentage: grandResults[0].percentage,
+              }
+            : null,
+          activeCertificate: certs.find((c) => c.status === 'active') ?? null,
+          certificateHistory: certs,
+          overrideAudits: audits,
+        };
+      })
     );
-    res.json({ students });
+
+    res.json({ students: enriched });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/students/:userId', async (req, res, next) => {
+  try {
+    const detail = await getRepository().getStudentDetailAdmin(
+      String(req.params.userId)
+    );
+    if (!detail) throw new HttpError(404, 'Student profile not found');
+    res.json(detail);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.patch('/students/:userId/status', async (req, res, next) => {
+  try {
+    const userId = String(req.params.userId);
+    const status = String(req.body?.status || '') as 'active' | 'suspended';
+    if (!['active', 'suspended'].includes(status)) {
+      throw new HttpError(400, 'Invalid account status');
+    }
+    if (userId === req.authUser!.id && status === 'suspended') {
+      throw new HttpError(409, 'Self-lockout prevented: you cannot suspend your own account.');
+    }
+    const repo = getRepository();
+    const updated = await repo.updateStudentStatus(userId, status);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: status === 'suspended' ? 'suspend_student' : 'reactivate_student',
+      targetTable: 'profiles',
+      targetId: userId,
+      changes: { status },
+    });
+    res.json(updated);
   } catch (err) {
     next(err);
   }
@@ -454,7 +1053,11 @@ adminRouter.patch('/students/:userId/role', async (req, res, next) => {
       throw new HttpError(400, 'Invalid role');
     }
     const repo = getRepository();
-    await repo.updateUserRole(String(req.params.userId), role);
+    await repo.updateUserRole(
+      String(req.params.userId),
+      role,
+      req.authUser!.id
+    );
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'assign_role',
@@ -512,9 +1115,31 @@ adminRouter.post('/official-scores/correct', async (req, res, next) => {
   }
 });
 
-adminRouter.get('/export/students.csv', async (_req, res, next) => {
+adminRouter.get('/export/students.csv', async (req, res, next) => {
   try {
-    const students = await getRepository().listStudents();
+    const repo = getRepository();
+    const q = req.query.q ? String(req.query.q) : undefined;
+    const role = req.query.role ? (String(req.query.role) as UserRole) : undefined;
+    const status = req.query.status ? String(req.query.status) : undefined;
+
+    const allStudents = [];
+    let page = 1;
+    const pageSize = 200;
+    while (true) {
+      const batch = await repo.listStudentsPaginated({
+        q,
+        role,
+        status,
+        page,
+        pageSize,
+      });
+      allStudents.push(...batch.items);
+      if (batch.items.length < pageSize || allStudents.length >= batch.total) {
+        break;
+      }
+      page += 1;
+    }
+
     const header = [
       'User ID',
       'Display Name',
@@ -529,7 +1154,7 @@ adminRouter.get('/export/students.csv', async (_req, res, next) => {
       .map(escapeCsvCell)
       .join(',');
 
-    const lines = students.map((s) =>
+    const lines = allStudents.map((s) =>
       [
         s.id,
         s.displayName,
@@ -658,9 +1283,44 @@ adminRouter.post('/certificates/preview', async (req, res, next) => {
   }
 });
 
-adminRouter.get('/certificates', async (_req, res, next) => {
+adminRouter.get('/certificates', async (req, res, next) => {
   try {
-    res.json({ certificates: await getRepository().listV3Certificates() });
+    const all = await getRepository().listV3Certificates();
+    const q = req.query.q ? String(req.query.q).trim().toLowerCase() : '';
+    const status = req.query.status ? String(req.query.status) : '';
+    const badgeTier = req.query.badgeTier ? String(req.query.badgeTier) : '';
+    const issuanceType = req.query.issuanceType ? String(req.query.issuanceType) : '';
+
+    const filtered = all.filter((c) => {
+      if (status && c.status !== status) return false;
+      if (badgeTier && c.badgeTier !== badgeTier) return false;
+      if (issuanceType && c.issuanceType !== issuanceType) return false;
+      if (q) {
+        const hay = `${c.certificateCode} ${c.certificateNameSnapshot} ${c.userId} ${c.awardTitle ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (req.query.page || req.query.pageSize) {
+      const page = Math.max(1, Number(req.query.page || 1));
+      const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize || 25)));
+      const offset = (page - 1) * pageSize;
+      res.json({
+        certificates: filtered.slice(offset, offset + pageSize),
+        total: filtered.length,
+        page,
+        pageSize,
+      });
+      return;
+    }
+
+    res.json({
+      certificates: filtered,
+      total: filtered.length,
+      page: 1,
+      pageSize: filtered.length || 25,
+    });
   } catch (err) {
     next(err);
   }
@@ -712,49 +1372,6 @@ const recentManualIssueResponses = new Map<
   string,
   { expiresAt: number; payload: Record<string, unknown> }
 >();
-
-adminRouter.get('/students/lookup', async (req, res, next) => {
-  try {
-    const q = String(req.query.q || '');
-    const repo = getRepository();
-    const matches = await repo.searchStudentsForAdmin(q);
-
-    const enriched = await Promise.all(
-      matches.map(async (student) => {
-        const [completions, grandResults, certs, audits] = await Promise.all([
-          repo.getOfficialCompletions(student.id, COURSE_ID),
-          repo.getGrandTestResults(student.id, COURSE_ID),
-          repo.listV3Certificates({ userId: student.id }),
-          repo.listCertificateOverrideAudits(student.id),
-        ]);
-        const genuineOfficialPoints = completions.reduce(
-          (sum, c) => sum + c.officialScore,
-          0
-        );
-        return {
-          ...student,
-          genuineCompletedDays: completions.length,
-          genuineOfficialPoints,
-          genuineGrandTestPassed: grandResults.some((r) => r.passed),
-          genuineLatestGrandScore: grandResults[0]
-            ? {
-                marksObtained: grandResults[0].marksObtained,
-                maximumMarks: grandResults[0].maximumMarks,
-                percentage: grandResults[0].percentage,
-              }
-            : null,
-          activeCertificate: certs.find((c) => c.status === 'active') ?? null,
-          certificateHistory: certs,
-          overrideAudits: audits,
-        };
-      })
-    );
-
-    res.json({ students: enriched });
-  } catch (err) {
-    next(err);
-  }
-});
 
 adminRouter.post('/certificates/manual-preview', async (req, res, next) => {
   try {
@@ -1396,17 +2013,89 @@ adminRouter.get('/announcements', async (_req, res, next) => {
 
 adminRouter.post('/announcements', async (req, res, next) => {
   try {
-    const ann = await getRepository().upsertAnnouncement({
-      id: req.body?.id,
-      title: String(req.body?.title || ''),
-      body: String(req.body?.body || ''),
-      ctaLabel: req.body?.ctaLabel ?? null,
-      ctaUrl: req.body?.ctaUrl ?? null,
-      placement: (req.body?.placement ?? 'homepage'),
-      isActive: Boolean(req.body?.isActive),
+    const parsed = adminAnnouncementSchema.parse(req.body);
+    const repo = getRepository();
+    const ann = await repo.upsertAnnouncement({
+      id: parsed.id,
+      title: parsed.title,
+      body: parsed.body,
+      ctaLabel: parsed.ctaLabel || null,
+      ctaUrl: parsed.ctaUrl || null,
+      placement: parsed.placement,
+      priority: parsed.priority,
+      status: parsed.status,
+      isActive:
+        parsed.isActive !== undefined
+          ? parsed.isActive
+          : parsed.status === 'published',
+      startsAt: parsed.startsAt || null,
+      endsAt: parsed.endsAt || null,
     });
     invalidatePublicCache('announcements:');
-    res.status(201).json(ann);
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: parsed.id ? 'update_announcement' : 'create_announcement',
+      targetTable: 'announcements',
+      targetId: ann.id,
+      changes: { title: ann.title, status: ann.status, placement: ann.placement },
+    });
+    res.status(parsed.id ? 200 : 201).json(ann);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/announcements/:id', async (req, res, next) => {
+  try {
+    const parsed = adminAnnouncementSchema.parse({
+      ...req.body,
+      id: String(req.params.id),
+    });
+    const repo = getRepository();
+    const ann = await repo.upsertAnnouncement({
+      id: parsed.id,
+      title: parsed.title,
+      body: parsed.body,
+      ctaLabel: parsed.ctaLabel || null,
+      ctaUrl: parsed.ctaUrl || null,
+      placement: parsed.placement,
+      priority: parsed.priority,
+      status: parsed.status,
+      isActive:
+        parsed.isActive !== undefined
+          ? parsed.isActive
+          : parsed.status === 'published',
+      startsAt: parsed.startsAt || null,
+      endsAt: parsed.endsAt || null,
+    });
+    invalidatePublicCache('announcements:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'update_announcement',
+      targetTable: 'announcements',
+      targetId: ann.id,
+      changes: { title: ann.title, status: ann.status },
+    });
+    res.json(ann);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/announcements/:id', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const id = String(req.params.id);
+    await repo.deleteAnnouncement(id);
+    invalidatePublicCache('announcements:');
+    await repo.logAdminAction({
+      adminUserId: req.authUser!.id,
+      action: 'delete_announcement',
+      targetTable: 'announcements',
+      targetId: id,
+      changes: {},
+    });
+    res.json({ deleted: true });
   } catch (err) {
     next(err);
   }
@@ -1423,14 +2112,22 @@ adminRouter.get('/settings', async (_req, res, next) => {
 adminRouter.patch('/settings', async (req, res, next) => {
   try {
     const repo = getRepository();
-    const updates = (req.body ?? {}) as Record<string, unknown>;
-    const updated = await repo.updateSiteSettings(updates);
+    const rawUpdates = (req.body ?? {}) as Record<string, unknown>;
+    const sanitizedUpdates: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(rawUpdates)) {
+      if (/(secret|password|service_role|webhook_secret|api_key|database_url)/i.test(k)) {
+        throw new HttpError(400, `Forbidden settings key: ${k}`);
+      }
+      sanitizedUpdates[k] = v;
+    }
+    const updated = await repo.updateSiteSettings(sanitizedUpdates);
+    invalidatePublicCache('settings:');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'update_site_settings',
       targetTable: 'site_settings',
       targetId: 'global',
-      changes: updates,
+      changes: { keys: Object.keys(sanitizedUpdates) },
     });
     res.json(updated);
   } catch (err) {
@@ -1438,9 +2135,18 @@ adminRouter.patch('/settings', async (req, res, next) => {
   }
 });
 
-adminRouter.get('/audit-logs', async (_req, res, next) => {
+adminRouter.get('/audit-logs', async (req, res, next) => {
   try {
-    res.json({ logs: await getRepository().getAuditLogs() });
+    const page = req.query.page ? Number(req.query.page) : 1;
+    const pageSize = req.query.pageSize ? Number(req.query.pageSize) : 30;
+    const result = await getRepository().listAuditLogsPaginated({
+      page: Number.isFinite(page) ? page : 1,
+      pageSize: Number.isFinite(pageSize) ? pageSize : 30,
+      action: req.query.action ? String(req.query.action) : undefined,
+      targetTable: req.query.targetTable ? String(req.query.targetTable) : undefined,
+      q: req.query.q ? String(req.query.q) : undefined,
+    });
+    res.json({ logs: result.items, ...result });
   } catch (err) {
     next(err);
   }

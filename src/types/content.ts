@@ -75,7 +75,13 @@ export interface NoteCodeSnippet {
   output?: string;
 }
 
+export interface NoteInterviewQa {
+  question: string;
+  answer: string;
+}
+
 export interface HandwrittenPageAsset {
+  id?: string;
   pageNumber: number;
   imageUrl: string;
   caption?: string;
@@ -85,14 +91,24 @@ export interface NoteItem {
   id: string;
   day: number;
   title: string;
+  subtitle?: string;
   description: string;
   summary: string;
+  studyNotes?: string | null;
   keyTakeaways: string[];
   codeSnippet?: NoteCodeSnippet;
+  codingExamples?: NoteCodeSnippet[];
+  interviewQa?: NoteInterviewQa[];
   handwrittenPages?: HandwrittenPageAsset[];
   pdfUrl: string | null;
   videoUrl: string | null;
+  youtubeVideoUrl?: string | null;
+  youtubeShortUrl?: string | null;
+  instagramReelUrl?: string | null;
+  instagramPostUrl?: string | null;
+  additionalReferenceUrl?: string | null;
   publishedDate: string | null;
+  scheduledPublishAt?: string | null;
   status: NoteStatus;
   isPublic?: boolean;
   tags: string[];
@@ -150,6 +166,50 @@ export interface JobItem {
   lastVerifiedAt: string | null;
   status: JobStatus;
   featured: boolean;
+  department?: string | null;
+  locations?: string[];
+  company?: CompanyItem;
+}
+
+export interface PublicSiteSettings {
+  brandName: string;
+  tagline: string;
+  description: string;
+  logoUrl: string;
+  contactEmail: string;
+  websiteUrl: string;
+  instagramHandle: string;
+  instagramUrl: string;
+  instagramLatestPostUrl: string;
+  youtubeHandle: string;
+  youtubeUrl: string;
+  youtubeLatestVideoUrl: string;
+  showNotesSection: boolean;
+  showQuizzesSection: boolean;
+  showCareersSection: boolean;
+  showFeaturedOpportunities: boolean;
+  showAnnouncementsBanner: boolean;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  heroBadgeNotes: string;
+  heroBadgeQuizzes: string;
+  heroBadgeCareers: string;
+  certificateCourseTitle: string;
+  certificatePassPercent: number;
+  certTierThresholds?: Record<string, [number, number]>;
+}
+
+export interface PublicAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  placement: 'homepage' | 'notes' | 'quizzes' | 'careers' | 'global';
+  priority?: number;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  isActive: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
 }
 
 export interface SocialLinksConfig {

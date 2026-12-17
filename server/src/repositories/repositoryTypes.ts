@@ -44,14 +44,40 @@ export interface PlatformRepository {
   getNotesCatalog(includeUnpublished?: boolean): Promise<Array<Record<string, unknown>>>;
   getNoteDetail(day: number): Promise<Record<string, unknown> | null>;
   addNoteAsset(day: number, pageNumber: number, imageUrl: string, caption?: string): Promise<void>;
+  replaceNoteAsset(assetId: string, imageUrl: string, caption?: string): Promise<void>;
 
   // Careers
-  getCompanies(): Promise<Array<Record<string, unknown>>>;
+  getCompanies(includeInactive?: boolean): Promise<Array<Record<string, unknown>>>;
   getCompanyBySlug(slug: string): Promise<Record<string, unknown> | null>;
+  getCompanyById(id: string): Promise<Record<string, unknown> | null>;
   upsertCompany(company: Record<string, unknown>): Promise<Record<string, unknown>>;
-  getOpportunities(filters?: { status?: string; companyId?: string }): Promise<Array<Record<string, unknown>>>;
-  getOpportunityBySlug(slug: string): Promise<Record<string, unknown> | null>;
+  updateCompanyStatus(id: string, status: 'draft' | 'published' | 'archived'): Promise<Record<string, unknown> | null>;
+  deleteCompany(id: string): Promise<void>;
+  getOpportunities(filters?: { status?: string; companyId?: string; includeNonPublic?: boolean }): Promise<Array<Record<string, unknown>>>;
+  listOpportunitiesPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    status?: string;
+    type?: string;
+    companyId?: string;
+    featured?: boolean;
+    sort?: 'newest' | 'oldest' | 'deadline';
+  }): Promise<{
+    items: Array<Record<string, unknown>>;
+    total: number;
+    page: number;
+    pageSize: number;
+    counts: Record<string, number>;
+  }>;
+  getOpportunityBySlug(slug: string, includeNonPublic?: boolean): Promise<Record<string, unknown> | null>;
+  getOpportunityById(id: string): Promise<Record<string, unknown> | null>;
   upsertOpportunity(opportunity: Record<string, unknown>): Promise<Record<string, unknown>>;
+  deleteOpportunity(id: string): Promise<void>;
+  bulkUpdateOpportunityStatus(
+    ids: string[],
+    status: 'active' | 'draft' | 'closed' | 'archived'
+  ): Promise<number>;
 
   // Profiles, Progress & Bookmarks
   getAuthIdentity(
@@ -68,15 +94,42 @@ export interface PlatformRepository {
   toggleNoteBookmark(userId: string, day: number): Promise<boolean>;
   toggleSavedOpportunity(userId: string, opportunityId: string): Promise<boolean>;
   listStudents(query?: string): Promise<StudentProfile[]>;
-  updateUserRole(userId: string, role: UserRole): Promise<void>;
+  listStudentsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    role?: string;
+    status?: string;
+    sort?: 'newest' | 'xp' | 'streak';
+  }): Promise<{ items: StudentProfile[]; total: number; page: number; pageSize: number }>;
+  getStudentDetailAdmin(userId: string): Promise<{
+    profile: StudentProfile;
+    quizHistory: QuizResultSummary[];
+    codingSubmissionsCount: number;
+    officialCompletions: OfficialDailyCompletion[];
+    v3Certificates: V3CertificateIssuance[];
+  } | null>;
+  updateStudentStatus(userId: string, status: 'active' | 'suspended'): Promise<StudentProfile>;
+  updateUserRole(userId: string, role: UserRole, actorUserId?: string): Promise<void>;
 
   // Question Bank
   getQuestions(filter?: {
     dayNumber?: number;
     publishedOnly?: boolean;
   }): Promise<StoredQuestion[]>;
+  listQuestionsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    dayNumber?: number;
+    questionType?: string;
+    difficulty?: string;
+    publicationStatus?: string;
+    q?: string;
+  }): Promise<{ items: StoredQuestion[]; total: number; page: number; pageSize: number }>;
   getQuestionById(idOrKey: string): Promise<StoredQuestion | null>;
   createQuestion(question: StoredQuestion): Promise<StoredQuestion>;
+  updateQuestion(idOrKey: string, updates: Partial<StoredQuestion>): Promise<StoredQuestion>;
+  updateQuestionStatus(idOrKey: string, status: 'draft' | 'published' | 'archived'): Promise<StoredQuestion>;
   getUserRecentlySeenQuestionIds(userId: string): Promise<Set<string>>;
 
   // Attempts, Answers, Results & Coding
@@ -172,16 +225,37 @@ export interface PlatformRepository {
     metadata?: Record<string, unknown>
   ): Promise<void>;
   logAdminAction(entry: Omit<AdminAuditLog, 'id' | 'createdAt'>): Promise<void>;
-  getAdminOverview(): Promise<{
+  getAdminOverview(days?: number): Promise<{
     totalStudents: number;
+    activeStudentsRecent: number;
+    newRegistrationsRecent: number;
     publishedNoteDays: number[];
     totalQuestions: number;
     publishedQuestions: number;
+    totalJobs: number;
+    activeInternships: number;
+    expiredOpportunities: number;
+    jobClicksRecent: number;
     completedAttempts: number;
     certificatesIssued: number;
+    storageBytesUsed: number;
     recentAuditLogs: AdminAuditLog[];
+    activitySeries: Array<{ date: string; registrations: number; quizAttempts: number; jobClicks: number }>;
   }>;
-  getAuditLogs(): Promise<AdminAuditLog[]>;
+  getAuditLogs(filters?: {
+    page?: number;
+    pageSize?: number;
+    action?: string;
+    targetTable?: string;
+    q?: string;
+  }): Promise<AdminAuditLog[]>;
+  listAuditLogsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    action?: string;
+    targetTable?: string;
+    q?: string;
+  }): Promise<{ items: AdminAuditLog[]; total: number; page: number; pageSize: number }>;
   getSiteSettings(): Promise<Record<string, unknown>>;
   updateSiteSettings(updates: Record<string, unknown>): Promise<Record<string, unknown>>;
 
@@ -193,13 +267,17 @@ export interface PlatformRepository {
     subtitle?: string;
     description?: string;
     lessonExplanation?: string;
+    studyNotes?: string | null;
     learningObjectives?: string[];
+    codingExamples?: Array<{ title: string; code: string; output?: string }>;
+    interviewQa?: Array<{ question: string; answer: string }>;
     youtubeVideoUrl?: string | null;
     youtubeShortUrl?: string | null;
     instagramReelUrl?: string | null;
     instagramPostUrl?: string | null;
     additionalReferenceUrl?: string | null;
     pdfUrl?: string | null;
+    pdfStoragePath?: string | null;
     status?: string;
     scheduledPublishAt?: string | null;
   }): Promise<Record<string, unknown>>;
@@ -317,7 +395,9 @@ export interface PlatformRepository {
 
   // V3 Media Library, Announcements & Official Leaderboards
   registerMediaAsset(asset: Omit<MediaAssetRecord, 'id' | 'createdAt'>): Promise<MediaAssetRecord>;
-  listMediaAssets(): Promise<MediaAssetRecord[]>;
+  listMediaAssets(filters?: { bucket?: string; folder?: string; q?: string }): Promise<MediaAssetRecord[]>;
+  updateMediaAsset(id: string, updates: { title?: string | null; altText?: string | null; folder?: string }): Promise<MediaAssetRecord>;
+  deleteMediaAsset(id: string): Promise<{ deleted: boolean }>;
   listAnnouncements(activeOnly?: boolean): Promise<AnnouncementRecord[]>;
   upsertAnnouncement(
     ann: Partial<AnnouncementRecord> & {
@@ -326,6 +406,7 @@ export interface PlatformRepository {
       placement: AnnouncementRecord['placement'];
     }
   ): Promise<AnnouncementRecord>;
+  deleteAnnouncement(id: string): Promise<void>;
   getOfficialCourseLeaderboard(currentUserId?: string): Promise<
     Array<{
       rank: number;

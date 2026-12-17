@@ -2,23 +2,26 @@ import { Link } from 'react-router-dom';
 import { Instagram, Youtube } from 'lucide-react';
 import { footerNavigation } from '../../data/navigation';
 import { siteConfig } from '../../data/siteConfig';
-import { socialLinksConfig } from '../../services/contentService';
+import { useLivePublicSettings } from '../../hooks/useLiveContent';
 import { getSafeExternalUrl } from '../../utils/validation';
 import { trackEvent } from '../../services/analytics';
 
 export function Footer() {
-  const instaUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
-  const ytUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
+  const { data: liveSettings } = useLivePublicSettings();
+  const brandName = liveSettings?.brandName || siteConfig.brandName;
+  const tagline = liveSettings?.tagline || siteConfig.tagline;
+  const instaUrl = getSafeExternalUrl(liveSettings?.instagramUrl);
+  const ytUrl = getSafeExternalUrl(liveSettings?.youtubeUrl);
 
   return (
     <footer className="mt-16 border-t border-white/[0.07] bg-[#040711]/70 pb-24 md:pb-8 pt-8">
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:text-left sm:px-6">
         <div>
           <p className="font-display text-sm font-semibold text-white">
-            {siteConfig.brandName}{' '}
+            {brandName}{' '}
             <span className="text-slate-500">•</span>{' '}
             <span className="text-xs font-normal text-[#38BDF8]">
-              {siteConfig.tagline}
+              {tagline}
             </span>
           </p>
           <p className="mt-1 text-xs text-slate-400">

@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Bookmark, BookOpen, Briefcase } from 'lucide-react';
 import {
-  getAllNotes,
-  getCompanyById,
-  getVisibleJobs,
-} from '../services/contentService';
+  useLiveCompanies,
+  useLiveNotes,
+  useLiveOpportunities,
+} from '../hooks/useLiveContent';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { useSavedJobs } from '../hooks/useSavedItems';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -18,8 +18,9 @@ export function SavedPage() {
     'Your bookmarked Python notes and saved career opportunities.'
   );
 
-  const allNotes = getAllNotes();
-  const allJobs = getVisibleJobs(true);
+  const { data: allNotes = [] } = useLiveNotes();
+  const { data: allJobs = [] } = useLiveOpportunities(true);
+  const { data: allCompanies = [] } = useLiveCompanies();
   const { completedDays, bookmarkedDays, toggleBookmark } =
     useLearningProgress();
   const { savedJobIds } = useSavedJobs();
@@ -90,7 +91,10 @@ export function SavedPage() {
               <JobOpportunityCard
                 key={job.id}
                 job={job}
-                company={getCompanyById(job.companyId)}
+                company={
+                  job.company ??
+                  allCompanies.find((c) => c.id === job.companyId)
+                }
               />
             ))}
           </div>

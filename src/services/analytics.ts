@@ -1,5 +1,6 @@
 import { track } from '@vercel/analytics';
 import { siteConfig } from '../data/siteConfig';
+import { apiRequest, isBackendApiConfigured } from './apiClient';
 
 export type AnalyticsEventName =
   | 'homepage_visit'
@@ -18,15 +19,26 @@ export function trackEvent(
   properties?: Record<string, string | number | boolean>
 ): void {
   const provider = siteConfig.analytics.provider;
-  if (provider === 'none') return;
-
-  try {
-    if (provider === 'vercel') {
-      track(eventName, properties);
-    } else if (provider === 'console' && import.meta.env.DEV) {
-      console.info('[PythonMama Analytics]', eventName, properties ?? {});
+  if (provider !== 'none') {
+    try {
+      if (provider === 'vercel') {
+        track(eventName, properties);
+      } else if (provider === 'console' && import.meta.env.DEV) {
+        console.info('[PythonMama Analytics]', eventName, properties ?? {});
+      }
+    } catch {
+      // Never break UX due to analytics errors
     }
-  } catch {
-    // Never break UX due to analytics errors
+  }
+
+  if (
+    isBackendApiConfigured() &&
+    eventName !== 'homepage_visit' &&
+    typeof window !== 'undefined'
+  ) {
+    void apiRequest('/api/analytics', {
+      method: 'POST',
+      body: JSON.stringify({ eventName, metadata: properties ?? {} }),
+    }).catch(() => {});
   }
 }

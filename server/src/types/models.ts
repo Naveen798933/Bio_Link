@@ -497,7 +497,10 @@ export interface MediaAssetRecord {
   mimeType: string;
   sizeBytes: number;
   folder: string;
+  title?: string | null;
+  altText?: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface AnnouncementRecord {
@@ -508,6 +511,9 @@ export interface AnnouncementRecord {
   ctaUrl?: string | null;
   placement: 'homepage' | 'notes' | 'quizzes' | 'careers' | 'global';
   isActive: boolean;
+  priority?: number;
+  status?: 'draft' | 'scheduled' | 'published' | 'archived';
+  archivedAt?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
   createdAt: string;

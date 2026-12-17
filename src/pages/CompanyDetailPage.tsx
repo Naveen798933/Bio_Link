@@ -2,19 +2,26 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Briefcase, ExternalLink, Globe, Info } from 'lucide-react';
 import {
-  getCompanyBySlug,
-  getJobsForCompany,
-} from '../services/contentService';
+  useLiveCompanyDetail,
+  useLiveOpportunities,
+} from '../hooks/useLiveContent';
 import { getSafeExternalUrl } from '../utils/validation';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { CompanyLogoBadge } from '../components/careers/CompanyLogoBadge';
 import { JobOpportunityCard } from '../components/careers/JobOpportunityCard';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
+import { CapsuleSkeletonList } from '../components/common/LoadingSkeleton';
 
 export function CompanyDetailPage() {
   const { companySlug } = useParams();
-  const company = companySlug ? getCompanyBySlug(companySlug) : undefined;
-  const allCompanyJobs = company ? getJobsForCompany(company.id, false) : [];
+  const { data: company, isLoading: companyLoading } =
+    useLiveCompanyDetail(companySlug);
+  const { data: allOpportunities = [], isLoading: jobsLoading } =
+    useLiveOpportunities(true);
+
+  const allCompanyJobs = company
+    ? allOpportunities.filter((j) => j.companyId === company.id)
+    : [];
 
   const jobsList = allCompanyJobs.filter((j) => j.opportunityType === 'job');
   const internshipsList = allCompanyJobs.filter(
@@ -33,6 +40,10 @@ export function CompanyDetailPage() {
     company ? `${company.name} Careers — Python Mama` : 'Company Not Found',
     company?.shortDescription
   );
+
+  if (companyLoading && !company) {
+    return <CapsuleSkeletonList count={4} />;
+  }
 
   if (!company) {
     return (
@@ -169,7 +180,9 @@ export function CompanyDetailPage() {
           </button>
         </div>
 
-        {displayedRoles.length > 0 ? (
+        {jobsLoading && allCompanyJobs.length === 0 ? (
+          <CapsuleSkeletonList count={3} />
+        ) : displayedRoles.length > 0 ? (
           <div className="space-y-3.5">
             {displayedRoles.map((job) => (
               <JobOpportunityCard key={job.id} job={job} company={company} />

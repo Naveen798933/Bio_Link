@@ -38,7 +38,7 @@ import {
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { useSavedJobs } from '../hooks/useSavedItems';
 import { usePageMeta } from '../hooks/usePageMeta';
-import { getAllNotes } from '../services/contentService';
+import { useLiveNotes } from '../hooks/useLiveContent';
 import { CertificateRevealModal } from '../components/achievements/CertificateRevealModal';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
 import { CourseRoadmapPanel } from '../components/course/CourseRoadmapPanel';
@@ -122,7 +122,7 @@ export function DashboardPage() {
   const { completedDays, bookmarkedDays, lastVisitedDay } =
     useLearningProgress();
   const { savedJobIds } = useSavedJobs();
-  const allNotes = getAllNotes();
+  const { data: allNotes = [] } = useLiveNotes();
 
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [badges, setBadges] = useState<

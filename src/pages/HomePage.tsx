@@ -22,7 +22,12 @@ import {
 } from 'lucide-react';
 import { homepageSections } from '../data/navigation';
 import { siteConfig } from '../data/siteConfig';
-import { getAllNotes, socialLinksConfig } from '../services/contentService';
+import {
+  useLiveAnnouncements,
+  useLiveNotes,
+  useLiveOpportunities,
+  useLivePublicSettings,
+} from '../hooks/useLiveContent';
 import { getSafeExternalUrl } from '../utils/validation';
 import { trackEvent } from '../services/analytics';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -50,23 +55,62 @@ const SECTION_ICONS: Record<HomepageSectionItem['icon'], typeof Code2> = {
 };
 
 export function HomePage() {
-  usePageMeta(
-    `${siteConfig.brandName} — ${siteConfig.tagline}`,
-    siteConfig.description
-  );
+  const { data: liveSettings } = useLivePublicSettings();
+  const { data: liveNotes = [] } = useLiveNotes();
+  const { data: liveOpportunities = [] } = useLiveOpportunities(false);
+  const { data: liveAnnouncements = [] } = useLiveAnnouncements();
+
+  const brandName = liveSettings?.brandName || siteConfig.brandName;
+  const tagline = liveSettings?.tagline || siteConfig.tagline;
+  const description = liveSettings?.description || siteConfig.description;
+
+  usePageMeta(`${brandName} — ${tagline}`, description);
 
   const heroRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const { user } = useAuthStore();
 
-  const enabledSections = homepageSections.filter((item) => item.enabled);
-  const recentNotes = getAllNotes()
+  const enabledSections = homepageSections
+    .filter((item) => {
+      if (!item.enabled) return false;
+      if (item.id === 'python-notes' && liveSettings?.showNotesSection === false)
+        return false;
+      if (
+        item.id === 'python-quizzes' &&
+        liveSettings?.showQuizzesSection === false
+      )
+        return false;
+      if (item.id === 'careers' && liveSettings?.showCareersSection === false)
+        return false;
+      return true;
+    })
+    .map((item) => ({
+      ...item,
+      badge:
+        item.id === 'python-notes'
+          ? liveSettings?.heroBadgeNotes || item.badge
+          : item.id === 'python-quizzes'
+            ? liveSettings?.heroBadgeQuizzes || item.badge
+            : item.id === 'careers'
+              ? liveSettings?.heroBadgeCareers || item.badge
+              : item.badge,
+    }));
+
+  const recentNotes = liveNotes
     .filter((n) => n.status === 'published')
     .slice(-3)
     .reverse();
 
-  const instaUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
-  const ytUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
+  const featuredJobs = liveOpportunities
+    .filter((j) => j.featured && j.status === 'active')
+    .slice(0, 4);
+
+  const bannerAnnouncements = liveAnnouncements.filter((a) =>
+    ['homepage', 'global'].includes(a.placement)
+  );
+
+  const instaUrl = getSafeExternalUrl(liveSettings?.instagramUrl);
+  const ytUrl = getSafeExternalUrl(liveSettings?.youtubeUrl);
 
   useEffect(() => {
     trackEvent('homepage_visit');
@@ -116,11 +160,11 @@ export function HomePage() {
         </div>
 
         <h1 className="pm-hero-stagger mt-5 font-display text-3xl sm:text-5xl font-bold tracking-tight text-white">
-          {siteConfig.brandName}
+          {brandName}
         </h1>
 
         <p className="pm-hero-stagger mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1 text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD343] bg-clip-text text-transparent">
-          {siteConfig.tagline}
+          {tagline}
         </p>
 
         {/* Social & Student Profile Actions */}
@@ -135,7 +179,7 @@ export function HomePage() {
                 className="inline-flex items-center gap-2 rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2 text-xs font-semibold text-pink-200 transition hover:scale-105"
               >
                 <Instagram className="h-4 w-4 text-pink-300" />
-                <span>{socialLinksConfig.instagram.handle}</span>
+                <span>{liveSettings?.instagramHandle || '@_python_mama'}</span>
               </a>
             </MagneticButton>
           )}
@@ -150,7 +194,7 @@ export function HomePage() {
                 className="inline-flex items-center gap-2 rounded-full border border-red-400/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-200 transition hover:scale-105"
               >
                 <Youtube className="h-4 w-4 text-red-400" />
-                <span>{socialLinksConfig.youtube.handle}</span>
+                <span>{liveSettings?.youtubeHandle || '@python_mamaa'}</span>
               </a>
             </MagneticButton>
           )}
@@ -169,6 +213,48 @@ export function HomePage() {
           <PythonMascot state="welcome" compact />
         </div>
       </section>
+
+      {/* Live Announcements */}
+      {liveSettings?.showAnnouncementsBanner !== false &&
+        bannerAnnouncements.length > 0 && (
+          <section className="mx-auto max-w-2xl space-y-2.5">
+            {bannerAnnouncements.slice(0, 2).map((ann) => {
+              const safeCta = getSafeExternalUrl(ann.ctaUrl);
+              return (
+                <div
+                  key={ann.id}
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-[#FFD343]/35 bg-gradient-to-r from-[#101C30]/95 to-[#0D1E3E]/95 px-4 py-3.5 shadow-lg"
+                >
+                  <div className="min-w-0">
+                    <p className="font-display text-sm font-bold text-[#FFD343]">
+                      {ann.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-200">{ann.body}</p>
+                  </div>
+                  {ann.ctaLabel && (
+                    safeCta ? (
+                      <a
+                        href={safeCta}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 rounded-full pm-btn-yellow px-4 py-1.5 text-xs font-bold text-[#080F20]"
+                      >
+                        {ann.ctaLabel}
+                      </a>
+                    ) : ann.ctaUrl?.startsWith('/') ? (
+                      <Link
+                        to={ann.ctaUrl}
+                        className="shrink-0 rounded-full pm-btn-yellow px-4 py-1.5 text-xs font-bold text-[#080F20]"
+                      >
+                        {ann.ctaLabel}
+                      </Link>
+                    ) : null
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
 
       {/* Primary 3 Cylindrical Navigation Cards */}
       <section
@@ -290,7 +376,7 @@ export function HomePage() {
               to="/notes"
               className="text-xs font-semibold text-[#38BDF8] hover:underline"
             >
-              View Day 01–08 →
+              View All Notes →
             </Link>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-3">
@@ -311,6 +397,44 @@ export function HomePage() {
           </div>
         </section>
       )}
+
+      {/* Featured Career Opportunities */}
+      {liveSettings?.showFeaturedOpportunities !== false &&
+        featuredJobs.length > 0 && (
+          <section className="mx-auto max-w-2xl space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="font-display text-sm font-bold uppercase tracking-wider text-slate-400">
+                Featured Career Opportunities
+              </h2>
+              <Link
+                to="/careers"
+                className="text-xs font-semibold text-[#FFD343] hover:underline"
+              >
+                Explore All →
+              </Link>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {featuredJobs.map((job) => (
+                <Link
+                  key={job.id}
+                  to={`/careers/job/${job.slug}`}
+                  className="rounded-2xl border border-white/10 bg-[#101C30]/75 p-3.5 transition hover:border-[#FFD343]/45"
+                >
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                    {job.company?.name ?? job.companyId} •{' '}
+                    {job.opportunityType === 'internship' ? 'Internship' : 'Job'}
+                  </span>
+                  <p className="mt-1 font-display text-sm font-semibold text-white line-clamp-1">
+                    {job.role}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400 line-clamp-1">
+                    {job.location} • {job.workMode}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
     </div>
   );
 }

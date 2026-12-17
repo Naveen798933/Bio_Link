@@ -10,10 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DATA_DIR = path.resolve(__dirname, '../../../src/data');
 
 /**
- * Idempotently populates Supabase PostgreSQL tables with initial levels, badges,
- * Day 01-08 curriculum, companies, opportunities, certificate definitions, and
- * the 210+ validated questions if they are not yet present.
- * Never deletes or resets existing records.
+ * Idempotently populates baseline PostgreSQL records when missing.
+ * Never deletes, resets, or resurrects admin-deleted/archived live records.
  */
 export async function syncInitialSeedData(): Promise<{
   status: 'seeded' | 'tables_not_migrated' | 'skipped';
@@ -33,7 +31,7 @@ export async function syncInitialSeedData(): Promise<{
     };
   }
 
-  // 1. Levels & Badges
+  // 1. Levels & Badges (safe baseline lookup tables)
   await db.from('levels').upsert(
     LEVELS.map((l) => ({
       level_number: l.level,
@@ -55,9 +53,18 @@ export async function syncInitialSeedData(): Promise<{
     { onConflict: 'id', ignoreDuplicates: true }
   );
 
-  // 2. Topics & Notes from src/data/notes.json
+  // Check sentinel setting so live admin deletions/archives are NEVER overwritten on restart
+  const { data: seedMarker } = await db
+    .from('site_settings')
+    .select('value')
+    .eq('key', 'initial_cms_seeded')
+    .maybeSingle();
+
+  const alreadySeededCms = seedMarker?.value === true;
+
+  // 2. Topics & Notes (only insert missing day rows cleanly; preserve all existing edits/status)
   const notesJsonPath = path.join(ROOT_DATA_DIR, 'notes.json');
-  if (fs.existsSync(notesJsonPath)) {
+  if (fs.existsSync(notesJsonPath) && !alreadySeededCms) {
     const notesRaw = JSON.parse(fs.readFileSync(notesJsonPath, 'utf8')) as Array<{
       id: string;
       day: number;
@@ -85,7 +92,7 @@ export async function syncInitialSeedData(): Promise<{
           day_number: note.day,
           title: note.title,
           slug,
-          is_published: note.isPublic !== false && note.day <= 8,
+          is_published: note.status === 'published' && note.isPublic !== false,
         },
         { onConflict: 'id', ignoreDuplicates: true }
       );
@@ -100,7 +107,7 @@ export async function syncInitialSeedData(): Promise<{
           pdf_url: note.pdfUrl,
           video_url: note.videoUrl,
           status: note.status,
-          is_public: note.isPublic !== false && note.day <= 8,
+          is_public: note.isPublic !== false,
           published_at: note.publishedDate
             ? new Date(note.publishedDate).toISOString()
             : null,
@@ -110,122 +117,129 @@ export async function syncInitialSeedData(): Promise<{
     }
   }
 
-  // 3. Companies & Opportunities
-  const companiesPath = path.join(ROOT_DATA_DIR, 'companies.json');
-  const jobsPath = path.join(ROOT_DATA_DIR, 'jobs.json');
-  const companyIdMap = new Map<string, string>();
+  // 3. Companies & Opportunities (seed once so deleted illustrative rows never resurrect)
+  if (!alreadySeededCms) {
+    const companiesPath = path.join(ROOT_DATA_DIR, 'companies.json');
+    const jobsPath = path.join(ROOT_DATA_DIR, 'jobs.json');
+    const companyIdMap = new Map<string, string>();
 
-  if (fs.existsSync(companiesPath)) {
-    const companies = JSON.parse(
-      fs.readFileSync(companiesPath, 'utf8')
-    ) as Array<{
-      id: string;
-      slug: string;
-      name: string;
-      logo: string | null;
-      brandColor: string;
-      industry: string;
-      shortDescription: string;
-      fullDescription: string;
-      website: string | null;
-      careersUrl: string | null;
-      isActive: boolean;
-      isIllustrative?: boolean;
-    }>;
+    if (fs.existsSync(companiesPath)) {
+      const companies = JSON.parse(
+        fs.readFileSync(companiesPath, 'utf8')
+      ) as Array<{
+        id: string;
+        slug: string;
+        name: string;
+        logo: string | null;
+        brandColor: string;
+        industry: string;
+        shortDescription: string;
+        fullDescription: string;
+        website: string | null;
+        careersUrl: string | null;
+        isActive: boolean;
+        isIllustrative?: boolean;
+      }>;
 
-    for (const c of companies) {
-      await db.from('companies').upsert(
-        {
-          slug: c.slug,
-          name: c.name,
-          logo_url: c.logo,
-          brand_color: c.brandColor,
-          industry: c.industry,
-          short_description: c.shortDescription,
-          full_description: c.fullDescription,
-          website_url: c.website,
-          careers_url: c.careersUrl,
-          is_active: c.isActive,
-          is_illustrative: Boolean(c.isIllustrative),
-        },
-        { onConflict: 'slug', ignoreDuplicates: true }
-      );
-      const { data: row } = await db
-        .from('companies')
-        .select('id')
-        .eq('slug', c.slug)
-        .single();
-      if (row) companyIdMap.set(c.id, String(row.id));
+      for (const c of companies) {
+        await db.from('companies').upsert(
+          {
+            slug: c.slug,
+            name: c.name,
+            logo_url: c.logo,
+            brand_color: c.brandColor,
+            industry: c.industry,
+            short_description: c.shortDescription,
+            full_description: c.fullDescription,
+            website_url: c.website,
+            careers_url: c.careersUrl,
+            is_active: c.isActive,
+            is_illustrative: Boolean(c.isIllustrative),
+          },
+          { onConflict: 'slug', ignoreDuplicates: true }
+        );
+        const { data: row } = await db
+          .from('companies')
+          .select('id')
+          .eq('slug', c.slug)
+          .single();
+        if (row) companyIdMap.set(c.id, String(row.id));
+      }
     }
-  }
 
-  if (fs.existsSync(jobsPath)) {
-    const jobs = JSON.parse(fs.readFileSync(jobsPath, 'utf8')) as Array<{
-      slug: string;
-      companyId: string;
-      role: string;
-      opportunityType: string;
-      location: string;
-      workMode: string;
-      experience: string;
-      isFresherEligible: boolean;
-      employmentType: string;
-      salary: string | null;
-      stipend: string | null;
-      eligibleBatches: string[];
-      qualification: string | null;
-      branches: string[];
-      skills: string[];
-      preferredSkills?: string[];
-      description: string;
-      responsibilities: string[];
-      requirements: string[];
-      selectionProcess: string[];
-      applyUrl: string | null;
-      applicationPlatform?: string | null;
-      sourceUrl: string | null;
-      postedDate: string | null;
-      expiryDate: string | null;
-      status: string;
-      featured: boolean;
-    }>;
+    if (fs.existsSync(jobsPath)) {
+      const jobs = JSON.parse(fs.readFileSync(jobsPath, 'utf8')) as Array<{
+        slug: string;
+        companyId: string;
+        role: string;
+        opportunityType: string;
+        location: string;
+        workMode: string;
+        experience: string;
+        isFresherEligible: boolean;
+        employmentType: string;
+        salary: string | null;
+        stipend: string | null;
+        eligibleBatches: string[];
+        qualification: string | null;
+        branches: string[];
+        skills: string[];
+        preferredSkills?: string[];
+        description: string;
+        responsibilities: string[];
+        requirements: string[];
+        selectionProcess: string[];
+        applyUrl: string | null;
+        applicationPlatform?: string | null;
+        sourceUrl: string | null;
+        postedDate: string | null;
+        expiryDate: string | null;
+        status: string;
+        featured: boolean;
+      }>;
 
-    for (const j of jobs) {
-      const dbCompId = companyIdMap.get(j.companyId);
-      if (!dbCompId) continue;
-      await db.from('opportunities').upsert(
-        {
-          slug: j.slug,
-          company_id: dbCompId,
-          role: j.role,
-          opportunity_type: j.opportunityType,
-          location: j.location,
-          work_mode: j.workMode,
-          experience: j.experience,
-          is_fresher_eligible: j.isFresherEligible,
-          employment_type: j.employmentType,
-          salary: j.salary,
-          stipend: j.stipend,
-          eligible_batches: j.eligibleBatches,
-          qualification: j.qualification,
-          branches: j.branches,
-          skills: j.skills,
-          preferred_skills: j.preferredSkills ?? [],
-          description: j.description,
-          responsibilities: j.responsibilities,
-          requirements: j.requirements,
-          selection_process: j.selectionProcess,
-          apply_url: j.applyUrl,
-          application_platform: j.applicationPlatform ?? null,
-          source_url: j.sourceUrl,
-          posted_date: j.postedDate,
-          expiry_date: j.expiryDate,
-          status: j.status,
-          featured: j.featured,
-        },
-        { onConflict: 'slug', ignoreDuplicates: true }
-      );
+      for (const j of jobs) {
+        const dbCompId = companyIdMap.get(j.companyId);
+        if (!dbCompId) continue;
+        await db.from('opportunities').upsert(
+          {
+            slug: j.slug,
+            company_id: dbCompId,
+            role: j.role,
+            opportunity_type: j.opportunityType,
+            location: j.location,
+            work_mode: j.workMode,
+            experience: j.experience,
+            is_fresher_eligible: j.isFresherEligible,
+            employment_type: j.employmentType,
+            salary: j.salary,
+            stipend: j.stipend,
+            eligible_batches: j.eligibleBatches,
+            qualification: j.qualification,
+            branches: j.branches,
+            skills: j.skills,
+            preferred_skills: j.preferredSkills ?? [],
+            description: j.description,
+            responsibilities: j.responsibilities,
+            requirements: j.requirements,
+            selection_process: j.selectionProcess,
+            apply_url: j.applyUrl,
+            application_platform: j.applicationPlatform ?? null,
+            source_url: j.sourceUrl,
+            posted_date: j.postedDate,
+            expiry_date: j.expiryDate,
+            status: j.status,
+            featured: j.featured,
+          },
+          { onConflict: 'slug', ignoreDuplicates: true }
+        );
+      }
     }
+
+    await db.from('site_settings').upsert(
+      { key: 'initial_cms_seeded', value: true, updated_at: new Date().toISOString() },
+      { onConflict: 'key' }
+    );
   }
 
   // 4. Certificate Definitions
@@ -254,7 +268,7 @@ export async function syncInitialSeedData(): Promise<{
     { onConflict: 'id', ignoreDuplicates: true }
   );
 
-  // 5. Question Bank (insert only missing questions by external_key)
+  // 5. Question Bank (insert only missing baseline questions by external_key)
   const { data: existingKeys } = await db
     .from('questions')
     .select('external_key');

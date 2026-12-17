@@ -7,12 +7,14 @@ import { getSafeExternalUrl } from '../../utils/validation';
 import { trackEvent } from '../../services/analytics';
 import { BrandLogo } from '../common/BrandLogo';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useLivePublicSettings } from '../../hooks/useLiveContent';
 
 export function FloatingSocialDock() {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const { pathname } = useLocation();
   const reducedMotion = useReducedMotion();
+  const { data: liveSettings } = useLivePublicSettings();
 
   const dockRef = useRef<HTMLDivElement>(null);
   const instaRef = useRef<HTMLAnchorElement>(null);
@@ -122,8 +124,12 @@ export function FloatingSocialDock() {
     }
   };
 
-  const instagramUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
-  const youtubeUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
+  const instagramUrl = getSafeExternalUrl(
+    liveSettings?.instagramUrl || socialLinksConfig.instagram.url
+  );
+  const youtubeUrl = getSafeExternalUrl(
+    liveSettings?.youtubeUrl || socialLinksConfig.youtube.url
+  );
 
   if (isActiveQuiz) return null;
 

@@ -11,6 +11,11 @@ import {
 } from '../data/store.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { getDefaultCertificateOverlayConfig } from '../services/certificateService.js';
+import {
+  mapCompanyRowToApi,
+  mapOpportunityRowToApi,
+  slugify,
+} from '../services/cmsMappers.js';
 import type {
   AdminAuditLog,
   AnnouncementRecord,
@@ -95,8 +100,18 @@ export class TestMemoryRepository implements PlatformRepository {
   async setNoteDayPublished(day: number, publish: boolean): Promise<number[]> {
     if (publish) platformStore.publishedNoteDays.add(day);
     else platformStore.publishedNoteDays.delete(day);
+    const existing = this.noteMetadata.get(day) ?? {};
+    this.noteMetadata.set(day, {
+      ...existing,
+      status: publish ? 'published' : 'coming_soon',
+    });
     return this.getPublishedNoteDays();
   }
+
+  private noteAssetsByDay = new Map<
+    number,
+    Array<{ id: string; page_number: number; image_url: string; caption?: string | null }>
+  >();
 
   async getNotesCatalog(includeUnpublished = false) {
     const out: Array<Record<string, unknown>> = [];
@@ -108,12 +123,42 @@ export class TestMemoryRepository implements PlatformRepository {
         (custom?.status as string | undefined) ??
         (isPub ? 'published' : day === 8 ? 'coming_soon' : 'unpublished');
       if (!includeUnpublished && status === 'unpublished') continue;
+      if (!includeUnpublished && status === 'draft') continue;
+      const assets = [...(this.noteAssetsByDay.get(day) ?? [])].sort(
+        (a, b) => a.page_number - b.page_number
+      );
+      const isPublishedFlag = status === 'published';
       out.push({
+        id: `day-${String(day).padStart(2, '0')}`,
         day,
         day_number: day,
         title: (custom?.title as string) || topic?.title || `Day ${day}`,
+        slug: `day-${String(day).padStart(2, '0')}`,
+        is_published: isPublishedFlag,
         status,
         ...custom,
+        notes: [
+          {
+            subtitle: custom?.subtitle ?? '',
+            description: custom?.description ?? '',
+            lesson_explanation: custom?.lessonExplanation ?? null,
+            study_notes: custom?.studyNotes ?? null,
+            learning_objectives: custom?.learningObjectives ?? [],
+            coding_examples: custom?.codingExamples ?? [],
+            interview_qa: custom?.interviewQa ?? [],
+            youtube_video_url: custom?.youtubeVideoUrl ?? null,
+            youtube_short_url: custom?.youtubeShortUrl ?? null,
+            instagram_reel_url: custom?.instagramReelUrl ?? null,
+            instagram_post_url: custom?.instagramPostUrl ?? null,
+            additional_reference_url: custom?.additionalReferenceUrl ?? null,
+            pdf_url: custom?.pdfUrl ?? null,
+            pdf_storage_path: custom?.pdfStoragePath ?? null,
+            status,
+            is_public: status === 'published' || status === 'coming_soon',
+            scheduled_publish_at: custom?.scheduledPublishAt ?? null,
+            note_assets: assets,
+          },
+        ],
       });
     }
     return out;
@@ -124,32 +169,269 @@ export class TestMemoryRepository implements PlatformRepository {
     return all.find((n) => Number(n.day) === day) ?? null;
   }
 
-  async addNoteAsset() {}
+  async addNoteAsset(
+    day: number,
+    pageNumber: number,
+    imageUrl: string,
+    caption?: string
+  ) {
+    const list = this.noteAssetsByDay.get(day) ?? [];
+    const maxPage = list.reduce((m, item) => Math.max(m, item.page_number), 0);
+    const assigned = pageNumber > 0 ? Math.max(pageNumber, maxPage + 1) : maxPage + 1;
+    list.push({
+      id: crypto.randomUUID(),
+      page_number: assigned,
+      image_url: imageUrl,
+      caption: caption ?? null,
+    });
+    this.noteAssetsByDay.set(day, list);
+  }
 
-  async getCompanies() {
-    return this.companies;
+  async replaceNoteAsset(assetId: string, imageUrl: string, caption?: string) {
+    for (const [day, list] of this.noteAssetsByDay.entries()) {
+      const target = list.find((a) => a.id === assetId);
+      if (target) {
+        target.image_url = imageUrl;
+        if (caption !== undefined) target.caption = caption;
+        this.noteAssetsByDay.set(day, list);
+        return;
+      }
+    }
+  }
+
+  async getCompanies(includeInactive = false) {
+    const mapped = this.companies.map((c) => mapCompanyRowToApi(c));
+    if (includeInactive) return mapped;
+    return mapped.filter((c) => c.status === 'published' && c.isActive);
   }
 
   async getCompanyBySlug(slug: string) {
-    return this.companies.find((c) => c.slug === slug) ?? null;
+    const found = this.companies.find((c) => c.slug === slug);
+    return found ? mapCompanyRowToApi(found) : null;
+  }
+
+  async getCompanyById(id: string) {
+    const found = this.companies.find((c) => String(c.id) === id);
+    return found ? mapCompanyRowToApi(found) : null;
   }
 
   async upsertCompany(company: Record<string, unknown>) {
-    this.companies.push(company);
-    return company;
+    const id = company.id ? String(company.id) : crypto.randomUUID();
+    const rawSlug = String(company.slug || company.name || 'company');
+    let slug = slugify(rawSlug);
+    let idx = 2;
+    while (this.companies.some((c) => c.slug === slug && String(c.id) !== id)) {
+      slug = `${slugify(rawSlug)}-${idx++}`;
+    }
+    const status = String(
+      company.status || (company.isActive === false ? 'archived' : 'published')
+    );
+    const saved: Record<string, unknown> = {
+      id,
+      slug,
+      name: String(company.name || 'Company'),
+      logo_url: (company.logo_url ?? company.logo ?? null) as string | null,
+      brand_color: String(company.brand_color ?? company.brandColor ?? '#3776AB'),
+      industry: String(company.industry ?? 'Technology'),
+      short_description: String(
+        company.short_description ?? company.shortDescription ?? ''
+      ),
+      full_description: String(
+        company.full_description ?? company.fullDescription ?? ''
+      ),
+      business_activities:
+        (company.business_activities ?? company.businessActivities ?? null) as string | null,
+      website_url: (company.website_url ?? company.website ?? null) as string | null,
+      careers_url: (company.careers_url ?? company.careersUrl ?? null) as string | null,
+      is_active: status === 'published' && company.isActive !== false,
+      is_illustrative: Boolean(company.is_illustrative ?? company.isIllustrative ?? false),
+      status,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const existingIdx = this.companies.findIndex((c) => String(c.id) === id);
+    if (existingIdx >= 0) this.companies[existingIdx] = saved;
+    else this.companies.unshift(saved);
+    return mapCompanyRowToApi(saved);
   }
 
-  async getOpportunities() {
-    return this.opportunities;
+  async updateCompanyStatus(id: string, status: 'draft' | 'published' | 'archived') {
+    const found = this.companies.find((c) => String(c.id) === id);
+    if (!found) return null;
+    found.status = status;
+    found.is_active = status === 'published';
+    found.archived_at = status === 'archived' ? new Date().toISOString() : null;
+    return mapCompanyRowToApi(found);
   }
 
-  async getOpportunityBySlug(slug: string) {
-    return this.opportunities.find((o) => o.slug === slug) ?? null;
+  async deleteCompany(id: string) {
+    const linked = this.opportunities.filter(
+      (o) => String(o.company_id ?? o.companyId) === id
+    );
+    if (linked.length > 0) {
+      throw new HttpError(409, `Cannot delete company with ${linked.length} linked opportunities.`);
+    }
+    this.companies = this.companies.filter((c) => String(c.id) !== id);
+  }
+
+  async getOpportunities(filters?: {
+    status?: string;
+    companyId?: string;
+    includeNonPublic?: boolean;
+  }) {
+    const mapped = this.opportunities.map((o) => {
+      const comp = this.companies.find(
+        (c) => String(c.id) === String(o.company_id ?? o.companyId)
+      );
+      return mapOpportunityRowToApi({ ...o, companies: comp });
+    });
+    return mapped.filter((o) => {
+      if (filters?.status && o.rawStatus !== filters.status && o.status !== filters.status) {
+        return false;
+      }
+      if (filters?.companyId && o.companyId !== filters.companyId) return false;
+      if (!filters?.includeNonPublic) {
+        if (
+          o.company &&
+          (o.company.status === 'archived' || o.company.status === 'draft' || !o.company.isActive)
+        ) {
+          return false;
+        }
+        return o.status === 'active' || o.status === 'demo_preview' || o.status === 'closed';
+      }
+      return true;
+    });
+  }
+
+  async listOpportunitiesPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    status?: string;
+    type?: string;
+    companyId?: string;
+    featured?: boolean;
+    sort?: 'newest' | 'oldest' | 'deadline';
+  }) {
+    const all = (await this.getOpportunities({ includeNonPublic: true })) as Array<
+      ReturnType<typeof mapOpportunityRowToApi>
+    >;
+    const counts: Record<string, number> = {
+      all: all.length,
+      job: all.filter((o) => o.opportunityType === 'job').length,
+      internship: all.filter((o) => o.opportunityType === 'internship').length,
+      active: all.filter((o) => o.rawStatus === 'active' && o.status !== 'closed').length,
+      draft: all.filter((o) => o.rawStatus === 'draft').length,
+      scheduled: all.filter((o) => o.rawStatus === 'scheduled' && o.status === 'scheduled').length,
+      expired: all.filter((o) => o.status === 'closed').length,
+      archived: all.filter((o) => o.rawStatus === 'archived').length,
+    };
+    let filtered = all;
+    if (filters.type === 'job' || filters.type === 'internship') {
+      filtered = filtered.filter((o) => o.opportunityType === filters.type);
+    }
+    if (filters.companyId) filtered = filtered.filter((o) => o.companyId === filters.companyId);
+    if (filters.featured !== undefined) {
+      filtered = filtered.filter((o) => o.featured === filters.featured);
+    }
+    if (filters.status && filters.status !== 'all') {
+      if (filters.status === 'published') {
+        filtered = filtered.filter((o) => o.status === 'active' || o.status === 'demo_preview');
+      } else if (filters.status === 'expired' || filters.status === 'closed') {
+        filtered = filtered.filter((o) => o.status === 'closed');
+      } else {
+        filtered = filtered.filter((o) => o.rawStatus === filters.status);
+      }
+    }
+    if (filters.q) {
+      const s = filters.q.toLowerCase();
+      filtered = filtered.filter(
+        (o) =>
+          o.role.toLowerCase().includes(s) ||
+          o.location.toLowerCase().includes(s) ||
+          (o.company?.name.toLowerCase().includes(s) ?? false)
+      );
+    }
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      counts,
+    };
+  }
+
+  async getOpportunityBySlug(slug: string, includeNonPublic = false) {
+    const found = this.opportunities.find((o) => o.slug === slug);
+    if (!found) return null;
+    const comp = this.companies.find(
+      (c) => String(c.id) === String(found.company_id ?? found.companyId)
+    );
+    const mapped = mapOpportunityRowToApi({ ...found, companies: comp });
+    if (
+      !includeNonPublic &&
+      (mapped.rawStatus === 'draft' ||
+        mapped.rawStatus === 'archived' ||
+        mapped.status === 'scheduled')
+    ) {
+      return null;
+    }
+    return mapped;
+  }
+
+  async getOpportunityById(id: string) {
+    const found = this.opportunities.find((o) => String(o.id) === id);
+    if (!found) return null;
+    const comp = this.companies.find(
+      (c) => String(c.id) === String(found.company_id ?? found.companyId)
+    );
+    return mapOpportunityRowToApi({ ...found, companies: comp });
   }
 
   async upsertOpportunity(opportunity: Record<string, unknown>) {
-    this.opportunities.push(opportunity);
-    return opportunity;
+    const id = opportunity.id ? String(opportunity.id) : crypto.randomUUID();
+    const role = String(opportunity.role || '').trim();
+    if (!role) throw new HttpError(400, 'Job or internship role title is required');
+    const rawSlug = String(opportunity.slug || `${role}-${opportunity.location || 'india'}`);
+    let slug = slugify(rawSlug);
+    let idx = 2;
+    while (this.opportunities.some((o) => o.slug === slug && String(o.id) !== id)) {
+      slug = `${slugify(rawSlug)}-${idx++}`;
+    }
+    const saved: Record<string, unknown> = {
+      ...opportunity,
+      id,
+      slug,
+      company_id: String(opportunity.company_id ?? opportunity.companyId ?? ''),
+      status: String(opportunity.status ?? 'draft'),
+      created_at: (opportunity.created_at as string) ?? new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const existingIdx = this.opportunities.findIndex((o) => String(o.id) === id);
+    if (existingIdx >= 0) this.opportunities[existingIdx] = saved;
+    else this.opportunities.unshift(saved);
+    return this.getOpportunityById(id) as Promise<Record<string, unknown>>;
+  }
+
+  async deleteOpportunity(id: string) {
+    this.opportunities = this.opportunities.filter((o) => String(o.id) !== id);
+  }
+
+  async bulkUpdateOpportunityStatus(
+    ids: string[],
+    status: 'active' | 'draft' | 'closed' | 'archived'
+  ) {
+    let updated = 0;
+    for (const o of this.opportunities) {
+      if (ids.includes(String(o.id))) {
+        o.status = status;
+        updated += 1;
+      }
+    }
+    return updated;
   }
 
   async getAuthIdentity(
@@ -206,13 +488,95 @@ export class TestMemoryRepository implements PlatformRepository {
     return !exists;
   }
 
-  async listStudents(): Promise<StudentProfile[]> {
-    return Array.from(platformStore.profiles.values());
+  async listStudents(query?: string): Promise<StudentProfile[]> {
+    const all = Array.from(platformStore.profiles.values());
+    if (!query) return all;
+    const s = query.toLowerCase();
+    return all.filter(
+      (p) =>
+        p.displayName.toLowerCase().includes(s) ||
+        (p.certificateName?.toLowerCase().includes(s) ?? false)
+    );
   }
 
-  async updateUserRole(userId: string, role: UserRole): Promise<void> {
+  async listStudentsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    role?: string;
+    status?: string;
+    sort?: 'newest' | 'xp' | 'streak';
+  }) {
+    let all = await this.listStudents(filters.q);
+    if (filters.role && filters.role !== 'all') {
+      all = all.filter((s) => s.roles.includes(filters.role as UserRole));
+    }
+    if (filters.status === 'active' || filters.status === 'suspended') {
+      all = all.filter((s) => s.accountStatus === filters.status);
+    }
+    if (filters.sort === 'xp') all.sort((a, b) => b.totalXp - a.totalXp);
+    else if (filters.sort === 'streak') all.sort((a, b) => b.currentStreak - a.currentStreak);
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(200, Math.max(1, filters.pageSize ?? 25));
+    const start = (page - 1) * pageSize;
+    return {
+      items: all.slice(start, start + pageSize),
+      total: all.length,
+      page,
+      pageSize,
+    };
+  }
+
+  async getStudentDetailAdmin(userId: string) {
+    const profile = platformStore.profiles.get(userId);
+    if (!profile) return null;
+    const quizHistory = await this.getUserQuizHistory(userId);
+    const officialCompletions = await this.getOfficialCompletions(
+      userId,
+      '100-days-of-python'
+    );
+    const v3Certificates = await this.listV3Certificates({ userId });
+    const codingSubmissionsCount = Array.from(this.codingSubs.values()).filter(
+      (s) => s.userId === userId
+    ).length;
+    return {
+      profile,
+      quizHistory,
+      codingSubmissionsCount,
+      officialCompletions,
+      v3Certificates,
+    };
+  }
+
+  async updateStudentStatus(userId: string, status: 'active' | 'suspended') {
     const profile = platformStore.getOrCreateProfile(userId);
-    if (!profile.roles.includes(role)) profile.roles.push(role);
+    profile.accountStatus = status;
+    return profile;
+  }
+
+  async updateUserRole(
+    userId: string,
+    role: UserRole,
+    actorUserId?: string
+  ): Promise<void> {
+    if (actorUserId && actorUserId === userId && role !== 'super_admin') {
+      throw new HttpError(
+        409,
+        'Self-lockout protection: you cannot remove your own super_admin privileges.'
+      );
+    }
+    const profile = platformStore.getOrCreateProfile(userId);
+    if (role !== 'super_admin' && profile.roles.includes('super_admin')) {
+      const superAdmins = Array.from(platformStore.profiles.values()).filter((p) =>
+        p.roles.includes('super_admin')
+      );
+      if (superAdmins.length <= 1) {
+        throw new HttpError(409, 'Cannot demote the only remaining Super Admin account.');
+      }
+      profile.roles = [role];
+    } else if (!profile.roles.includes(role)) {
+      profile.roles.push(role);
+    }
   }
 
   async getQuestions(filter?: {
@@ -230,9 +594,75 @@ export class TestMemoryRepository implements PlatformRepository {
     return platformStore.questions.find((q) => q.id === idOrKey) ?? null;
   }
 
+  async listQuestionsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    dayNumber?: number;
+    questionType?: string;
+    difficulty?: string;
+    publicationStatus?: string;
+    q?: string;
+  }) {
+    let filtered = await this.getQuestions({ dayNumber: filters.dayNumber });
+    if (filters.questionType && filters.questionType !== 'all') {
+      filtered = filtered.filter((item) => item.questionType === filters.questionType);
+    }
+    if (filters.difficulty && filters.difficulty !== 'all') {
+      filtered = filtered.filter((item) => item.difficulty === filters.difficulty);
+    }
+    if (filters.publicationStatus && filters.publicationStatus !== 'all') {
+      filtered = filtered.filter(
+        (item) => item.publicationStatus === filters.publicationStatus
+      );
+    }
+    if (filters.q) {
+      const s = filters.q.toLowerCase();
+      filtered = filtered.filter(
+        (item) =>
+          item.questionText.toLowerCase().includes(s) ||
+          item.conceptId.toLowerCase().includes(s) ||
+          item.id.toLowerCase().includes(s)
+      );
+    }
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+    };
+  }
+
   async createQuestion(question: StoredQuestion): Promise<StoredQuestion> {
     platformStore.questions.push(question);
     return question;
+  }
+
+  async updateQuestion(idOrKey: string, updates: Partial<StoredQuestion>) {
+    const idx = platformStore.questions.findIndex((q) => q.id === idOrKey);
+    if (idx === -1) throw new HttpError(404, 'Question not found');
+    const prev = platformStore.questions[idx];
+    const nextDay = updates.dayNumber ?? prev.dayNumber;
+    const updated: StoredQuestion = {
+      ...prev,
+      ...updates,
+      id: prev.id,
+      dayNumber: nextDay,
+      topicId: `day-${String(nextDay).padStart(2, '0')}`,
+      version: prev.version + 1,
+      updatedAt: new Date().toISOString(),
+    };
+    platformStore.questions[idx] = updated;
+    return updated;
+  }
+
+  async updateQuestionStatus(
+    idOrKey: string,
+    status: 'draft' | 'published' | 'archived'
+  ) {
+    return this.updateQuestion(idOrKey, { publicationStatus: status });
   }
 
   async getUserRecentlySeenQuestionIds(userId: string): Promise<Set<string>> {
@@ -524,9 +954,28 @@ export class TestMemoryRepository implements PlatformRepository {
     });
   }
 
-  async getAdminOverview() {
+  async getAdminOverview(days = 14) {
+    const safeDays = Math.min(90, Math.max(1, days));
+    const allOpps = (await this.getOpportunities({ includeNonPublic: true })) as Array<
+      ReturnType<typeof mapOpportunityRowToApi>
+    >;
+    const storageBytesUsed = this.mediaAssets.reduce(
+      (s, m) => s + Number(m.sizeBytes ?? 0),
+      0
+    );
+    const activitySeries = Array.from({ length: safeDays }, (_, i) => ({
+      date: new Date(Date.now() - (safeDays - 1 - i) * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+      registrations: 0,
+      quizAttempts: 0,
+      jobClicks: 0,
+    }));
+
     return {
       totalStudents: platformStore.profiles.size,
+      activeStudentsRecent: platformStore.profiles.size,
+      newRegistrationsRecent: platformStore.profiles.size,
       publishedNoteDays: Array.from(platformStore.publishedNoteDays).sort(
         (a, b) => a - b
       ),
@@ -534,14 +983,68 @@ export class TestMemoryRepository implements PlatformRepository {
       publishedQuestions: platformStore.questions.filter(
         (q) => q.publicationStatus === 'published'
       ).length,
+      totalJobs: allOpps.filter(
+        (o) => o.opportunityType === 'job' && o.rawStatus !== 'archived'
+      ).length,
+      activeInternships: allOpps.filter(
+        (o) =>
+          o.opportunityType === 'internship' &&
+          (o.status === 'active' || o.status === 'demo_preview')
+      ).length,
+      expiredOpportunities: allOpps.filter((o) => o.status === 'closed').length,
+      jobClicksRecent: platformStore.analyticsEvents.filter((e) =>
+        ['apply_now_click', 'job_detail_visit'].includes(e.eventName)
+      ).length,
       completedAttempts: platformStore.results.size,
       certificatesIssued: platformStore.certificates.size,
+      storageBytesUsed,
       recentAuditLogs: platformStore.auditLogs.slice(0, 20),
+      activitySeries,
     };
   }
 
-  async getAuditLogs() {
-    return platformStore.auditLogs.slice(0, 100);
+  async getAuditLogs(filters?: {
+    page?: number;
+    pageSize?: number;
+    action?: string;
+    targetTable?: string;
+    q?: string;
+  }) {
+    return (await this.listAuditLogsPaginated(filters ?? {})).items;
+  }
+
+  async listAuditLogsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    action?: string;
+    targetTable?: string;
+    q?: string;
+  }) {
+    let items = platformStore.auditLogs;
+    if (filters.action && filters.action !== 'all') {
+      items = items.filter((l) => l.action === filters.action);
+    }
+    if (filters.targetTable && filters.targetTable !== 'all') {
+      items = items.filter((l) => l.targetTable === filters.targetTable);
+    }
+    if (filters.q) {
+      const s = filters.q.toLowerCase();
+      items = items.filter(
+        (l) =>
+          l.action.toLowerCase().includes(s) ||
+          l.targetId.toLowerCase().includes(s) ||
+          l.targetTable.toLowerCase().includes(s)
+      );
+    }
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize),
+      total: items.length,
+      page,
+      pageSize,
+    };
   }
 
   async getSiteSettings() {
@@ -572,13 +1075,17 @@ export class TestMemoryRepository implements PlatformRepository {
     subtitle?: string;
     description?: string;
     lessonExplanation?: string;
+    studyNotes?: string | null;
     learningObjectives?: string[];
+    codingExamples?: Array<{ title: string; code: string; output?: string }>;
+    interviewQa?: Array<{ question: string; answer: string }>;
     youtubeVideoUrl?: string | null;
     youtubeShortUrl?: string | null;
     instagramReelUrl?: string | null;
     instagramPostUrl?: string | null;
     additionalReferenceUrl?: string | null;
     pdfUrl?: string | null;
+    pdfStoragePath?: string | null;
     status?: string;
     scheduledPublishAt?: string | null;
   }) {
@@ -589,8 +1096,27 @@ export class TestMemoryRepository implements PlatformRepository {
     return merged;
   }
 
-  async reorderNoteAssets() {}
-  async deleteNoteAsset() {}
+  async reorderNoteAssets(day: number, orderedAssetIds: string[]) {
+    const list = this.noteAssetsByDay.get(day) ?? [];
+    const byId = new Map(list.map((a) => [a.id, a]));
+    const reordered = orderedAssetIds
+      .map((id, idx) => {
+        const item = byId.get(id);
+        return item ? { ...item, page_number: idx + 1 } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+    this.noteAssetsByDay.set(day, reordered);
+  }
+
+  async deleteNoteAsset(assetId: string) {
+    for (const [day, list] of this.noteAssetsByDay.entries()) {
+      const next = list.filter((a) => a.id !== assetId);
+      if (next.length !== list.length) {
+        this.noteAssetsByDay.set(day, next);
+        return;
+      }
+    }
+  }
 
   async getOfficialCompletions(userId: string, courseId: string) {
     return Array.from(this.officialCompletions.values())
@@ -1011,13 +1537,71 @@ export class TestMemoryRepository implements PlatformRepository {
     return rec;
   }
 
-  async listMediaAssets() {
-    return this.mediaAssets;
+  async listMediaAssets(filters?: { bucket?: string; folder?: string; q?: string }) {
+    let items = this.mediaAssets;
+    if (filters?.bucket && filters.bucket !== 'all') {
+      items = items.filter((m) => m.bucket === filters.bucket);
+    }
+    if (filters?.folder && filters.folder !== 'all') {
+      items = items.filter((m) => m.folder === filters.folder);
+    }
+    if (filters?.q) {
+      const s = filters.q.toLowerCase();
+      items = items.filter(
+        (m) =>
+          m.fileName.toLowerCase().includes(s) ||
+          (m.title?.toLowerCase().includes(s) ?? false)
+      );
+    }
+    return items;
+  }
+
+  async updateMediaAsset(
+    id: string,
+    updates: { title?: string | null; altText?: string | null; folder?: string }
+  ) {
+    const idx = this.mediaAssets.findIndex((m) => m.id === id);
+    if (idx === -1) throw new HttpError(404, 'Media asset not found');
+    this.mediaAssets[idx] = {
+      ...this.mediaAssets[idx],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    return this.mediaAssets[idx];
+  }
+
+  async deleteMediaAsset(id: string) {
+    const asset = this.mediaAssets.find((m) => m.id === id);
+    if (!asset) throw new HttpError(404, 'Media asset not found');
+    const url = asset.publicUrl;
+    const inNotes = Array.from(this.noteAssetsByDay.values()).some((list) =>
+      list.some((a) => a.image_url === url)
+    );
+    const inCompanies = this.companies.some(
+      (c) => String(c.logo_url ?? c.logo ?? '') === url
+    );
+    if (inNotes || inCompanies) {
+      throw new HttpError(
+        409,
+        'Cannot delete this asset because it is referenced by published content.'
+      );
+    }
+    this.mediaAssets = this.mediaAssets.filter((m) => m.id !== id);
+    return { deleted: true };
   }
 
   async listAnnouncements(activeOnly = false) {
-    if (activeOnly) return this.announcements.filter((a) => a.isActive);
-    return this.announcements;
+    const nowMs = Date.now();
+    const sorted = [...this.announcements].sort(
+      (a, b) => (b.priority ?? 0) - (a.priority ?? 0)
+    );
+    if (!activeOnly) return sorted;
+    return sorted.filter((a) => {
+      if (a.status === 'archived') return false;
+      if (a.startsAt && Date.parse(a.startsAt) > nowMs) return false;
+      if (a.endsAt && Date.parse(a.endsAt) < nowMs) return false;
+      return a.isActive;
+    });
   }
 
   async upsertAnnouncement(
@@ -1027,6 +1611,7 @@ export class TestMemoryRepository implements PlatformRepository {
       placement: AnnouncementRecord['placement'];
     }
   ) {
+    const status = ann.status ?? (ann.isActive ? 'published' : 'draft');
     const rec: AnnouncementRecord = {
       id: ann.id || crypto.randomUUID(),
       title: ann.title,
@@ -1034,7 +1619,10 @@ export class TestMemoryRepository implements PlatformRepository {
       ctaLabel: ann.ctaLabel ?? null,
       ctaUrl: ann.ctaUrl ?? null,
       placement: ann.placement,
-      isActive: ann.isActive ?? false,
+      isActive: ann.isActive ?? status === 'published',
+      priority: ann.priority ?? 0,
+      status,
+      archivedAt: status === 'archived' ? new Date().toISOString() : null,
       startsAt: ann.startsAt ?? null,
       endsAt: ann.endsAt ?? null,
       createdAt: new Date().toISOString(),
@@ -1043,6 +1631,10 @@ export class TestMemoryRepository implements PlatformRepository {
     if (idx >= 0) this.announcements[idx] = rec;
     else this.announcements.unshift(rec);
     return rec;
+  }
+
+  async deleteAnnouncement(id: string) {
+    this.announcements = this.announcements.filter((a) => a.id !== id);
   }
 
   async getOfficialCourseLeaderboard(currentUserId?: string) {

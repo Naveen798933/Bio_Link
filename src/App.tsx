@@ -14,6 +14,10 @@ import {
   safeSetSessionStorage,
 } from './utils/storage';
 import { useReducedMotion } from './hooks/useReducedMotion';
+import {
+  useLiveCmsRealtimeSync,
+  useLivePublicSettings,
+} from './hooks/useLiveContent';
 import { useAuthStore } from './stores/useAuthStore';
 import { useTurnstileStore } from './stores/useTurnstileStore';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -24,7 +28,11 @@ import { PageTransition } from './components/common/PageTransition';
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 60_000, retry: 1 },
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: true,
+      retry: 1,
+    },
   },
 });
 
@@ -118,6 +126,8 @@ function ScrollToTop() {
 }
 
 function AppRouter() {
+  useLiveCmsRealtimeSync();
+  const { data: liveSettings } = useLivePublicSettings();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const reducedMotion = useReducedMotion();
@@ -145,6 +155,35 @@ function AppRouter() {
     safeSetSessionStorage(siteConfig.intro.sessionStorageKey, '1');
     setShowIntro(false);
   };
+
+  if (
+    liveSettings?.maintenanceMode &&
+    !pathname.startsWith('/certificate/verify') &&
+    pathname !== '/privacy' &&
+    pathname !== '/terms'
+  ) {
+    return (
+      <div className="min-h-screen bg-[#080F20] text-white flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-3xl border border-[#FFD43B]/35 bg-[#101C30]/95 p-7 text-center shadow-2xl">
+          <img
+            src={liveSettings.logoUrl || siteConfig.logo.src}
+            alt={liveSettings.brandName}
+            className="mx-auto h-16 w-16 rounded-full border border-[#FFD43B]/60 object-cover"
+          />
+          <h1 className="mt-4 font-display text-2xl font-bold text-white">
+            {liveSettings.brandName}
+          </h1>
+          <p className="mt-1 text-xs uppercase tracking-[0.2em] text-[#FFD43B]">
+            Scheduled Upgrade in Progress
+          </p>
+          <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+            {liveSettings.maintenanceMessage ||
+              'We are upgrading Python Mama. Please check back in a few minutes.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

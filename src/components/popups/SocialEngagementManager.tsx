@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { siteConfig } from '../../data/siteConfig';
 import { socialLinksConfig } from '../../services/contentService';
+import { useLivePublicSettings } from '../../hooks/useLiveContent';
 import {
   safeGetLocalStorage,
   safeGetSessionStorage,
@@ -141,15 +142,22 @@ export function SocialEngagementManager() {
     }
   };
 
+  const { data: liveSettings } = useLivePublicSettings();
   if (!visibleVariant) return null;
 
-  const instaUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
-  const ytUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
+  const instaUrl = getSafeExternalUrl(
+    liveSettings?.instagramUrl || socialLinksConfig.instagram.url
+  );
+  const ytUrl = getSafeExternalUrl(
+    liveSettings?.youtubeUrl || socialLinksConfig.youtube.url
+  );
   const latestPostUrl = getSafeExternalUrl(
-    socialLinksConfig.instagram.latestPostUrl
+    liveSettings?.instagramLatestPostUrl ||
+      socialLinksConfig.instagram.latestPostUrl
   );
   const latestVideoUrl = getSafeExternalUrl(
-    socialLinksConfig.youtube.latestVideoUrl
+    liveSettings?.youtubeLatestVideoUrl ||
+      socialLinksConfig.youtube.latestVideoUrl
   );
 
   const popupCopy = socialLinksConfig.popups[visibleVariant];

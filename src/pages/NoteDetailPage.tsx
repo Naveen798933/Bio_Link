@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -16,22 +16,27 @@ import {
   Trophy,
   Youtube,
 } from 'lucide-react';
-import { apiRequest, isBackendApiConfigured } from '../services/apiClient';
-import { getAdjacentNotes, getNoteByDay } from '../services/contentService';
+import { useLiveNoteDetail, useLiveNotes } from '../hooks/useLiveContent';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { getSafeExternalUrl } from '../utils/validation';
 import { trackEvent } from '../services/analytics';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
+import { CapsuleSkeletonList } from '../components/common/LoadingSkeleton';
 import { HandwrittenNotesViewer } from '../components/notes/HandwrittenNotesViewer';
 
 export function NoteDetailPage() {
   const { dayNumber } = useParams();
   const parsedDay = Number(dayNumber);
-  const note = Number.isInteger(parsedDay) ? getNoteByDay(parsedDay) : undefined;
-  const { prev, next } = note
-    ? getAdjacentNotes(note.day)
-    : { prev: null, next: null };
+  const { data: note, isLoading: noteLoading } = useLiveNoteDetail(
+    Number.isInteger(parsedDay) ? parsedDay : 0
+  );
+  const { data: allNotes = [] } = useLiveNotes();
+
+  const sortedNotes = [...allNotes].sort((a, b) => a.day - b.day);
+  const idx = note ? sortedNotes.findIndex((n) => n.day === note.day) : -1;
+  const prev = idx > 0 ? sortedNotes[idx - 1] : null;
+  const next = idx >= 0 && idx < sortedNotes.length - 1 ? sortedNotes[idx + 1] : null;
 
   const {
     completedDays,
@@ -40,37 +45,6 @@ export function NoteDetailPage() {
     toggleBookmark,
     markVisitedDay,
   } = useLearningProgress();
-
-  const [liveLinks, setLiveLinks] = useState<{
-    videoUrl?: string | null;
-    shortUrl?: string | null;
-    reelUrl?: string | null;
-    postUrl?: string | null;
-  }>({});
-
-  useEffect(() => {
-    if (!note || !isBackendApiConfigured()) return;
-    apiRequest<{
-      notes?: Array<{
-        youtube_video_url?: string | null;
-        youtube_short_url?: string | null;
-        instagram_reel_url?: string | null;
-        instagram_post_url?: string | null;
-      }>;
-    }>(`/api/notes/${note.day}`)
-      .then((res) => {
-        const n = res.notes?.[0];
-        if (n) {
-          setLiveLinks({
-            videoUrl: n.youtube_video_url,
-            shortUrl: n.youtube_short_url,
-            reelUrl: n.instagram_reel_url,
-            postUrl: n.instagram_post_url,
-          });
-        }
-      })
-      .catch(() => {});
-  }, [note]);
 
   usePageMeta(
     note
@@ -84,6 +58,10 @@ export function NoteDetailPage() {
     markVisitedDay(note.day);
     trackEvent('note_detail_visit', { day: note.day, title: note.title });
   }, [note, markVisitedDay]);
+
+  if (noteLoading && !note) {
+    return <CapsuleSkeletonList count={4} />;
+  }
 
   if (!note) {
     return (
@@ -112,9 +90,13 @@ export function NoteDetailPage() {
   const isCompleted = completedDays.includes(note.day);
   const isBookmarked = bookmarkedDays.includes(note.day);
   const safePdfUrl = getSafeExternalUrl(note.pdfUrl);
-  const safeVideoUrl = getSafeExternalUrl(liveLinks.videoUrl || note.videoUrl);
-  const safeShortUrl = getSafeExternalUrl(liveLinks.shortUrl);
-  const safeReelUrl = getSafeExternalUrl(liveLinks.reelUrl);
+  const safeVideoUrl = getSafeExternalUrl(
+    note.youtubeVideoUrl || note.videoUrl
+  );
+  const safeShortUrl = getSafeExternalUrl(note.youtubeShortUrl);
+  const safeReelUrl = getSafeExternalUrl(note.instagramReelUrl);
+  const safePostUrl = getSafeExternalUrl(note.instagramPostUrl);
+  const safeRefUrl = getSafeExternalUrl(note.additionalReferenceUrl);
   const isPublished = note.status === 'published';
 
   return (
@@ -181,6 +163,11 @@ export function NoteDetailPage() {
         <h1 className="mt-3 font-display text-2xl sm:text-4xl font-bold text-white">
           {note.title}
         </h1>
+        {note.subtitle && (
+          <p className="mt-1 text-sm sm:text-base font-medium text-[#38BDF8]">
+            {note.subtitle}
+          </p>
+        )}
         <p className="mt-2 text-sm sm:text-base leading-relaxed text-slate-300">
           {note.description}
         </p>
@@ -257,7 +244,7 @@ export function NoteDetailPage() {
       />
 
       {/* Having Doubts? Original Python Mama Lesson Section */}
-      {(safeReelUrl || safeShortUrl || safeVideoUrl) && (
+      {(safeReelUrl || safePostUrl || safeShortUrl || safeVideoUrl || safeRefUrl) && (
         <section className="rounded-3xl border border-[#FFD343]/30 bg-gradient-to-r from-[#101C30]/95 to-[#0C1936]/90 p-5 sm:p-6 shadow-lg">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -279,6 +266,17 @@ export function NoteDetailPage() {
                 >
                   <Instagram className="h-3.5 w-3.5" />
                   View Related Reel
+                </a>
+              )}
+              {safePostUrl && (
+                <a
+                  href={safePostUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2 text-xs font-semibold text-pink-200 hover:bg-pink-500/20"
+                >
+                  <Instagram className="h-3.5 w-3.5" />
+                  Instagram Post
                 </a>
               )}
               {safeShortUrl && (
@@ -303,8 +301,93 @@ export function NoteDetailPage() {
                   Watch YouTube Lesson
                 </a>
               )}
+              {safeRefUrl && (
+                <a
+                  href={safeRefUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-4 py-2 text-xs font-semibold text-[#38BDF8] hover:bg-[#38BDF8]/25"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Reference Link
+                </a>
+              )}
             </div>
           </div>
+        </section>
+      )}
+
+      {/* Study Notes & Interview Q&A from CMS */}
+      {(note.studyNotes ||
+        (note.codingExamples && note.codingExamples.length > 0) ||
+        (note.interviewQa && note.interviewQa.length > 0)) && (
+        <section className="space-y-5">
+          {note.studyNotes && (
+            <div className="rounded-3xl border border-white/10 bg-[#0A1128]/75 p-5 sm:p-6 backdrop-blur-xl">
+              <h2 className="font-display text-lg font-bold text-white">
+                Study Notes
+              </h2>
+              <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+                {note.studyNotes}
+              </div>
+            </div>
+          )}
+
+          {note.codingExamples && note.codingExamples.length > 0 && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {note.codingExamples.map((ex, i) => (
+                <div
+                  key={`${ex.title}-${i}`}
+                  className="rounded-3xl border border-[#38BDF8]/20 bg-[#060C1C] p-5 shadow-inner"
+                >
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <span className="font-mono text-xs font-semibold text-[#38BDF8]">
+                      {ex.title}
+                    </span>
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                      Example {i + 1}
+                    </span>
+                  </div>
+                  <pre className="mt-3 overflow-x-auto font-mono text-xs leading-relaxed text-slate-100">
+                    <code>{ex.code}</code>
+                  </pre>
+                  {ex.output && (
+                    <div className="mt-3 rounded-2xl border border-white/10 bg-[#050914] p-3">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                        Output
+                      </span>
+                      <pre className="mt-1 overflow-x-auto font-mono text-xs text-emerald-200">
+                        <code>{ex.output}</code>
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {note.interviewQa && note.interviewQa.length > 0 && (
+            <div className="rounded-3xl border border-white/10 bg-[#0A1128]/75 p-5 sm:p-6 backdrop-blur-xl">
+              <h2 className="font-display text-lg font-bold text-white">
+                Interview Questions &amp; Answers
+              </h2>
+              <div className="mt-3 space-y-3">
+                {note.interviewQa.map((qa, idx) => (
+                  <div
+                    key={`${qa.question}-${idx}`}
+                    className="rounded-2xl border border-white/10 bg-[#050914]/70 p-4"
+                  >
+                    <p className="text-sm font-semibold text-[#FFD43B]">
+                      Q{idx + 1}. {qa.question}
+                    </p>
+                    <p className="mt-1.5 whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-slate-300">
+                      {qa.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 

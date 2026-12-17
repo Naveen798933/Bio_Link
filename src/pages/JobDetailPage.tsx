@@ -16,11 +16,11 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import {
-  getCompanyById,
-  getJobBySlug,
-  getRelatedJobs,
-  isJobClosed,
-} from '../services/contentService';
+  useLiveCompanies,
+  useLiveOpportunities,
+  useLiveOpportunityDetail,
+} from '../hooks/useLiveContent';
+import { isJobClosed } from '../services/contentService';
 import {
   displayOrNotDisclosed,
   formatReadableDate,
@@ -32,13 +32,27 @@ import { trackEvent } from '../services/analytics';
 import { CompanyLogoBadge } from '../components/careers/CompanyLogoBadge';
 import { JobOpportunityCard } from '../components/careers/JobOpportunityCard';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
+import { CapsuleSkeletonList } from '../components/common/LoadingSkeleton';
 import { MagneticButton } from '../components/common/MagneticButton';
 
 export function JobDetailPage() {
   const { jobSlug } = useParams();
-  const job = jobSlug ? getJobBySlug(jobSlug) : undefined;
-  const company = job ? getCompanyById(job.companyId) : undefined;
-  const related = job ? getRelatedJobs(job, 3) : [];
+  const { data: job, isLoading } = useLiveOpportunityDetail(jobSlug);
+  const { data: allCompanies = [] } = useLiveCompanies();
+  const { data: allOpportunities = [] } = useLiveOpportunities(false);
+
+  const company =
+    job?.company ?? allCompanies.find((c) => c.id === job?.companyId);
+  const related = job
+    ? allOpportunities
+        .filter(
+          (j) =>
+            j.id !== job.id &&
+            (j.companyId === job.companyId ||
+              j.opportunityType === job.opportunityType)
+        )
+        .slice(0, 3)
+    : [];
 
   const { isJobSaved, toggleSaveJob } = useSavedJobs();
   const [copiedLink, setCopiedLink] = useState(false);
@@ -58,6 +72,10 @@ export function JobDetailPage() {
       companyId: job.companyId,
     });
   }, [job]);
+
+  if (isLoading && !job) {
+    return <CapsuleSkeletonList count={4} />;
+  }
 
   if (!job) {
     return (
@@ -513,7 +531,10 @@ export function JobDetailPage() {
               <JobOpportunityCard
                 key={rel.id}
                 job={rel}
-                company={getCompanyById(rel.companyId)}
+                company={
+                  rel.company ??
+                  allCompanies.find((c) => c.id === rel.companyId)
+                }
               />
             ))}
           </div>

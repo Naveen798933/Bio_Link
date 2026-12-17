@@ -2,6 +2,13 @@ import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '../lib/supabaseAdmin.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import {
+  isNoteRowPublicEligible,
+  isScheduleDue,
+  mapCompanyRowToApi,
+  mapOpportunityRowToApi,
+  slugify,
+} from '../services/cmsMappers.js';
 import { LEVELS, type CertificateRecord, type DailyChallengeRecord, type FriendChallengeRecord, type RevisionConceptStat } from '../data/store.js';
 import { getDefaultCertificateOverlayConfig } from '../services/certificateService.js';
 import type {
@@ -62,8 +69,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
     const db = getDb();
     const { data, error } = await db
       .from('learning_topics')
-      .select('day_number, notes!inner(status, is_public)')
-      .eq('is_published', true)
+      .select('day_number, is_published, notes!inner(status, is_public, scheduled_publish_at)')
       .order('day_number', { ascending: true });
 
     if (error) throw new Error(`getPublishedNoteDays failed: ${error.message}`);
@@ -71,7 +77,14 @@ export class SupabasePlatformRepository implements PlatformRepository {
     const days: number[] = [];
     for (const row of data ?? []) {
       const noteInfo = Array.isArray(row.notes) ? row.notes[0] : row.notes;
-      if (noteInfo && noteInfo.status === 'published' && noteInfo.is_public !== false) {
+      if (!noteInfo) continue;
+      const isDue = isScheduleDue(
+        (noteInfo as { scheduled_publish_at?: string | null }).scheduled_publish_at
+      );
+      if (
+        (row.is_published && noteInfo.status === 'published' && noteInfo.is_public !== false) ||
+        (isDue && noteInfo.status !== 'archived')
+      ) {
         days.push(Number(row.day_number));
       }
     }
@@ -81,19 +94,42 @@ export class SupabasePlatformRepository implements PlatformRepository {
   async setNoteDayPublished(day: number, publish: boolean): Promise<number[]> {
     const db = getDb();
     const topicId = `day-${String(day).padStart(2, '0')}`;
-    const { error: tErr } = await db
+    const now = new Date().toISOString();
+
+    const { data: topicRow } = await db
       .from('learning_topics')
-      .update({ is_published: publish, updated_at: new Date().toISOString() })
-      .eq('id', topicId);
-    if (tErr) throw new Error(`setNoteDayPublished topic failed: ${tErr.message}`);
+      .select('id, title')
+      .eq('id', topicId)
+      .maybeSingle();
+
+    if (!topicRow) {
+      await db.from('learning_topics').upsert(
+        {
+          id: topicId,
+          course_slug: 'python',
+          day_number: day,
+          title: `Day ${String(day).padStart(2, '0')}`,
+          slug: topicId,
+          is_published: publish,
+          updated_at: now,
+        },
+        { onConflict: 'id' }
+      );
+    } else {
+      const { error: tErr } = await db
+        .from('learning_topics')
+        .update({ is_published: publish, updated_at: now })
+        .eq('id', topicId);
+      if (tErr) throw new Error(`setNoteDayPublished topic failed: ${tErr.message}`);
+    }
 
     const { error: nErr } = await db
       .from('notes')
       .update({
         status: publish ? 'published' : 'coming_soon',
-        is_public: day <= 8 ? true : publish,
-        published_at: publish ? new Date().toISOString() : null,
-        updated_at: new Date().toISOString(),
+        is_public: publish,
+        published_at: publish ? now : null,
+        updated_at: now,
       })
       .eq('topic_id', topicId);
     if (nErr) throw new Error(`setNoteDayPublished note failed: ${nErr.message}`);
@@ -103,18 +139,15 @@ export class SupabasePlatformRepository implements PlatformRepository {
 
   async getNotesCatalog(includeUnpublished = false): Promise<Array<Record<string, unknown>>> {
     const db = getDb();
-    let query = db
+    const { data, error } = await db
       .from('learning_topics')
       .select('id, day_number, title, slug, is_published, notes(*, note_assets(*))')
       .order('day_number', { ascending: true });
 
-    if (!includeUnpublished) {
-      query = query.lte('day_number', 8).eq('is_published', true);
-    }
-
-    const { data, error } = await query;
     if (error) throw new Error(`getNotesCatalog failed: ${error.message}`);
-    return (data ?? []) as Array<Record<string, unknown>>;
+    const rows = (data ?? []) as Array<Record<string, unknown>>;
+    if (includeUnpublished) return rows;
+    return rows.filter((row) => isNoteRowPublicEligible(row));
   }
 
   async getNoteDetail(day: number): Promise<Record<string, unknown> | null> {
@@ -136,6 +169,14 @@ export class SupabasePlatformRepository implements PlatformRepository {
     caption?: string
   ): Promise<void> {
     const db = getDb();
+    // Use atomic PostgreSQL RPC when available so post-delete page numbers never collide
+    const { error: rpcErr } = await db.rpc('v3_add_note_asset_safe', {
+      p_day: day,
+      p_image_url: imageUrl,
+      p_caption: caption ?? null,
+    });
+    if (!rpcErr) return;
+
     const topicId = `day-${String(day).padStart(2, '0')}`;
     const { data: note, error: nErr } = await db
       .from('notes')
@@ -144,31 +185,60 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .single();
     if (nErr || !note) throw new Error(`Note not found for day ${day}`);
 
-    const { error } = await db.from('note_assets').upsert(
-      {
-        note_id: note.id,
-        page_number: pageNumber,
-        image_url: imageUrl,
-        caption: caption ?? null,
-      },
-      { onConflict: 'note_id,page_number' }
+    const { data: maxRow } = await db
+      .from('note_assets')
+      .select('page_number')
+      .eq('note_id', note.id)
+      .order('page_number', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const safeNextPage = Math.max(
+      pageNumber > 0 ? pageNumber : 1,
+      Number(maxRow?.page_number ?? 0) + 1
     );
+
+    const { error } = await db.from('note_assets').insert({
+      note_id: note.id,
+      page_number: safeNextPage,
+      image_url: imageUrl,
+      caption: caption ?? null,
+    });
     if (error) throw new Error(`addNoteAsset failed: ${error.message}`);
+  }
+
+  async replaceNoteAsset(
+    assetId: string,
+    imageUrl: string,
+    caption?: string
+  ): Promise<void> {
+    const db = getDb();
+    const patch: Record<string, unknown> = { image_url: imageUrl };
+    if (caption !== undefined) patch.caption = caption;
+    const { error } = await db
+      .from('note_assets')
+      .update(patch)
+      .eq('id', assetId);
+    if (error) throw new Error(`replaceNoteAsset failed: ${error.message}`);
   }
 
   // --------------------------------------------------------------------------
   // CAREERS
   // --------------------------------------------------------------------------
 
-  async getCompanies(): Promise<Array<Record<string, unknown>>> {
+  async getCompanies(includeInactive = false): Promise<Array<Record<string, unknown>>> {
     const db = getDb();
-    const { data, error } = await db
-      .from('companies')
-      .select('*')
-      .eq('is_active', true)
-      .order('name', { ascending: true });
+    let q = db.from('companies').select('*').order('name', { ascending: true });
+    if (!includeInactive) {
+      q = q.eq('is_active', true);
+    }
+    const { data, error } = await q;
     if (error) throw new Error(`getCompanies failed: ${error.message}`);
-    return (data ?? []) as Array<Record<string, unknown>>;
+    const mapped = (data ?? []).map((row) =>
+      mapCompanyRowToApi(row as Record<string, unknown>)
+    );
+    if (includeInactive) return mapped;
+    return mapped.filter((c) => c.status === 'published' && c.isActive);
   }
 
   async getCompanyBySlug(slug: string): Promise<Record<string, unknown> | null> {
@@ -179,34 +249,225 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .eq('slug', slug)
       .maybeSingle();
     if (error) throw new Error(`getCompanyBySlug failed: ${error.message}`);
-    return (data as Record<string, unknown>) ?? null;
+    return data ? mapCompanyRowToApi(data as Record<string, unknown>) : null;
+  }
+
+  async getCompanyById(id: string): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('companies')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new Error(`getCompanyById failed: ${error.message}`);
+    return data ? mapCompanyRowToApi(data as Record<string, unknown>) : null;
+  }
+
+  private async resolveUniqueCompanySlug(
+    baseSlug: string,
+    excludeId?: string
+  ): Promise<string> {
+    const db = getDb();
+    const candidate = slugify(baseSlug);
+    for (let i = 0; i < 20; i += 1) {
+      const attempt = i === 0 ? candidate : `${candidate}-${i + 1}`;
+      let q = db.from('companies').select('id').eq('slug', attempt);
+      if (excludeId) q = q.neq('id', excludeId);
+      const { data } = await q.maybeSingle();
+      if (!data) return attempt;
+    }
+    return `${candidate}-${Date.now().toString(36).slice(-4)}`;
   }
 
   async upsertCompany(company: Record<string, unknown>): Promise<Record<string, unknown>> {
     const db = getDb();
+    const now = new Date().toISOString();
+    const existingId = company.id ? String(company.id) : undefined;
+    const rawName = String(company.name || 'Company');
+    const rawSlug = company.slug ? String(company.slug) : rawName;
+    const resolvedSlug = await this.resolveUniqueCompanySlug(rawSlug, existingId);
+    const status = String(
+      company.status || (company.is_active === false || company.isActive === false ? 'archived' : 'published')
+    );
+
+    const payload: Record<string, unknown> = {
+      slug: resolvedSlug,
+      name: rawName,
+      logo_url: (company.logo_url ?? company.logo ?? null) as string | null,
+      brand_color: String(company.brand_color ?? company.brandColor ?? '#3776AB'),
+      industry: String(company.industry ?? 'Technology'),
+      short_description: String(
+        company.short_description ?? company.shortDescription ?? ''
+      ),
+      full_description: String(
+        company.full_description ?? company.fullDescription ?? ''
+      ),
+      business_activities:
+        (company.business_activities ?? company.businessActivities ?? null) as string | null,
+      website_url: (company.website_url ?? company.website ?? null) as string | null,
+      careers_url: (company.careers_url ?? company.careersUrl ?? null) as string | null,
+      is_active: status === 'published' && company.isActive !== false && company.is_active !== false,
+      is_illustrative: Boolean(company.is_illustrative ?? company.isIllustrative ?? false),
+      status,
+      archived_at: status === 'archived' ? now : null,
+      updated_at: now,
+    };
+
+    const query = existingId
+      ? db.from('companies').update(payload).eq('id', existingId).select().single()
+      : db.from('companies').insert(payload).select().single();
+
+    const { data, error } = await query;
+    if (error) throw new Error(`upsertCompany failed: ${error.message}`);
+    return mapCompanyRowToApi(data as Record<string, unknown>);
+  }
+
+  async updateCompanyStatus(
+    id: string,
+    status: 'draft' | 'published' | 'archived'
+  ): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const now = new Date().toISOString();
     const { data, error } = await db
       .from('companies')
-      .upsert(company, { onConflict: 'slug' })
+      .update({
+        status,
+        is_active: status === 'published',
+        archived_at: status === 'archived' ? now : null,
+        updated_at: now,
+      })
+      .eq('id', id)
       .select()
-      .single();
-    if (error) throw new Error(`upsertCompany failed: ${error.message}`);
-    return data as Record<string, unknown>;
+      .maybeSingle();
+    if (error) throw new Error(`updateCompanyStatus failed: ${error.message}`);
+    return data ? mapCompanyRowToApi(data as Record<string, unknown>) : null;
+  }
+
+  async deleteCompany(id: string): Promise<void> {
+    const db = getDb();
+    const { count } = await db
+      .from('opportunities')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', id);
+    if ((count ?? 0) > 0) {
+      throw new HttpError(
+        409,
+        `Cannot permanently delete company with ${count} linked opportunities. Archive the company or delete/reassign its opportunities first.`
+      );
+    }
+    const { error } = await db.from('companies').delete().eq('id', id);
+    if (error) throw new Error(`deleteCompany failed: ${error.message}`);
   }
 
   async getOpportunities(filters?: {
     status?: string;
     companyId?: string;
+    includeNonPublic?: boolean;
   }): Promise<Array<Record<string, unknown>>> {
     const db = getDb();
-    let query = db.from('opportunities').select('*, companies(name, slug, logo_url, brand_color, industry)');
+    let query = db
+      .from('opportunities')
+      .select('*, companies(id, name, slug, logo_url, brand_color, industry, status, is_active)');
     if (filters?.status) query = query.eq('status', filters.status);
     if (filters?.companyId) query = query.eq('company_id', filters.companyId);
+    if (!filters?.includeNonPublic) {
+      query = query.in('status', ['active', 'demo_preview', 'scheduled', 'closed']);
+    }
     const { data, error } = await query.order('created_at', { ascending: false });
     if (error) throw new Error(`getOpportunities failed: ${error.message}`);
-    return (data ?? []) as Array<Record<string, unknown>>;
+
+    const mapped = (data ?? []).map((row) =>
+      mapOpportunityRowToApi(row as Record<string, unknown>)
+    );
+    if (filters?.includeNonPublic) return mapped;
+
+    return mapped.filter((opp) => {
+      if (opp.company && (opp.company.status === 'archived' || opp.company.status === 'draft' || !opp.company.isActive)) {
+        return false;
+      }
+      return opp.status === 'active' || opp.status === 'demo_preview' || opp.status === 'closed';
+    });
   }
 
-  async getOpportunityBySlug(slug: string): Promise<Record<string, unknown> | null> {
+  async listOpportunitiesPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    status?: string;
+    type?: string;
+    companyId?: string;
+    featured?: boolean;
+    sort?: 'newest' | 'oldest' | 'deadline';
+  }) {
+    const all = await this.getOpportunities({ includeNonPublic: true });
+    const typed = all as Array<ReturnType<typeof mapOpportunityRowToApi>>;
+
+    const counts: Record<string, number> = {
+      all: typed.length,
+      job: typed.filter((o) => o.opportunityType === 'job').length,
+      internship: typed.filter((o) => o.opportunityType === 'internship').length,
+      active: typed.filter((o) => o.rawStatus === 'active' && o.status !== 'closed').length,
+      draft: typed.filter((o) => o.rawStatus === 'draft').length,
+      scheduled: typed.filter((o) => o.rawStatus === 'scheduled' && o.status === 'scheduled').length,
+      expired: typed.filter((o) => o.status === 'closed' || o.rawStatus === 'closed').length,
+      archived: typed.filter((o) => o.rawStatus === 'archived').length,
+    };
+
+    let filtered = typed;
+    if (filters.type === 'job' || filters.type === 'internship') {
+      filtered = filtered.filter((o) => o.opportunityType === filters.type);
+    }
+    if (filters.companyId) {
+      filtered = filtered.filter((o) => o.companyId === filters.companyId);
+    }
+    if (filters.featured !== undefined) {
+      filtered = filtered.filter((o) => o.featured === filters.featured);
+    }
+    if (filters.status && filters.status !== 'all') {
+      if (filters.status === 'expired' || filters.status === 'closed') {
+        filtered = filtered.filter((o) => o.status === 'closed' || o.rawStatus === 'closed');
+      } else if (filters.status === 'published') {
+        filtered = filtered.filter((o) => o.status === 'active' || o.status === 'demo_preview');
+      } else {
+        filtered = filtered.filter((o) => o.rawStatus === filters.status);
+      }
+    }
+    if (filters.q) {
+      const q = filters.q.trim().toLowerCase();
+      filtered = filtered.filter(
+        (o) =>
+          o.role.toLowerCase().includes(q) ||
+          o.location.toLowerCase().includes(q) ||
+          (o.company?.name.toLowerCase().includes(q) ?? false) ||
+          o.skills.some((s) => s.toLowerCase().includes(q))
+      );
+    }
+
+    if (filters.sort === 'oldest') {
+      filtered.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+    } else if (filters.sort === 'deadline') {
+      filtered.sort((a, b) =>
+        (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31')
+      );
+    }
+
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
+    const start = (page - 1) * pageSize;
+
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      counts,
+    };
+  }
+
+  async getOpportunityBySlug(
+    slug: string,
+    includeNonPublic = false
+  ): Promise<Record<string, unknown> | null> {
     const db = getDb();
     const { data, error } = await db
       .from('opportunities')
@@ -214,18 +475,177 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .eq('slug', slug)
       .maybeSingle();
     if (error) throw new Error(`getOpportunityBySlug failed: ${error.message}`);
-    return (data as Record<string, unknown>) ?? null;
+    if (!data) return null;
+    const mapped = mapOpportunityRowToApi(data as Record<string, unknown>);
+    if (includeNonPublic) return mapped;
+    if (mapped.rawStatus === 'draft' || mapped.rawStatus === 'archived' || mapped.status === 'scheduled') {
+      return null;
+    }
+    return mapped;
+  }
+
+  async getOpportunityById(id: string): Promise<Record<string, unknown> | null> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('opportunities')
+      .select('*, companies(*)')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new Error(`getOpportunityById failed: ${error.message}`);
+    return data ? mapOpportunityRowToApi(data as Record<string, unknown>) : null;
+  }
+
+  private async resolveUniqueOpportunitySlug(
+    baseSlug: string,
+    excludeId?: string
+  ): Promise<string> {
+    const db = getDb();
+    const candidate = slugify(baseSlug);
+    for (let i = 0; i < 20; i += 1) {
+      const attempt = i === 0 ? candidate : `${candidate}-${i + 1}`;
+      let q = db.from('opportunities').select('id').eq('slug', attempt);
+      if (excludeId) q = q.neq('id', excludeId);
+      const { data } = await q.maybeSingle();
+      if (!data) return attempt;
+    }
+    return `${candidate}-${Date.now().toString(36).slice(-4)}`;
   }
 
   async upsertOpportunity(opportunity: Record<string, unknown>): Promise<Record<string, unknown>> {
     const db = getDb();
+    const now = new Date().toISOString();
+    const existingId = opportunity.id ? String(opportunity.id) : undefined;
+    const companyId = String(opportunity.company_id ?? opportunity.companyId ?? '');
+    if (!companyId) throw new HttpError(400, 'Company selection is required');
+
+    const role = String(opportunity.role || '').trim();
+    if (!role) throw new HttpError(400, 'Job or internship role title is required');
+
+    const baseSlug = opportunity.slug
+      ? String(opportunity.slug)
+      : `${role}-${String(opportunity.location || 'india')}`;
+    const resolvedSlug = await this.resolveUniqueOpportunitySlug(baseSlug, existingId);
+
+    const status = String(opportunity.status ?? 'draft');
+    const locationsArr = Array.isArray(opportunity.locations)
+      ? opportunity.locations.map(String).filter(Boolean)
+      : [];
+    const primaryLocation = String(
+      opportunity.location || locationsArr[0] || 'Remote'
+    );
+
+    const payload: Record<string, unknown> = {
+      slug: resolvedSlug,
+      company_id: companyId,
+      role,
+      opportunity_type: String(
+        opportunity.opportunity_type ?? opportunity.opportunityType ?? 'job'
+      ),
+      department: (opportunity.department ?? null) as string | null,
+      location: primaryLocation,
+      locations: locationsArr.length > 0 ? locationsArr : [primaryLocation],
+      work_mode: String(opportunity.work_mode ?? opportunity.workMode ?? 'Hybrid'),
+      experience: String(opportunity.experience ?? '0-2 years'),
+      is_fresher_eligible: Boolean(
+        opportunity.is_fresher_eligible ?? opportunity.isFresherEligible ?? false
+      ),
+      employment_type: String(
+        opportunity.employment_type ?? opportunity.employmentType ?? 'Full-Time'
+      ),
+      salary: (opportunity.salary ?? null) as string | null,
+      stipend: (opportunity.stipend ?? null) as string | null,
+      eligible_degrees: Array.isArray(opportunity.eligible_degrees ?? opportunity.eligibleDegrees)
+        ? (opportunity.eligible_degrees ?? opportunity.eligibleDegrees)
+        : [],
+      eligible_batches: Array.isArray(opportunity.eligible_batches ?? opportunity.eligibleBatches)
+        ? (opportunity.eligible_batches ?? opportunity.eligibleBatches)
+        : [],
+      qualification: (opportunity.qualification ?? null) as string | null,
+      branches: Array.isArray(opportunity.branches) ? opportunity.branches : [],
+      skills: Array.isArray(opportunity.skills) ? opportunity.skills : [],
+      preferred_skills: Array.isArray(opportunity.preferred_skills ?? opportunity.preferredSkills)
+        ? (opportunity.preferred_skills ?? opportunity.preferredSkills)
+        : [],
+      description: String(opportunity.description ?? ''),
+      responsibilities: Array.isArray(opportunity.responsibilities)
+        ? opportunity.responsibilities
+        : [],
+      requirements: Array.isArray(opportunity.requirements)
+        ? opportunity.requirements
+        : [],
+      selection_process: Array.isArray(opportunity.selection_process ?? opportunity.selectionProcess)
+        ? (opportunity.selection_process ?? opportunity.selectionProcess)
+        : [],
+      additional_requirements: (opportunity.additional_requirements ??
+        opportunity.additionalRequirements ??
+        null) as string | null,
+      apply_url: (opportunity.apply_url ?? opportunity.applyUrl ?? null) as string | null,
+      application_platform: (opportunity.application_platform ??
+        opportunity.applicationPlatform ??
+        null) as string | null,
+      source_url: (opportunity.source_url ?? opportunity.sourceUrl ?? null) as string | null,
+      posted_date: (opportunity.posted_date ?? opportunity.postedDate ?? null) as string | null,
+      expiry_date: (opportunity.expiry_date ?? opportunity.expiryDate ?? null) as string | null,
+      last_verified_at: (opportunity.last_verified_at ??
+        opportunity.lastVerifiedAt ??
+        now) as string,
+      scheduled_publish_at: (opportunity.scheduled_publish_at ??
+        opportunity.scheduledPublishAt ??
+        null) as string | null,
+      published_at:
+        status === 'active'
+          ? (opportunity.published_at ?? opportunity.publishedAt ?? now)
+          : (opportunity.published_at ?? opportunity.publishedAt ?? null),
+      archived_at: status === 'archived' ? now : null,
+      status,
+      featured: Boolean(opportunity.featured ?? false),
+      updated_at: now,
+    };
+
+    const query = existingId
+      ? db
+          .from('opportunities')
+          .update(payload)
+          .eq('id', existingId)
+          .select('*, companies(*)')
+          .single()
+      : db
+          .from('opportunities')
+          .insert(payload)
+          .select('*, companies(*)')
+          .single();
+
+    const { data, error } = await query;
+    if (error) throw new Error(`upsertOpportunity failed: ${error.message}`);
+    return mapOpportunityRowToApi(data as Record<string, unknown>);
+  }
+
+  async deleteOpportunity(id: string): Promise<void> {
+    const db = getDb();
+    const { error } = await db.from('opportunities').delete().eq('id', id);
+    if (error) throw new Error(`deleteOpportunity failed: ${error.message}`);
+  }
+
+  async bulkUpdateOpportunityStatus(
+    ids: string[],
+    status: 'active' | 'draft' | 'closed' | 'archived'
+  ): Promise<number> {
+    if (ids.length === 0) return 0;
+    const db = getDb();
+    const now = new Date().toISOString();
+    const patch: Record<string, unknown> = {
+      status,
+      updated_at: now,
+      archived_at: status === 'archived' ? now : null,
+    };
+    if (status === 'active') patch.published_at = now;
     const { data, error } = await db
       .from('opportunities')
-      .upsert(opportunity, { onConflict: 'slug' })
-      .select()
-      .single();
-    if (error) throw new Error(`upsertOpportunity failed: ${error.message}`);
-    return data as Record<string, unknown>;
+      .update(patch)
+      .in('id', ids)
+      .select('id');
+    if (error) throw new Error(`bulkUpdateOpportunityStatus failed: ${error.message}`);
+    return (data ?? []).length;
   }
 
   // --------------------------------------------------------------------------
@@ -474,21 +894,39 @@ export class SupabasePlatformRepository implements PlatformRepository {
   }
 
   async listStudents(query?: string): Promise<StudentProfile[]> {
+    const res = await this.listStudentsPaginated({ page: 1, pageSize: 500, q: query });
+    return res.items;
+  }
+
+  async listStudentsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    role?: string;
+    status?: string;
+    sort?: 'newest' | 'xp' | 'streak';
+  }): Promise<{ items: StudentProfile[]; total: number; page: number; pageSize: number }> {
     const db = getDb();
-    let q = db
-      .from('profiles')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(50);
-    if (query) {
-      const safe = query.trim().replace(/[%_]/g, '');
+    let q = db.from('profiles').select('*');
+
+    if (filters.status === 'active' || filters.status === 'suspended') {
+      q = q.eq('account_status', filters.status);
+    }
+    if (filters.q) {
+      const safe = filters.q.trim().replace(/[%_]/g, '');
       if (safe) {
         q = q.or(`display_name.ilike.%${safe}%,certificate_name.ilike.%${safe}%`);
       }
     }
-    const { data: profileRows, error } = await q;
-    if (error) throw new Error(`listStudents failed: ${error.message}`);
-    if (!profileRows || profileRows.length === 0) return [];
+
+    const orderCol = filters.sort === 'xp' ? 'total_xp' : 'created_at';
+    const { data: profileRows, error } = await q
+      .order(orderCol, { ascending: false })
+      .limit(1000);
+    if (error) throw new Error(`listStudentsPaginated failed: ${error.message}`);
+    if (!profileRows || profileRows.length === 0) {
+      return { items: [], total: 0, page: 1, pageSize: filters.pageSize ?? 25 };
+    }
 
     const userIds = profileRows.map((p) => String(p.id));
     const [
@@ -566,7 +1004,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
       badgesByUser.set(uid, arr);
     }
 
-    return profileRows.map((row) => {
+    let hydrated = profileRows.map((row) => {
       const uid = String(row.id);
       return this.buildStudentProfile(
         row as Record<string, unknown>,
@@ -579,13 +1017,113 @@ export class SupabasePlatformRepository implements PlatformRepository {
         badgesByUser.get(uid) ?? []
       );
     });
+
+    if (filters.role && filters.role !== 'all') {
+      hydrated = hydrated.filter((s) => s.roles.includes(filters.role as UserRole));
+    }
+    if (filters.sort === 'streak') {
+      hydrated.sort((a, b) => b.currentStreak - a.currentStreak);
+    }
+
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(200, Math.max(1, filters.pageSize ?? 25));
+    const start = (page - 1) * pageSize;
+
+    return {
+      items: hydrated.slice(start, start + pageSize),
+      total: hydrated.length,
+      page,
+      pageSize,
+    };
   }
 
-  async updateUserRole(userId: string, role: UserRole): Promise<void> {
+  async getStudentDetailAdmin(userId: string) {
+    const db = getDb();
+    const { data: existing } = await db
+      .from('profiles')
+      .select('id')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!existing) return null;
+
+    const [profile, quizHistory, codingCountRes, officialCompletions, v3Certificates] =
+      await Promise.all([
+        this.getOrCreateProfile(userId),
+        this.getUserQuizHistory(userId),
+        db
+          .from('coding_submissions')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', userId),
+        this.getOfficialCompletions(userId, '100-days-of-python'),
+        this.listV3Certificates({ userId }),
+      ]);
+
+    return {
+      profile,
+      quizHistory,
+      codingSubmissionsCount: codingCountRes.count ?? 0,
+      officialCompletions,
+      v3Certificates,
+    };
+  }
+
+  async updateStudentStatus(
+    userId: string,
+    status: 'active' | 'suspended'
+  ): Promise<StudentProfile> {
     const db = getDb();
     const { error } = await db
+      .from('profiles')
+      .update({ account_status: status, updated_at: new Date().toISOString() })
+      .eq('id', userId);
+    if (error) throw new Error(`updateStudentStatus failed: ${error.message}`);
+    return this.getOrCreateProfile(userId);
+  }
+
+  async updateUserRole(
+    userId: string,
+    role: UserRole,
+    actorUserId?: string
+  ): Promise<void> {
+    const db = getDb();
+    if (actorUserId && actorUserId === userId && role !== 'super_admin') {
+      throw new HttpError(
+        409,
+        'Self-lockout protection: you cannot remove your own super_admin privileges.'
+      );
+    }
+
+    if (role !== 'super_admin') {
+      const { data: currentSuperAdmins } = await db
+        .from('user_roles')
+        .select('user_id')
+        .eq('role', 'super_admin');
+      const uniqueSupers = new Set(
+        (currentSuperAdmins ?? []).map((r) => String(r.user_id))
+      );
+      if (uniqueSupers.has(userId) && uniqueSupers.size <= 1) {
+        throw new HttpError(
+          409,
+          'Cannot demote the only remaining Super Admin account.'
+        );
+      }
+      await db
+        .from('user_roles')
+        .delete()
+        .eq('user_id', userId)
+        .neq('role', role);
+    }
+
+    const { error } = await db
       .from('user_roles')
-      .upsert({ user_id: userId, role }, { onConflict: 'user_id,role' });
+      .upsert(
+        {
+          user_id: userId,
+          role,
+          assigned_by: actorUserId ?? null,
+        },
+        { onConflict: 'user_id,role' }
+      );
     if (error) throw new Error(`updateUserRole failed: ${error.message}`);
   }
 
@@ -745,33 +1283,17 @@ export class SupabasePlatformRepository implements PlatformRepository {
     return this.mapQuestionRow(data as Record<string, unknown>);
   }
 
-  async createQuestion(q: StoredQuestion): Promise<StoredQuestion> {
+  private async insertQuestionVersionPayload(
+    questionUuid: string,
+    versionNumber: number,
+    q: StoredQuestion
+  ): Promise<void> {
     const db = getDb();
-    const { data: qRow, error: qErr } = await db
-      .from('questions')
-      .insert({
-        external_key: q.id,
-        topic_id: q.topicId,
-        concept_id: q.conceptId,
-        question_type: q.questionType,
-        difficulty: q.difficulty,
-        max_marks: q.maxMarks,
-        estimated_seconds: q.estimatedSeconds,
-        is_parameterized: Boolean(q.templateConfig),
-        publication_status: q.publicationStatus,
-        current_version: q.version,
-      })
-      .select()
-      .single();
-    if (qErr || !qRow) {
-      throw new Error(`createQuestion failed: ${qErr?.message}`);
-    }
-
     const { data: vRow, error: vErr } = await db
       .from('question_versions')
       .insert({
-        question_id: qRow.id,
-        version_number: q.version,
+        question_id: questionUuid,
+        version_number: versionNumber,
         question_text: q.questionText,
         code_snippet: q.codeSnippet ?? null,
         starter_code: q.starterCode ?? null,
@@ -783,7 +1305,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .select()
       .single();
     if (vErr || !vRow) {
-      throw new Error(`createQuestion version failed: ${vErr?.message}`);
+      throw new Error(`insertQuestionVersion failed: ${vErr?.message}`);
     }
 
     if (q.options && q.options.length > 0) {
@@ -831,8 +1353,151 @@ export class SupabasePlatformRepository implements PlatformRepository {
       expected_output: q.expectedOutput ?? null,
       common_mistakes: q.commonMistakes ?? [],
     });
+  }
 
+  async createQuestion(q: StoredQuestion): Promise<StoredQuestion> {
+    const db = getDb();
+    const { data: qRow, error: qErr } = await db
+      .from('questions')
+      .insert({
+        external_key: q.id,
+        topic_id: q.topicId,
+        concept_id: q.conceptId,
+        question_type: q.questionType,
+        difficulty: q.difficulty,
+        max_marks: q.maxMarks,
+        estimated_seconds: q.estimatedSeconds,
+        is_parameterized: Boolean(q.templateConfig),
+        publication_status: q.publicationStatus,
+        current_version: q.version,
+      })
+      .select()
+      .single();
+    if (qErr || !qRow) {
+      throw new Error(`createQuestion failed: ${qErr?.message}`);
+    }
+
+    await this.insertQuestionVersionPayload(String(qRow.id), q.version, q);
     return q;
+  }
+
+  async listQuestionsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    dayNumber?: number;
+    questionType?: string;
+    difficulty?: string;
+    publicationStatus?: string;
+    q?: string;
+  }) {
+    const all = await this.getQuestions({
+      dayNumber: filters.dayNumber,
+    });
+    let filtered = all;
+    if (filters.questionType && filters.questionType !== 'all') {
+      filtered = filtered.filter((item) => item.questionType === filters.questionType);
+    }
+    if (filters.difficulty && filters.difficulty !== 'all') {
+      filtered = filtered.filter((item) => item.difficulty === filters.difficulty);
+    }
+    if (filters.publicationStatus && filters.publicationStatus !== 'all') {
+      filtered = filtered.filter(
+        (item) => item.publicationStatus === filters.publicationStatus
+      );
+    }
+    if (filters.q) {
+      const search = filters.q.trim().toLowerCase();
+      filtered = filtered.filter(
+        (item) =>
+          item.questionText.toLowerCase().includes(search) ||
+          item.conceptId.toLowerCase().includes(search) ||
+          item.id.toLowerCase().includes(search)
+      );
+    }
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+    const start = (page - 1) * pageSize;
+    return {
+      items: filtered.slice(start, start + pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+    };
+  }
+
+  async updateQuestion(
+    idOrKey: string,
+    updates: Partial<StoredQuestion>
+  ): Promise<StoredQuestion> {
+    const existing = await this.getQuestionById(idOrKey);
+    if (!existing) throw new HttpError(404, 'Question not found');
+
+    const db = getDb();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        idOrKey
+      );
+    const { data: qRow, error: findErr } = await db
+      .from('questions')
+      .select('id, current_version')
+      .eq(isUuid ? 'id' : 'external_key', idOrKey)
+      .single();
+    if (findErr || !qRow) throw new HttpError(404, 'Question record not found');
+
+    const nextVersion = Number(qRow.current_version ?? existing.version) + 1;
+    const nextDay = updates.dayNumber ?? existing.dayNumber;
+    const merged: StoredQuestion = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      dayNumber: nextDay,
+      topicId: `day-${String(nextDay).padStart(2, '0')}`,
+      relatedNoteDay: updates.relatedNoteDay ?? nextDay,
+      version: nextVersion,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Preserve historical question_versions rows and add an immutable new version
+    await this.insertQuestionVersionPayload(String(qRow.id), nextVersion, merged);
+
+    const { error: uErr } = await db
+      .from('questions')
+      .update({
+        topic_id: merged.topicId,
+        concept_id: merged.conceptId,
+        question_type: merged.questionType,
+        difficulty: merged.difficulty,
+        max_marks: merged.maxMarks,
+        estimated_seconds: merged.estimatedSeconds,
+        publication_status: merged.publicationStatus,
+        current_version: nextVersion,
+        updated_at: merged.updatedAt,
+      })
+      .eq('id', qRow.id);
+    if (uErr) throw new Error(`updateQuestion failed: ${uErr.message}`);
+    return merged;
+  }
+
+  async updateQuestionStatus(
+    idOrKey: string,
+    status: 'draft' | 'published' | 'archived'
+  ): Promise<StoredQuestion> {
+    const db = getDb();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        idOrKey
+      );
+    const { error } = await db
+      .from('questions')
+      .update({
+        publication_status: status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq(isUuid ? 'id' : 'external_key', idOrKey);
+    if (error) throw new Error(`updateQuestionStatus failed: ${error.message}`);
+    const refreshed = await this.getQuestionById(idOrKey);
+    if (!refreshed) throw new HttpError(404, 'Question not found');
+    return refreshed;
   }
 
   async getUserRecentlySeenQuestionIds(userId: string): Promise<Set<string>> {
@@ -1701,18 +2366,32 @@ export class SupabasePlatformRepository implements PlatformRepository {
     });
   }
 
-  async getAdminOverview() {
+  async getAdminOverview(days = 14) {
     const db = getDb();
+    const safeDays = Math.min(90, Math.max(1, days));
+    const sinceIso = new Date(Date.now() - safeDays * 86_400_000).toISOString();
+
     const [
       { count: totalStudents },
+      { count: newRegistrationsRecent },
       publishedNoteDays,
       { count: totalQuestions },
       { count: publishedQuestions },
       { count: completedAttempts },
       { count: certificatesIssued },
       recentAuditLogs,
+      opps,
+      { data: activeActivityRows },
+      { data: recentQuizRows },
+      { data: jobClickRows },
+      { data: mediaRows },
+      { data: recentRegRows },
     ] = await Promise.all([
       db.from('profiles').select('id', { count: 'exact', head: true }),
+      db
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', sinceIso),
       this.getPublishedNoteDays(),
       db.from('questions').select('id', { count: 'exact', head: true }),
       db
@@ -1721,29 +2400,121 @@ export class SupabasePlatformRepository implements PlatformRepository {
         .eq('publication_status', 'published'),
       db.from('quiz_results').select('id', { count: 'exact', head: true }),
       db.from('issued_certificates').select('id', { count: 'exact', head: true }),
-      this.getAuditLogs(),
+      this.getAuditLogs({ pageSize: 20 }),
+      this.getOpportunities({ includeNonPublic: true }),
+      db
+        .from('learning_activity')
+        .select('user_id, activity_date')
+        .gte('activity_date', sinceIso.slice(0, 10)),
+      db
+        .from('quiz_results')
+        .select('created_at')
+        .gte('created_at', sinceIso),
+      db
+        .from('analytics_events')
+        .select('created_at')
+        .in('event_name', ['apply_now_click', 'job_detail_visit'])
+        .gte('created_at', sinceIso),
+      db.from('media_assets').select('size_bytes'),
+      db
+        .from('profiles')
+        .select('created_at')
+        .gte('created_at', sinceIso),
     ]);
+
+    const typedOpps = opps as Array<ReturnType<typeof mapOpportunityRowToApi>>;
+    const activeStudentsSet = new Set(
+      (activeActivityRows ?? []).map((r) => String(r.user_id))
+    );
+    const storageBytesUsed = (mediaRows ?? []).reduce(
+      (sum, row) => sum + Number(row.size_bytes ?? 0),
+      0
+    );
+
+    const seriesMap = new Map<
+      string,
+      { date: string; registrations: number; quizAttempts: number; jobClicks: number }
+    >();
+    for (let i = safeDays - 1; i >= 0; i -= 1) {
+      const d = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
+      seriesMap.set(d, { date: d, registrations: 0, quizAttempts: 0, jobClicks: 0 });
+    }
+    for (const r of recentRegRows ?? []) {
+      const key = String(r.created_at).slice(0, 10);
+      const b = seriesMap.get(key);
+      if (b) b.registrations += 1;
+    }
+    for (const q of recentQuizRows ?? []) {
+      const key = String(q.created_at).slice(0, 10);
+      const b = seriesMap.get(key);
+      if (b) b.quizAttempts += 1;
+    }
+    for (const c of jobClickRows ?? []) {
+      const key = String(c.created_at).slice(0, 10);
+      const b = seriesMap.get(key);
+      if (b) b.jobClicks += 1;
+    }
 
     return {
       totalStudents: totalStudents ?? 0,
+      activeStudentsRecent: activeStudentsSet.size,
+      newRegistrationsRecent: newRegistrationsRecent ?? 0,
       publishedNoteDays,
       totalQuestions: totalQuestions ?? 0,
       publishedQuestions: publishedQuestions ?? 0,
+      totalJobs: typedOpps.filter(
+        (o) => o.opportunityType === 'job' && o.rawStatus !== 'archived'
+      ).length,
+      activeInternships: typedOpps.filter(
+        (o) =>
+          o.opportunityType === 'internship' &&
+          (o.status === 'active' || o.status === 'demo_preview')
+      ).length,
+      expiredOpportunities: typedOpps.filter((o) => o.status === 'closed').length,
+      jobClicksRecent: (jobClickRows ?? []).length,
       completedAttempts: completedAttempts ?? 0,
       certificatesIssued: certificatesIssued ?? 0,
+      storageBytesUsed,
       recentAuditLogs: recentAuditLogs.slice(0, 20),
+      activitySeries: Array.from(seriesMap.values()),
     };
   }
 
-  async getAuditLogs(): Promise<AdminAuditLog[]> {
+  async getAuditLogs(filters?: {
+    page?: number;
+    pageSize?: number;
+    action?: string;
+    targetTable?: string;
+    q?: string;
+  }): Promise<AdminAuditLog[]> {
+    const res = await this.listAuditLogsPaginated(filters ?? {});
+    return res.items;
+  }
+
+  async listAuditLogsPaginated(filters: {
+    page?: number;
+    pageSize?: number;
+    action?: string;
+    targetTable?: string;
+    q?: string;
+  }): Promise<{ items: AdminAuditLog[]; total: number; page: number; pageSize: number }> {
     const db = getDb();
-    const { data, error } = await db
+    let q = db
       .from('admin_audit_logs')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(100);
-    if (error) return [];
-    return (data ?? []).map((row) => ({
+      .limit(500);
+    if (filters.action && filters.action !== 'all') {
+      q = q.eq('action', filters.action);
+    }
+    if (filters.targetTable && filters.targetTable !== 'all') {
+      q = q.eq('target_table', filters.targetTable);
+    }
+    const { data, error } = await q;
+    if (error) {
+      return { items: [], total: 0, page: 1, pageSize: filters.pageSize ?? 25 };
+    }
+    let mapped = (data ?? []).map((row) => ({
       id: String(row.id),
       adminUserId: String(row.admin_user_id),
       action: String(row.action),
@@ -1752,6 +2523,25 @@ export class SupabasePlatformRepository implements PlatformRepository {
       changes: (row.changes as Record<string, unknown>) ?? {},
       createdAt: String(row.created_at),
     }));
+    if (filters.q) {
+      const s = filters.q.trim().toLowerCase();
+      mapped = mapped.filter(
+        (l) =>
+          l.action.toLowerCase().includes(s) ||
+          l.targetTable.toLowerCase().includes(s) ||
+          l.targetId.toLowerCase().includes(s) ||
+          l.adminUserId.toLowerCase().includes(s)
+      );
+    }
+    const page = Math.max(1, filters.page ?? 1);
+    const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+    const start = (page - 1) * pageSize;
+    return {
+      items: mapped.slice(start, start + pageSize),
+      total: mapped.length,
+      page,
+      pageSize,
+    };
   }
 
   async getSiteSettings(): Promise<Record<string, unknown>> {
@@ -1808,54 +2598,80 @@ export class SupabasePlatformRepository implements PlatformRepository {
     subtitle?: string;
     description?: string;
     lessonExplanation?: string;
+    studyNotes?: string | null;
     learningObjectives?: string[];
+    codingExamples?: Array<{ title: string; code: string; output?: string }>;
+    interviewQa?: Array<{ question: string; answer: string }>;
     youtubeVideoUrl?: string | null;
     youtubeShortUrl?: string | null;
     instagramReelUrl?: string | null;
     instagramPostUrl?: string | null;
     additionalReferenceUrl?: string | null;
     pdfUrl?: string | null;
+    pdfStoragePath?: string | null;
     status?: string;
     scheduledPublishAt?: string | null;
   }): Promise<Record<string, unknown>> {
     const db = getDb();
     const topicId = `day-${String(input.day).padStart(2, '0')}`;
-    const isPub = input.status === 'published';
+    const targetStatus = input.status ?? 'coming_soon';
+    const isPub = targetStatus === 'published';
     const now = new Date().toISOString();
 
     await db.from('learning_topics').upsert(
       {
         id: topicId,
+        course_slug: 'python',
         day_number: input.day,
         title: input.title,
-        slug: `day-${String(input.day).padStart(2, '0')}`,
+        slug: slugify(`${topicId}-${input.title}`),
         is_published: isPub,
         updated_at: now,
       },
       { onConflict: 'id' }
     );
 
+    const { data: existingNote } = await db
+      .from('notes')
+      .select('published_at, summary, code_snippet')
+      .eq('topic_id', topicId)
+      .maybeSingle();
+
     const { data, error } = await db
       .from('notes')
       .upsert(
         {
-          id: `note-${topicId}`,
           topic_id: topicId,
-          day_number: input.day,
-          title: input.title,
           subtitle: input.subtitle ?? '',
           description: input.description ?? '',
+          summary:
+            input.lessonExplanation ??
+            existingNote?.summary ??
+            input.description ??
+            '',
           lesson_explanation: input.lessonExplanation ?? null,
+          study_notes: input.studyNotes ?? null,
           learning_objectives: input.learningObjectives ?? [],
+          key_takeaways: input.learningObjectives ?? [],
+          coding_examples: input.codingExamples ?? [],
+          interview_qa: input.interviewQa ?? [],
+          code_snippet:
+            input.codingExamples && input.codingExamples.length > 0
+              ? input.codingExamples[0]
+              : existingNote?.code_snippet ?? null,
           youtube_video_url: input.youtubeVideoUrl ?? null,
+          video_url: input.youtubeVideoUrl ?? null,
           youtube_short_url: input.youtubeShortUrl ?? null,
           instagram_reel_url: input.instagramReelUrl ?? null,
           instagram_post_url: input.instagramPostUrl ?? null,
           additional_reference_url: input.additionalReferenceUrl ?? null,
           pdf_url: input.pdfUrl ?? null,
-          status: input.status ?? (isPub ? 'published' : 'coming_soon'),
-          is_public: input.day <= 8 ? true : isPub,
-          published_at: isPub ? now : null,
+          pdf_storage_path: input.pdfStoragePath ?? null,
+          status: targetStatus,
+          is_public: isPub || targetStatus === 'coming_soon',
+          published_at: isPub
+            ? existingNote?.published_at ?? now
+            : null,
           scheduled_publish_at: input.scheduledPublishAt ?? null,
           updated_at: now,
         },
@@ -1869,6 +2685,12 @@ export class SupabasePlatformRepository implements PlatformRepository {
 
   async reorderNoteAssets(day: number, orderedAssetIds: string[]): Promise<void> {
     const db = getDb();
+    const { error: rpcErr } = await db.rpc('v3_reorder_note_assets_atomic', {
+      p_day: day,
+      p_ordered_ids: orderedAssetIds,
+    });
+    if (!rpcErr) return;
+
     const topicId = `day-${String(day).padStart(2, '0')}`;
     const { data: note } = await db
       .from('notes')
@@ -1880,7 +2702,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
     for (let i = 0; i < orderedAssetIds.length; i++) {
       await db
         .from('note_assets')
-        .update({ page_number: 1000 + i + 1 })
+        .update({ page_number: 10000 + i + 1 })
         .eq('id', orderedAssetIds[i])
         .eq('note_id', note.id);
     }
@@ -3265,14 +4087,68 @@ export class SupabasePlatformRepository implements PlatformRepository {
     };
   }
 
-  async listMediaAssets(): Promise<MediaAssetRecord[]> {
+  async listMediaAssets(filters?: {
+    bucket?: string;
+    folder?: string;
+    q?: string;
+  }): Promise<MediaAssetRecord[]> {
     const db = getDb();
-    const { data } = await db
+    let q = db
       .from('media_assets')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(200);
-    return (data ?? []).map((data) => ({
+      .limit(300);
+    if (filters?.bucket && filters.bucket !== 'all') {
+      q = q.eq('bucket', filters.bucket);
+    }
+    if (filters?.folder && filters.folder !== 'all') {
+      q = q.eq('folder', filters.folder);
+    }
+    const { data } = await q;
+    let mapped = (data ?? []).map((row) => ({
+      id: String(row.id),
+      bucket: String(row.bucket),
+      storagePath: String(row.storage_path),
+      publicUrl: String(row.public_url),
+      fileName: String(row.file_name),
+      mimeType: String(row.mime_type),
+      sizeBytes: Number(row.size_bytes),
+      folder: String(row.folder),
+      title: row.title ? String(row.title) : null,
+      altText: row.alt_text ? String(row.alt_text) : null,
+      createdAt: String(row.created_at),
+      updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    }));
+    if (filters?.q) {
+      const s = filters.q.trim().toLowerCase();
+      mapped = mapped.filter(
+        (m) =>
+          m.fileName.toLowerCase().includes(s) ||
+          (m.title?.toLowerCase().includes(s) ?? false) ||
+          m.folder.toLowerCase().includes(s)
+      );
+    }
+    return mapped;
+  }
+
+  async updateMediaAsset(
+    id: string,
+    updates: { title?: string | null; altText?: string | null; folder?: string }
+  ): Promise<MediaAssetRecord> {
+    const db = getDb();
+    const { data, error } = await db
+      .from('media_assets')
+      .update({
+        ...(updates.title !== undefined ? { title: updates.title } : {}),
+        ...(updates.altText !== undefined ? { alt_text: updates.altText } : {}),
+        ...(updates.folder !== undefined ? { folder: updates.folder } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .select()
+      .single();
+    if (error) throw new Error(`updateMediaAsset failed: ${error.message}`);
+    return {
       id: String(data.id),
       bucket: String(data.bucket),
       storagePath: String(data.storage_path),
@@ -3281,8 +4157,60 @@ export class SupabasePlatformRepository implements PlatformRepository {
       mimeType: String(data.mime_type),
       sizeBytes: Number(data.size_bytes),
       folder: String(data.folder),
+      title: data.title ? String(data.title) : null,
+      altText: data.alt_text ? String(data.alt_text) : null,
       createdAt: String(data.created_at),
-    }));
+      updatedAt: data.updated_at ? String(data.updated_at) : undefined,
+    };
+  }
+
+  async deleteMediaAsset(id: string): Promise<{ deleted: boolean }> {
+    const db = getDb();
+    const { data: asset } = await db
+      .from('media_assets')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (!asset) throw new HttpError(404, 'Media asset not found');
+
+    const url = String(asset.public_url);
+    const [noteImgRefs, notePdfRefs, companyLogoRefs, tplRefs] =
+      await Promise.all([
+        db
+          .from('note_assets')
+          .select('id', { count: 'exact', head: true })
+          .eq('image_url', url),
+        db
+          .from('notes')
+          .select('id', { count: 'exact', head: true })
+          .eq('pdf_url', url),
+        db
+          .from('companies')
+          .select('id', { count: 'exact', head: true })
+          .eq('logo_url', url),
+        db
+          .from('certificate_templates')
+          .select('id', { count: 'exact', head: true })
+          .eq('template_image_url', url),
+      ]);
+
+    const refCount =
+      (noteImgRefs.count ?? 0) +
+      (notePdfRefs.count ?? 0) +
+      (companyLogoRefs.count ?? 0) +
+      (tplRefs.count ?? 0);
+
+    if (refCount > 0) {
+      throw new HttpError(
+        409,
+        `Cannot delete this asset because it is referenced by published content (${refCount} reference(s)). Detach it from notes, companies, or templates first.`
+      );
+    }
+
+    await db.storage.from(String(asset.bucket)).remove([String(asset.storage_path)]).catch(() => {});
+    const { error } = await db.from('media_assets').delete().eq('id', id);
+    if (error) throw new Error(`deleteMediaAsset failed: ${error.message}`);
+    return { deleted: true };
   }
 
   async listAnnouncements(activeOnly = false): Promise<AnnouncementRecord[]> {
@@ -3290,10 +4218,12 @@ export class SupabasePlatformRepository implements PlatformRepository {
     let q = db
       .from('announcements')
       .select('*')
+      .order('priority', { ascending: false })
       .order('created_at', { ascending: false });
     if (activeOnly) q = q.eq('is_active', true);
     const { data } = await q;
-    return (data ?? []).map((a) => ({
+    const nowMs = Date.now();
+    const mapped = (data ?? []).map((a) => ({
       id: String(a.id),
       title: String(a.title),
       body: String(a.body),
@@ -3301,10 +4231,20 @@ export class SupabasePlatformRepository implements PlatformRepository {
       ctaUrl: a.cta_url ? String(a.cta_url) : null,
       placement: String(a.placement) as AnnouncementRecord['placement'],
       isActive: Boolean(a.is_active),
+      priority: Number(a.priority ?? 0),
+      status: (a.status as AnnouncementRecord['status']) ?? (a.is_active ? 'published' : 'draft'),
+      archivedAt: a.archived_at ? String(a.archived_at) : null,
       startsAt: a.starts_at ? String(a.starts_at) : null,
       endsAt: a.ends_at ? String(a.ends_at) : null,
       createdAt: String(a.created_at),
     }));
+    if (!activeOnly) return mapped;
+    return mapped.filter((a) => {
+      if (a.status === 'archived') return false;
+      if (a.startsAt && Date.parse(a.startsAt) > nowMs) return false;
+      if (a.endsAt && Date.parse(a.endsAt) < nowMs) return false;
+      return a.isActive;
+    });
   }
 
   async upsertAnnouncement(
@@ -3315,6 +4255,14 @@ export class SupabasePlatformRepository implements PlatformRepository {
     }
   ): Promise<AnnouncementRecord> {
     const db = getDb();
+    const now = new Date().toISOString();
+    const nextStatus =
+      ann.status ?? (ann.isActive ? 'published' : 'draft');
+    const isActive =
+      ann.isActive !== undefined
+        ? Boolean(ann.isActive) && nextStatus !== 'archived'
+        : nextStatus === 'published';
+
     const { data, error } = await db
       .from('announcements')
       .upsert({
@@ -3324,9 +4272,13 @@ export class SupabasePlatformRepository implements PlatformRepository {
         cta_label: ann.ctaLabel ?? null,
         cta_url: ann.ctaUrl ?? null,
         placement: ann.placement,
-        is_active: ann.isActive ?? false,
+        priority: Number(ann.priority ?? 0),
+        status: nextStatus,
+        is_active: isActive,
+        archived_at: nextStatus === 'archived' ? now : null,
         starts_at: ann.startsAt ?? null,
         ends_at: ann.endsAt ?? null,
+        updated_at: now,
       })
       .select()
       .single();
@@ -3339,10 +4291,19 @@ export class SupabasePlatformRepository implements PlatformRepository {
       ctaUrl: data.cta_url ? String(data.cta_url) : null,
       placement: String(data.placement) as AnnouncementRecord['placement'],
       isActive: Boolean(data.is_active),
+      priority: Number(data.priority ?? 0),
+      status: (data.status as AnnouncementRecord['status']) ?? 'draft',
+      archivedAt: data.archived_at ? String(data.archived_at) : null,
       startsAt: data.starts_at ? String(data.starts_at) : null,
       endsAt: data.ends_at ? String(data.ends_at) : null,
       createdAt: String(data.created_at),
     };
+  }
+
+  async deleteAnnouncement(id: string): Promise<void> {
+    const db = getDb();
+    const { error } = await db.from('announcements').delete().eq('id', id);
+    if (error) throw new Error(`deleteAnnouncement failed: ${error.message}`);
   }
 
   async getOfficialCourseLeaderboard(currentUserId?: string) {

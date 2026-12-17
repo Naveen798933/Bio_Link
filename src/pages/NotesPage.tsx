@@ -8,7 +8,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { getAllNotes } from '../services/contentService';
+import { useLiveNotes } from '../hooks/useLiveContent';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -26,7 +26,7 @@ export function NotesPage() {
     'Your journey from beginner to advanced Python programming.'
   );
 
-  const allNotes = useMemo(() => getAllNotes(), []);
+  const { data: allNotes = [], isLoading: notesLoading } = useLiveNotes();
   const {
     completedDays,
     bookmarkedDays,
@@ -203,7 +203,16 @@ export function NotesPage() {
 
       {/* Notes List */}
       <section ref={listRef} className="space-y-3.5" aria-label="Python curriculum days">
-        {filteredNotes.length > 0 ? (
+        {notesLoading && allNotes.length === 0 ? (
+          <div className="space-y-3">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className="h-24 animate-pulse rounded-full border border-white/10 bg-white/5"
+              />
+            ))}
+          </div>
+        ) : filteredNotes.length > 0 ? (
           filteredNotes.map((note) => (
             <div key={note.id} className="pm-note-reveal">
               <NoteCard

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { siteConfig } from '../../data/siteConfig';
+import { useLivePublicSettings } from '../../hooks/useLiveContent';
 
 interface BrandLogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -21,6 +22,11 @@ export function BrandLogo({
   withRing = true,
 }: BrandLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const { data: liveSettings } = useLivePublicSettings();
+  const logoSrc = liveSettings?.logoUrl || siteConfig.logo.src;
+  const brandAlt = liveSettings?.brandName
+    ? `${liveSettings.brandName} Logo`
+    : siteConfig.logo.alt;
 
   return (
     <div
@@ -32,8 +38,8 @@ export function BrandLogo({
     >
       {!imgFailed ? (
         <img
-          src={siteConfig.logo.src}
-          alt={siteConfig.logo.alt}
+          src={logoSrc}
+          alt={brandAlt}
           onError={() => setImgFailed(true)}
           className="h-full w-full rounded-full object-cover scale-[1.03]"
           loading="eager"
@@ -42,7 +48,7 @@ export function BrandLogo({
       ) : (
         <div
           className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0F1E3D] via-[#0A1128] to-[#132245]"
-          aria-label={siteConfig.logo.alt}
+          aria-label={brandAlt}
           title="Drop your official logo at public/logo/python-mama-logo.png"
         >
           <span className="font-display font-bold tracking-tight bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD43B] bg-clip-text text-transparent">

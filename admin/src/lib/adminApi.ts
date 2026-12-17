@@ -185,11 +185,47 @@ export function downloadBlobSafely(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+export type AdminMediaBucket =
+  | 'notes-assets'
+  | 'company-logos'
+  | 'website-assets'
+  | 'certificate-assets';
+
+function uploadWithXhrProgress(
+  url: string,
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url, true);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) {
+        onProgress(Math.min(99, Math.round((e.loaded / e.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve();
+      } else {
+        reject(new Error(`Storage upload failed (HTTP ${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network error during file upload'));
+    xhr.send(file);
+  });
+}
+
 export async function uploadFileViaSignedUrl(params: {
-  bucket: 'notes-assets' | 'company-logos';
+  bucket: AdminMediaBucket;
   storagePath: string;
   file: File;
   folder: string;
+  title?: string;
+  altText?: string;
+  onProgress?: (pct: number) => void;
 }): Promise<string> {
   if (!adminSupabase) throw new Error('Supabase client is not configured');
 
@@ -200,17 +236,22 @@ export async function uploadFileViaSignedUrl(params: {
       body: JSON.stringify({
         bucket: params.bucket,
         path: params.storagePath,
+        mimeType: params.file.type || undefined,
+        sizeBytes: params.file.size,
       }),
     }
   );
 
-  const { error } = await adminSupabase.storage
-    .from(params.bucket)
-    .uploadToSignedUrl(signed.path, signed.token, params.file, {
-      contentType: params.file.type || 'image/webp',
-    });
-
-  if (error) throw new Error(error.message);
+  if (params.onProgress && signed.signedUrl) {
+    await uploadWithXhrProgress(signed.signedUrl, params.file, params.onProgress);
+  } else {
+    const { error } = await adminSupabase.storage
+      .from(params.bucket)
+      .uploadToSignedUrl(signed.path, signed.token, params.file, {
+        contentType: params.file.type || 'image/webp',
+      });
+    if (error) throw new Error(error.message);
+  }
 
   const { data: pubData } = adminSupabase.storage
     .from(params.bucket)
@@ -226,6 +267,8 @@ export async function uploadFileViaSignedUrl(params: {
       mimeType: params.file.type || 'image/webp',
       sizeBytes: params.file.size,
       folder: params.folder,
+      title: params.title ?? null,
+      altText: params.altText ?? null,
     }),
   });
 

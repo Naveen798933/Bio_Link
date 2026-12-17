@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { type CourseRoadmapData } from '../components/course/CourseRoadmapPanel';
 import { apiRequest, isBackendApiConfigured } from '../services/apiClient';
-import { getAllNotes } from '../services/contentService';
+import { useLiveNotes } from '../hooks/useLiveContent';
 import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storage';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -59,7 +59,8 @@ export function QuizzesPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
 
-  const publishedDays = getAllNotes().filter((n) => n.status === 'published');
+  const { data: liveNotes = [] } = useLiveNotes();
+  const publishedDays = liveNotes.filter((n) => n.status === 'published');
   const [selectedDay, setSelectedDay] = useState<number>(() =>
     dayNumber ? Number(dayNumber) : 1
   );
