@@ -10,21 +10,27 @@ export class QuizWrites {
   }
 
   flush(): Promise<void> {
-    if (!this.active) {
-      this.active = this.drain().finally(() => { this.active = undefined; });
-    }
+    if (this.active) return this.active;
+    if (!this.pending.size) return Promise.resolve();
+    this.active = this.drain();
     return this.active;
   }
 
   private async drain() {
-    while (this.pending.size) {
-      const [key, write] = this.pending.entries().next().value!;
-      try {
-        await write();
-      } catch (error) {
-        if (this.pending.get(key) === write) throw error;
+    // Clear active in the same turn as the last deletion. A later
+    // microtask must never join an already finished drain.
+    try {
+      while (this.pending.size) {
+        const [key, write] = this.pending.entries().next().value!;
+        try {
+          await new Promise((resolve) => resolve(write()));
+        } catch (error) {
+          if (this.pending.get(key) === write) throw error;
+        }
+        if (this.pending.get(key) === write) this.pending.delete(key);
       }
-      if (this.pending.get(key) === write) this.pending.delete(key);
+    } finally {
+      this.active = undefined;
     }
   }
 }
