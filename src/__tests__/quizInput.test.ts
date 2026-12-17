@@ -38,3 +38,19 @@ it('retains a failed answer until successful retry', async () => {
   await queue.flush();
   expect(save).toHaveBeenCalledTimes(2);
 });
+
+it('saves a new edit in the same turn as an empty flush', async () => {
+  const queue = new QuizWrites();
+  const save = vi.fn(async () => true);
+  await Promise.all([queue.flush(), queue.enqueue('q', save)]);
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
+it('retries synchronous failures and accepts the next microtask edit', async () => {
+  const queue = new QuizWrites();
+  const saved: number[] = [];
+  await expect(queue.enqueue('q', () => { throw new Error('offline'); })).rejects.toThrow();
+  const first = queue.enqueue('q', async () => saved.push(1));
+  await Promise.all([first, first.then(() => queue.enqueue('q', async () => saved.push(2)))]);
+  expect(saved).toEqual([1, 2]);
+});
