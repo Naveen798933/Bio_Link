@@ -26,6 +26,11 @@ it.each([
   expect(JSON.stringify(result)).not.toContain('private');
 });
 
+it('treats a transport timeout as an outage, not a student timeout', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(Object.assign(new Error(), {name: 'AbortError'})));
+  expect((await evaluateCodeAgainstTests('print(1)', [hidden])).status).toBe('Evaluation Unavailable');
+});
+
 it('stops before exhausting the daily execution budget', async () => {
   const mock = vi.fn(async () => new Response(null, { status: 503 }));
   vi.stubGlobal('fetch', mock);
