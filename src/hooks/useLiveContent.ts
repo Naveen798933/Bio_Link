@@ -59,7 +59,9 @@ export function useLiveNotes() {
     queryKey: ['cms', 'notes'],
     queryFn: async () => {
       if (!hasApi) return getAllNotes();
-      const res = await apiRequest<{ notes: NoteItem[] }>('/api/notes');
+      const res = await apiRequest<{ notes: NoteItem[] }>('/api/notes', {
+        cache: 'no-store',
+      });
       return Array.isArray(res.notes) ? res.notes : [];
     },
     staleTime: 30_000,
@@ -78,7 +80,7 @@ export function useLiveNoteDetail(day: number) {
       try {
         const res = await apiRequest<
           Record<string, unknown> & { normalized?: NoteItem }
-        >(`/api/notes/${day}`);
+        >(`/api/notes/${day}`, { cache: 'no-store' });
         if (res.normalized) {
           return res.normalized;
         }
@@ -103,7 +105,8 @@ export function useLiveCompanies() {
     queryFn: async () => {
       if (!hasApi) return getAllCompanies();
       const res = await apiRequest<{ companies: CompanyItem[] }>(
-        '/api/companies'
+        '/api/companies',
+        { cache: 'no-store' }
       );
       return Array.isArray(res.companies) ? res.companies : [];
     },
@@ -123,7 +126,8 @@ export function useLiveCompanyDetail(slug?: string) {
       if (!hasApi) return getCompanyBySlug(slug) ?? null;
       try {
         return await apiRequest<CompanyItem>(
-          `/api/companies/${encodeURIComponent(slug)}`
+          `/api/companies/${encodeURIComponent(slug)}`,
+          { cache: 'no-store' }
         );
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
@@ -146,7 +150,8 @@ export function useLiveOpportunities(includeClosed = true) {
     queryFn: async () => {
       if (!hasApi) return getVisibleJobs(includeClosed);
       const res = await apiRequest<{ opportunities: JobItem[] }>(
-        '/api/opportunities'
+        '/api/opportunities',
+        { cache: 'no-store' }
       );
       const all = Array.isArray(res.opportunities) ? res.opportunities : [];
       if (includeClosed) return all;
@@ -168,7 +173,8 @@ export function useLiveOpportunityDetail(slug?: string) {
       if (!hasApi) return getJobBySlug(slug) ?? null;
       try {
         return await apiRequest<JobItem>(
-          `/api/opportunities/${encodeURIComponent(slug)}`
+          `/api/opportunities/${encodeURIComponent(slug)}`,
+          { cache: 'no-store' }
         );
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
@@ -191,7 +197,8 @@ export function useLivePublicSettings() {
       if (!hasApi) return DEFAULT_PUBLIC_SETTINGS;
       try {
         const res = await apiRequest<{ settings: PublicSiteSettings }>(
-          '/api/settings/public'
+          '/api/settings/public',
+          { cache: 'no-store' }
         );
         return { ...DEFAULT_PUBLIC_SETTINGS, ...(res.settings ?? {}) };
       } catch {
@@ -212,7 +219,8 @@ export function useLiveAnnouncements() {
       if (!hasApi) return [];
       try {
         const res = await apiRequest<{ announcements: PublicAnnouncement[] }>(
-          '/api/course/announcements'
+          '/api/course/announcements',
+          { cache: 'no-store' }
         );
         return Array.isArray(res.announcements) ? res.announcements : [];
       } catch {
@@ -229,6 +237,51 @@ export function getCompanyJobsStaticFallback(companyId: string) {
   return getJobsForCompany(companyId, false);
 }
 
+export const CMS_REALTIME_TABLE_KEYS: ReadonlyArray<{
+  table: string;
+  queryKeys: ReadonlyArray<readonly string[]>;
+}> = [
+  { table: 'notes', queryKeys: [['cms', 'notes']] },
+  { table: 'note_assets', queryKeys: [['cms', 'notes']] },
+  { table: 'learning_topics', queryKeys: [['cms', 'notes']] },
+  { table: 'opportunities', queryKeys: [['cms', 'opportunities']] },
+  { table: 'companies', queryKeys: [['cms', 'companies'], ['cms', 'opportunities']] },
+  { table: 'announcements', queryKeys: [['cms', 'announcements']] },
+  { table: 'site_settings', queryKeys: [['cms', 'settings']] },
+];
+
+/**
+ * Debounces cache invalidation independently per queryKey so simultaneous
+ * database updates across multiple tables (e.g. companies + opportunities, or
+ * announcements + settings) never cancel each other's pending timers.
+ */
+export function createKeyedInvalidator(
+  invalidate: (queryKey: readonly string[]) => void,
+  delayMs = 250
+) {
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const schedule = (queryKey: readonly string[]) => {
+    const cacheKey = JSON.stringify(queryKey);
+    const existing = timers.get(cacheKey);
+    if (existing) clearTimeout(existing);
+    const handle = setTimeout(() => {
+      timers.delete(cacheKey);
+      invalidate([...queryKey]);
+    }, delayMs);
+    timers.set(cacheKey, handle);
+  };
+
+  const clearAll = () => {
+    for (const handle of timers.values()) {
+      clearTimeout(handle);
+    }
+    timers.clear();
+  };
+
+  return { schedule, clearAll };
+}
+
 export function useLiveCmsRealtimeSync(): void {
   const queryClient = useQueryClient();
 
@@ -237,58 +290,26 @@ export function useLiveCmsRealtimeSync(): void {
     const client = getSupabaseClient();
     if (!client) return;
 
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleInvalidate = (key: readonly unknown[]) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: [...key] });
-      }, 250);
-    };
+    const invalidator = createKeyedInvalidator((key) => {
+      void queryClient.invalidateQueries({ queryKey: [...key] });
+    }, 250);
 
-    const channel = client
-      .channel('pm-live-cms-sync')
-      .on(
+    let channel = client.channel('pm-live-cms-sync');
+    for (const sub of CMS_REALTIME_TABLE_KEYS) {
+      channel = channel.on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'notes' },
-        () => scheduleInvalidate(['cms', 'notes'])
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'note_assets' },
-        () => scheduleInvalidate(['cms', 'notes'])
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'note_topics' },
-        () => scheduleInvalidate(['cms', 'notes'])
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'opportunities' },
-        () => scheduleInvalidate(['cms', 'opportunities'])
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'companies' },
+        { event: '*', schema: 'public', table: sub.table },
         () => {
-          scheduleInvalidate(['cms', 'companies']);
-          scheduleInvalidate(['cms', 'opportunities']);
+          for (const key of sub.queryKeys) {
+            invalidator.schedule(key);
+          }
         }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'announcements' },
-        () => scheduleInvalidate(['cms', 'announcements'])
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'site_settings' },
-        () => scheduleInvalidate(['cms', 'settings'])
-      )
-      .subscribe();
+      );
+    }
+    channel.subscribe();
 
     return () => {
-      if (timer) clearTimeout(timer);
+      invalidator.clearAll();
       client.removeChannel(channel);
     };
   }, [queryClient]);
