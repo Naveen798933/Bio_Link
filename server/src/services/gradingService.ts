@@ -47,6 +47,7 @@ export async function gradeQuizAttempt(
     const hasOrder = Boolean(saved?.lineOrder?.length);
     const isAttempted = hasSelection || hasText || hasCode || hasOrder;
 
+    let codingFeedback: string | undefined;
     let isCorrect = false;
     let isPartial = false;
     let marksAwarded = 0;
@@ -108,6 +109,14 @@ export async function gradeQuizAttempt(
             tests,
             q.immutablePrefix
           );
+          // Never expose private test input, output or exception text.
+          if (evalResult.status === 'Wrong Answer') {
+            codingFeedback = 'Output mismatch. Check input lines, punctuation and number formatting.';
+          } else if (evalResult.status === 'Evaluation Unavailable') {
+            codingFeedback = 'The grader was unavailable. This result could not be verified.';
+          } else if (evalResult.status !== 'Accepted') {
+            codingFeedback = evalResult.status + '. Check your program with the sample input.';
+          }
           if (evalResult.status === 'Accepted') {
             isCorrect = true;
             marksAwarded = q.maxMarks;
@@ -141,6 +150,7 @@ export async function gradeQuizAttempt(
       : undefined;
 
     review.push({
+      codingFeedback,
       attemptQuestionId: aq.attemptQuestionId,
       questionId: q.id,
       dayNumber: q.dayNumber,
