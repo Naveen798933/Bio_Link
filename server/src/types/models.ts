@@ -175,6 +175,7 @@ export interface CodingEvaluationResult {
 }
 
 export interface QuestionReviewItem {
+  codingFeedback?: string;
   attemptQuestionId: string;
   questionId: string;
   dayNumber: number;
