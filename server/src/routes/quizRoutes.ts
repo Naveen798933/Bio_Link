@@ -337,7 +337,7 @@ quizRouter.post('/attempt/:attemptId/submit', async (req, res, next) => {
     const body = submitQuizSchema.parse(req.body ?? {});
     assertAttemptOwnership(attempt, req.authUser?.id, body.guestSessionId);
 
-    if (attempt.status === 'submitted') {
+    if (attempt.status === 'submitted' || attempt.status === 'expired') {
       const existingResult = await repo.getQuizResult(attempt.id);
       if (existingResult) {
         res.json(existingResult);
@@ -349,10 +349,19 @@ quizRouter.post('/attempt/:attemptId/submit', async (req, res, next) => {
       attempt.expiresAt && new Date(attempt.expiresAt).getTime() < Date.now();
     const finalStatus = isExpired ? 'expired' : 'submitted';
 
+    // The app-wide 30s socket timeout is too short for sequential sandbox runs.
+    // Extend only an owned submission with saved code, bounded by the quiz size.
+    const codeCount = attempt.questions.filter(q =>
+      attempt.answers[q.attemptQuestionId]?.submittedCode?.trim()
+    ).length;
+    if (codeCount > 0) res.setTimeout(30_000 + 25_000 * codeCount);
+
     const result = await gradeQuizAttempt(
       attempt,
       req.authUser?.displayName
     );
+
+    if (res.headersSent || res.destroyed) return;
 
     let officialOutcome: Awaited<
       ReturnType<typeof applyOfficialDailyScoreOutcome>
