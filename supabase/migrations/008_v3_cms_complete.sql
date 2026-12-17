@@ -82,7 +82,7 @@ DECLARE
   v_next_page INTEGER;
   v_inserted public.note_assets;
 BEGIN
-  v_topic_id := 'day-' || LPAD(p_day::TEXT, 2, '0');
+  v_topic_id := 'day-' || LPAD(p_day::TEXT, GREATEST(2, LENGTH(p_day::TEXT)), '0');
   PERFORM pg_advisory_xact_lock(hashtext('pm_note_asset_' || v_topic_id));
 
   SELECT id INTO v_note_id
@@ -121,7 +121,7 @@ DECLARE
   v_idx INTEGER := 0;
   v_id UUID;
 BEGIN
-  v_topic_id := 'day-' || LPAD(p_day::TEXT, 2, '0');
+  v_topic_id := 'day-' || LPAD(p_day::TEXT, GREATEST(2, LENGTH(p_day::TEXT)), '0');
   PERFORM pg_advisory_xact_lock(hashtext('pm_note_asset_' || v_topic_id));
 
   SELECT id INTO v_note_id
@@ -131,6 +131,13 @@ BEGIN
 
   IF v_note_id IS NULL THEN
     RAISE EXCEPTION 'Note not found for day %', p_day;
+  END IF;
+
+  IF p_ordered_ids IS NULL OR
+     cardinality(p_ordered_ids) <> (SELECT count(*) FROM public.note_assets WHERE note_id = v_note_id) OR
+     cardinality(p_ordered_ids) <> (SELECT count(*) FROM public.note_assets WHERE note_id = v_note_id AND id = ANY(p_ordered_ids))
+  THEN
+    RAISE EXCEPTION 'Reload the lesson and submit all page IDs exactly once';
   END IF;
 
   -- Shift existing rows above unique collision space first
