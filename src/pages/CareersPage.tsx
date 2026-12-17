@@ -10,10 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import {
-  getAllCompanies,
-  getCompanyById,
-  getVisibleJobs,
-} from '../services/contentService';
+  useLiveCompanies,
+  useLiveOpportunities,
+} from '../hooks/useLiveContent';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isRecentlyAdded } from '../utils/validation';
@@ -21,6 +20,7 @@ import { createScrollReveal } from '../animations/motion';
 import { CompanyCard } from '../components/careers/CompanyCard';
 import { JobOpportunityCard } from '../components/careers/JobOpportunityCard';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
+import { CapsuleSkeletonList } from '../components/common/LoadingSkeleton';
 import type { CareerCategoryFilter, WorkMode } from '../types/content';
 
 const CATEGORY_PILLS: { id: CareerCategoryFilter; label: string }[] = [
@@ -39,8 +39,15 @@ export function CareersPage() {
     'Explore jobs, internships and career opportunities from leading companies.'
   );
 
-  const companies = useMemo(() => getAllCompanies(), []);
-  const activeJobs = useMemo(() => getVisibleJobs(false), []);
+  const { data: companies = [], isLoading: companiesLoading } =
+    useLiveCompanies();
+  const { data: activeJobs = [], isLoading: jobsLoading } =
+    useLiveOpportunities(false);
+
+  const companyById = useMemo(
+    () => new Map(companies.map((c) => [c.id, c])),
+    [companies]
+  );
 
   const [viewMode, setViewMode] = useState<'companies' | 'openings'>('companies');
   const [category, setCategory] = useState<CareerCategoryFilter>('all');
@@ -77,7 +84,7 @@ export function CareersPage() {
   const filteredJobs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activeJobs.filter((job) => {
-      const company = getCompanyById(job.companyId);
+      const company = job.company ?? companyById.get(job.companyId);
 
       if (category === 'job' && job.opportunityType !== 'job') return false;
       if (category === 'internship' && job.opportunityType !== 'internship')
@@ -115,6 +122,7 @@ export function CareersPage() {
     activeJobs,
     batchFilter,
     category,
+    companyById,
     employmentFilter,
     locationFilter,
     recentOnly,
@@ -422,7 +430,9 @@ export function CareersPage() {
       {/* Listings */}
       <section ref={listRef} className="space-y-4">
         {viewMode === 'companies' ? (
-          companiesWithMatchingJobs.length > 0 ? (
+          (companiesLoading || jobsLoading) && activeJobs.length === 0 ? (
+            <CapsuleSkeletonList count={4} />
+          ) : companiesWithMatchingJobs.length > 0 ? (
             companiesWithMatchingJobs.map(({ company, jobs }) => (
               <div key={company.id} className="pm-career-reveal">
                 <CompanyCard company={company} jobs={jobs} />
@@ -431,12 +441,14 @@ export function CareersPage() {
           ) : (
             <EmptySearchState onReset={clearFilters} />
           )
+        ) : jobsLoading && activeJobs.length === 0 ? (
+          <CapsuleSkeletonList count={4} />
         ) : filteredJobs.length > 0 ? (
           filteredJobs.map((job) => (
             <div key={job.id} className="pm-career-reveal">
               <JobOpportunityCard
                 job={job}
-                company={getCompanyById(job.companyId)}
+                company={job.company ?? companyById.get(job.companyId)}
               />
             </div>
           ))

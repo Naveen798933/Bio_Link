@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Share2, X } from 'lucide-react';
 import { siteConfig } from '../../data/siteConfig';
 import { socialLinksConfig } from '../../services/contentService';
+import { useLivePublicSettings } from '../../hooks/useLiveContent';
 import { trackEvent } from '../../services/analytics';
 
 interface ShareResultCardModalProps {
@@ -31,6 +32,7 @@ export function ShareResultCardModal({
   isVerified,
   challengeUrl,
 }: ShareResultCardModalProps) {
+  const { data: liveSettings } = useLivePublicSettings();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -114,8 +116,12 @@ export function ShareResultCardModal({
 
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '500 34px sans-serif';
-    ctx.fillText(socialLinksConfig.instagram.handle, w / 2, 1480);
-    ctx.fillText(siteConfig.websiteUrl, w / 2, 1545);
+    ctx.fillText(
+      liveSettings?.instagramHandle || socialLinksConfig.instagram.handle,
+      w / 2,
+      1480
+    );
+    ctx.fillText(liveSettings?.websiteUrl || siteConfig.websiteUrl, w / 2, 1545);
 
     // Draw official logo at top center
     const img = new Image();
@@ -128,7 +134,7 @@ export function ShareResultCardModal({
       ctx.drawImage(img, w / 2 - 110, 230, 220, 220);
       ctx.restore();
     };
-    img.src = siteConfig.logo.src;
+    img.src = liveSettings?.logoUrl || siteConfig.logo.src;
   }, [
     open,
     quizTitle,
@@ -139,6 +145,9 @@ export function ShareResultCardModal({
     correctCount,
     totalQuestions,
     isVerified,
+    liveSettings?.instagramHandle,
+    liveSettings?.websiteUrl,
+    liveSettings?.logoUrl,
   ]);
 
   if (!open) return null;

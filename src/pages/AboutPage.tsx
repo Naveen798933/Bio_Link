@@ -1,18 +1,22 @@
 import { Instagram, Sparkles, Youtube } from 'lucide-react';
 import { siteConfig } from '../data/siteConfig';
-import { socialLinksConfig } from '../services/contentService';
+import { useLivePublicSettings } from '../hooks/useLiveContent';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { getSafeExternalUrl } from '../utils/validation';
 import { BrandLogo } from '../components/common/BrandLogo';
 
 export function AboutPage() {
+  const { data: liveSettings } = useLivePublicSettings();
+  const brandName = liveSettings?.brandName || siteConfig.brandName;
+  const tagline = liveSettings?.tagline || siteConfig.tagline;
+
   usePageMeta(
-    'About — Python Mama',
-    'Learn about Python Mama: Code. Learn. Grow.'
+    `About — ${brandName}`,
+    `Learn about ${brandName}: ${tagline}`
   );
 
-  const instaUrl = getSafeExternalUrl(socialLinksConfig.instagram.url);
-  const ytUrl = getSafeExternalUrl(socialLinksConfig.youtube.url);
+  const instaUrl = getSafeExternalUrl(liveSettings?.instagramUrl);
+  const ytUrl = getSafeExternalUrl(liveSettings?.youtubeUrl);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -21,10 +25,10 @@ export function AboutPage() {
           <BrandLogo size="lg" />
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-              About {siteConfig.brandName}
+              About {brandName}
             </h1>
             <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#38BDF8]">
-              {siteConfig.tagline}
+              {tagline}
             </p>
           </div>
         </div>

@@ -57,6 +57,16 @@ Run these two files **in order** inside your Supabase Dashboard → **SQL Editor
         ORDER BY tablename, indexname;
         ```
 
+7. **CMS Complete Additive Migration (`008_v3_cms_complete.sql`)**
+   - Path: [008_v3_cms_complete.sql](file:///Users/kotanaveen/Downloads/Bio%20website/supabase/migrations/008_v3_cms_complete.sql)
+   - Expands `public.opportunities` status constraint to support `draft`, `scheduled`, `active`, `closed`, `demo_preview`, `archived` alongside `department`, `locations`, `additional_requirements`, `scheduled_publish_at`, `published_at`, `archived_at`, and `updated_by`.
+   - Adds `status` and `archived_at` on `public.companies`.
+   - Adds rich CMS columns (`subtitle`, `study_notes`, `coding_examples`, `interview_qa`, `pdf_storage_path`) on `public.notes`, `priority`/`status`/`archived_at`/`updated_at` on `public.announcements`, and `title`/`alt_text`/`updated_at` on `public.media_assets`.
+   - Adds two additive indexes ONLY for the new CMS columns (`idx_opportunities_status_schedule`, `idx_announcements_status_placement`), without duplicating or touching any indexes from Migration `007`.
+   - Creates backend-only transactional PL/pgSQL RPCs `public.v3_add_note_asset_safe(integer, text, text)` and `public.v3_reorder_note_assets_atomic(integer, uuid[])` restricted exclusively to `service_role` to eliminate handwritten page-number collisions after page deletions.
+   - Safe on live production data: zero drops, zero truncates, idempotent when re-run. Open **Supabase Dashboard → SQL Editor → New Query**, paste `supabase/migrations/008_v3_cms_complete.sql`, and click **Run**.
+   - *(Safe rollback if needed)*: Existing V3 columns/rows remain intact; only drop the two new RPC functions (`DROP FUNCTION IF EXISTS public.v3_add_note_asset_safe, public.v3_reorder_note_assets_atomic;`) — never drop columns containing live CMS data.
+
 ## Data API Exposure Check
 In Supabase Dashboard → **Settings** → **API** → **Exposed schemas**:
 - Verify that `private` is **not** in the exposed schemas list (default: `public`, `graphql_public`).

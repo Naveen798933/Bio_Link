@@ -1,21 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  Award,
-  BookOpen,
-  Briefcase,
-  FileCheck,
-  FolderOpen,
-  HelpCircle,
-  LayoutDashboard,
-  LogOut,
-  Mail,
-  Megaphone,
-  Settings,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Users,
-} from 'lucide-react';
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
+import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { adminFetch, adminSupabase } from './lib/adminApi';
 import {
   classifyAdminAuthError,
@@ -23,126 +15,165 @@ import {
   verifyAndEnforceSuperAdminSession,
   type AdminSessionResponse,
 } from './lib/adminAuth';
-import { NotesManagerSection } from './components/NotesManagerSection';
-import { CertificateStudioSection } from './components/CertificateStudioSection';
-import { StudentsAndCertsSection } from './components/StudentsAndCertsSection';
-import { QuestionsCareersEmailsSection } from './components/QuestionsCareersEmailsSection';
+import {
+  AdminErrorBoundary,
+  ConfirmModal,
+  SectionSkeleton,
+} from './components/common/CmsPrimitives';
+import { AdminShell } from './components/layout/AdminShell';
+import type { AdminTab, QuickActionKind } from './types/cms';
 
-type AdminTab =
-  | 'overview'
-  | 'notes'
-  | 'media'
-  | 'questions'
-  | 'careers'
-  | 'students'
-  | 'studio'
-  | 'certificates'
-  | 'corrections'
-  | 'emails'
-  | 'announcements'
-  | 'settings'
-  | 'logs';
-
-interface OverviewStats {
-  totalStudents: number;
-  publishedNoteDays: number[];
-  totalQuestions: number;
-  publishedQuestions: number;
-  completedAttempts: number;
-  certificatesIssued: number;
-  v3CertificatesIssued: number;
-  pendingCorrections: number;
-  failedEmails: number;
-}
+const OverviewDashboardSection = lazy(() =>
+  import('./components/OverviewDashboardSection').then((m) => ({
+    default: m.OverviewDashboardSection,
+  }))
+);
+const NotesManagerSection = lazy(() =>
+  import('./components/NotesManagerSection').then((m) => ({
+    default: m.NotesManagerSection,
+  }))
+);
+const MediaLibrarySection = lazy(() =>
+  import('./components/MediaLibrarySection').then((m) => ({
+    default: m.MediaLibrarySection,
+  }))
+);
+const QuestionBankSection = lazy(() =>
+  import('./components/QuestionBankSection').then((m) => ({
+    default: m.QuestionBankSection,
+  }))
+);
+const CareersManagerSection = lazy(() =>
+  import('./components/CareersManagerSection').then((m) => ({
+    default: m.CareersManagerSection,
+  }))
+);
+const StudentsRolesSection = lazy(() =>
+  import('./components/StudentsRolesSection').then((m) => ({
+    default: m.StudentsRolesSection,
+  }))
+);
+const CertificateStudioSection = lazy(() =>
+  import('./components/CertificateStudioSection').then((m) => ({
+    default: m.CertificateStudioSection,
+  }))
+);
+const IssuedCertsSection = lazy(() =>
+  import('./components/IssuedCertsSection').then((m) => ({
+    default: m.IssuedCertsSection,
+  }))
+);
+const NameCorrectionsSection = lazy(() =>
+  import('./components/NameCorrectionsSection').then((m) => ({
+    default: m.NameCorrectionsSection,
+  }))
+);
+const EmailsManagerSection = lazy(() =>
+  import('./components/EmailsManagerSection').then((m) => ({
+    default: m.EmailsManagerSection,
+  }))
+);
+const AnnouncementsManagerSection = lazy(() =>
+  import('./components/AnnouncementsManagerSection').then((m) => ({
+    default: m.AnnouncementsManagerSection,
+  }))
+);
+const WebsiteSettingsSection = lazy(() =>
+  import('./components/WebsiteSettingsSection').then((m) => ({
+    default: m.WebsiteSettingsSection,
+  }))
+);
+const AuditLogsSection = lazy(() =>
+  import('./components/AuditLogsSection').then((m) => ({
+    default: m.AuditLogsSection,
+  }))
+);
 
 export function App() {
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [authorizedUser, setAuthorizedUser] = useState<{
-    email: string | null;
-    displayName: string;
-  } | null>(null);
+  const [authorizedUser, setAuthorizedUser] = useState<
+    AdminSessionResponse['user'] | null
+  >(null);
   const [authError, setAuthError] = useState<string | null>(null);
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
   const [tab, setTab] = useState<AdminTab>('overview');
-  const [overview, setOverview] = useState<OverviewStats | null>(null);
+  const [pendingQuickAction, setPendingQuickAction] =
+    useState<QuickActionKind | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [pendingTabSwitch, setPendingTabSwitch] = useState<AdminTab | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const verifyingRef = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 4000);
-  }, []);
-
-  const verifySuperAdmin = useCallback(async () => {
-    if (verifyingRef.current) return;
-    verifyingRef.current = true;
-    setCheckingAuth(true);
-
-    try {
-      const outcome = await verifyAndEnforceSuperAdminSession({
-        supabase: adminSupabase,
-        fetchSession: () => adminFetch<AdminSessionResponse>('/api/admin/session'),
-      });
-
-      if (
-        typeof window !== 'undefined' &&
-        (window.location.search.includes('code=') ||
-          window.location.search.includes('error') ||
-          window.location.hash.includes('access_token=') ||
-          window.location.hash.includes('error'))
-      ) {
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
-
-      if (outcome.authorized && outcome.user) {
-        setAuthorizedUser(outcome.user);
-        setAuthError(null);
-      } else {
-        setAuthorizedUser(null);
-        if (outcome.error) {
-          setAuthError(outcome.error);
-        }
-      }
-    } finally {
-      verifyingRef.current = false;
-      setCheckingAuth(false);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
     }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 5500);
+  }, []);
+
+  const checkSession = useCallback(async () => {
+    setCheckingAuth(true);
+    setAuthError(null);
+    const result = await verifyAndEnforceSuperAdminSession({
+      supabase: adminSupabase,
+      fetchSession: () => adminFetch<AdminSessionResponse>('/api/admin/session'),
+    });
+
+    if (result.authorized && result.user) {
+      setAuthorizedUser(result.user);
+      setAuthError(null);
+    } else {
+      setAuthorizedUser(null);
+      if (result.error) {
+        setAuthError(result.error);
+      }
+    }
+    setCheckingAuth(false);
+    setGoogleLoading(false);
   }, []);
 
   useEffect(() => {
-    verifySuperAdmin();
+    void checkSession();
+
     if (!adminSupabase) return;
-
-    const { data: authListener } = adminSupabase.auth.onAuthStateChange(
-      (event) => {
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          verifySuperAdmin();
-        } else if (event === 'SIGNED_OUT') {
-          setAuthorizedUser(null);
-        }
+    const { data: sub } = adminSupabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN') {
+        void checkSession();
+      } else if (event === 'SIGNED_OUT') {
+        setAuthorizedUser(null);
+        setGoogleLoading(false);
       }
-    );
-
+    });
     return () => {
-      authListener.subscription.unsubscribe();
+      sub.subscription.unsubscribe();
     };
-  }, [verifySuperAdmin]);
+  }, [checkSession]);
 
+  // Warn before browser refresh/close if unsaved CMS edits exist
   useEffect(() => {
-    if (!authorizedUser || tab !== 'overview') return;
-    adminFetch<OverviewStats>('/api/admin/overview')
-      .then(setOverview)
-      .catch((e) => showToast(e instanceof Error ? e.message : 'Failed to load metrics'));
-  }, [authorizedUser, tab, showToast]);
+    if (!isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!adminSupabase) return;
+    if (!adminSupabase) {
+      setAuthError('Supabase client is not configured.');
+      return;
+    }
     setSigningIn(true);
     setAuthError(null);
     try {
@@ -150,8 +181,11 @@ export function App() {
         email,
         password,
       });
-      if (error) throw error;
-      await verifySuperAdmin();
+      if (error) {
+        setAuthError(classifyAdminAuthError(error));
+        return;
+      }
+      await checkSession();
     } catch (err) {
       setAuthError(classifyAdminAuthError(err));
     } finally {
@@ -178,8 +212,39 @@ export function App() {
 
   const handleLogout = async () => {
     setAuthError(null);
+    setIsDirty(false);
     if (adminSupabase) await adminSupabase.auth.signOut();
     setAuthorizedUser(null);
+  };
+
+  const requestTabChange = (nextTab: AdminTab) => {
+    if (nextTab === tab) return;
+    if (isDirty) {
+      setPendingTabSwitch(nextTab);
+      return;
+    }
+    setTab(nextTab);
+  };
+
+  const handleQuickAction = (action: QuickActionKind) => {
+    setPendingQuickAction(action);
+    const targetMap: Record<QuickActionKind, AdminTab> = {
+      'add-job': 'careers',
+      'add-internship': 'careers',
+      'add-company': 'careers',
+      'add-question': 'questions',
+      'add-notes': 'notes',
+      'upload-media': 'media',
+      'create-announcement': 'announcements',
+      'issue-certificate': 'studio',
+    };
+    const nextTab = targetMap[action];
+    if (isDirty && nextTab !== tab) {
+      setPendingTabSwitch(nextTab);
+      return;
+    }
+    setIsDirty(false);
+    setTab(nextTab);
   };
 
   if (checkingAuth) {
@@ -225,7 +290,7 @@ export function App() {
             type="button"
             onClick={handleGoogleLogin}
             disabled={signingIn || googleLoading}
-            className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-white py-2.5 px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:opacity-60"
+            className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl border border-white/20 bg-white py-2.5 px-4 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:opacity-60"
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -264,7 +329,7 @@ export function App() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/15 bg-[#080F20] px-3.5 py-2.5 text-sm text-white focus:border-[#38BDF8] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080F20] px-3.5 text-sm text-white focus:border-[#38BDF8] focus:outline-none"
               />
             </label>
             <label className="block text-xs text-slate-300">
@@ -274,13 +339,13 @@ export function App() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/15 bg-[#080F20] px-3.5 py-2.5 text-sm text-white focus:border-[#38BDF8] focus:outline-none"
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080F20] px-3.5 text-sm text-white focus:border-[#38BDF8] focus:outline-none"
               />
             </label>
             <button
               type="submit"
               disabled={signingIn || googleLoading}
-              className="mt-2 w-full rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] py-2.5 text-sm font-bold text-[#080F20] disabled:opacity-60"
+              className="mt-2 min-h-[46px] w-full rounded-xl bg-gradient-to-r from-[#3776AB] to-[#FFD343] py-2.5 text-sm font-bold text-[#080F20] disabled:opacity-60"
             >
               {signingIn ? 'Verifying...' : 'Sign in as Super Admin'}
             </button>
@@ -295,170 +360,98 @@ export function App() {
     );
   }
 
-  const NAV: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'notes', label: '100-Day Notes', icon: BookOpen },
-    { id: 'media', label: 'Media Library', icon: FolderOpen },
-    { id: 'questions', label: 'Question Bank', icon: HelpCircle },
-    { id: 'careers', label: 'Companies & Jobs', icon: Briefcase },
-    { id: 'students', label: 'Students & Roles', icon: Users },
-    { id: 'studio', label: 'Certificate Studio', icon: Sliders },
-    { id: 'certificates', label: 'Issued Certificates', icon: Award },
-    { id: 'corrections', label: 'Name Corrections', icon: FileCheck },
-    { id: 'emails', label: 'Resend Emails', icon: Mail },
-    { id: 'announcements', label: 'Announcements', icon: Megaphone },
-    { id: 'settings', label: 'Site Settings', icon: Settings },
-    { id: 'logs', label: 'Audit Logs', icon: ShieldCheck },
-  ];
-
   return (
-    <div className="flex min-h-screen bg-[#080F20] text-slate-100">
-      <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-white/10 bg-[#0A1328] p-4">
-        <div className="flex items-center gap-3 pb-4 border-b border-white/10">
-          <img
-            src="/python-mama-logo.jpg"
-            alt="Python Mama"
-            className="h-10 w-10 rounded-full border border-[#FFD343]/60"
-          />
-          <div>
-            <p className="text-sm font-bold text-white">Python Mama</p>
-            <p className="text-[11px] font-semibold text-[#FFD343]">Super Admin V3</p>
-          </div>
-        </div>
-
-        <nav className="mt-4 flex-1 space-y-1 overflow-y-auto">
-          {NAV.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  active
-                    ? 'bg-[#3776AB]/30 text-[#FFD343] border border-[#38BDF8]/30'
-                    : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="mt-4 border-t border-white/10 pt-3">
-          <p className="truncate text-[11px] text-slate-400">
-            {authorizedUser.email || authorizedUser.displayName}
-          </p>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
-          >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
-          </button>
-        </div>
-      </aside>
-
-      <main className="flex-1 p-4 sm:p-6 overflow-y-auto">
-        <div className="mb-4 flex md:hidden flex-wrap gap-1.5">
-          {NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                tab === item.id
-                  ? 'bg-[#3776AB] text-white'
-                  : 'bg-[#101C30] text-slate-300'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        {toast && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:right-5 sm:max-w-md z-[60] flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/50 bg-[#0A192F]/95 px-4 py-3 text-xs font-semibold text-emerald-100 shadow-2xl backdrop-blur-md"
-          >
-            <span>{toast}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              className="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[11px] text-white hover:bg-white/20"
-            >
-              Close
-            </button>
-          </div>
-        )}
-
-        {tab === 'overview' && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold text-white">Platform Overview</h1>
-            {overview ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  { label: 'Total Students', val: overview.totalStudents },
-                  {
-                    label: 'Published Note Days',
-                    val: `${overview.publishedNoteDays.length} / 100`,
-                  },
-                  {
-                    label: 'Published Questions',
-                    val: `${overview.publishedQuestions} / ${overview.totalQuestions}`,
-                  },
-                  {
-                    label: 'V3 Certificates Issued',
-                    val: overview.v3CertificatesIssued,
-                  },
-                  {
-                    label: 'Completed Quiz Attempts',
-                    val: overview.completedAttempts,
-                  },
-                  {
-                    label: 'Pending Name Corrections',
-                    val: overview.pendingCorrections,
-                  },
-                  {
-                    label: 'Failed Emails',
-                    val: overview.failedEmails,
-                  },
-                ].map((k) => (
-                  <div
-                    key={k.label}
-                    className="rounded-2xl border border-white/10 bg-[#101C30]/80 p-4"
-                  >
-                    <p className="text-xs text-slate-400">{k.label}</p>
-                    <p className="mt-1 text-2xl font-bold text-white">{k.val}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-slate-400">Loading platform metrics...</p>
+    <>
+      <AdminShell
+        activeTab={tab}
+        onSelectTab={requestTabChange}
+        onQuickAction={handleQuickAction}
+        authorizedUser={authorizedUser}
+        onLogout={() => void handleLogout()}
+        isDirty={isDirty}
+        toast={toast}
+        onDismissToast={() => setToast(null)}
+      >
+        <AdminErrorBoundary sectionKey={tab}>
+          <Suspense fallback={<SectionSkeleton />}>
+            {tab === 'overview' && (
+              <OverviewDashboardSection
+                onQuickAction={handleQuickAction}
+                onToast={showToast}
+              />
             )}
-          </div>
-        )}
+            {tab === 'notes' && (
+              <NotesManagerSection
+                pendingQuickAction={pendingQuickAction}
+                onClearQuickAction={() => setPendingQuickAction(null)}
+                onDirtyChange={setIsDirty}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'media' && (
+              <MediaLibrarySection
+                pendingQuickAction={pendingQuickAction}
+                onClearQuickAction={() => setPendingQuickAction(null)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'questions' && (
+              <QuestionBankSection
+                pendingQuickAction={pendingQuickAction}
+                onClearQuickAction={() => setPendingQuickAction(null)}
+                onDirtyChange={setIsDirty}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'careers' && (
+              <CareersManagerSection
+                pendingQuickAction={pendingQuickAction}
+                onClearQuickAction={() => setPendingQuickAction(null)}
+                onDirtyChange={setIsDirty}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'students' && <StudentsRolesSection onToast={showToast} />}
+            {tab === 'studio' && <CertificateStudioSection onToast={showToast} />}
+            {tab === 'certificates' && <IssuedCertsSection onToast={showToast} />}
+            {tab === 'corrections' && (
+              <NameCorrectionsSection onToast={showToast} />
+            )}
+            {tab === 'emails' && <EmailsManagerSection onToast={showToast} />}
+            {tab === 'announcements' && (
+              <AnnouncementsManagerSection
+                pendingQuickAction={pendingQuickAction}
+                onClearQuickAction={() => setPendingQuickAction(null)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'settings' && (
+              <WebsiteSettingsSection
+                onDirtyChange={setIsDirty}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'audit' && <AuditLogsSection onToast={showToast} />}
+          </Suspense>
+        </AdminErrorBoundary>
+      </AdminShell>
 
-        {tab === 'notes' && <NotesManagerSection onToast={showToast} />}
-        {tab === 'studio' && <CertificateStudioSection onToast={showToast} />}
-        {(tab === 'students' || tab === 'certificates' || tab === 'corrections') && (
-          <StudentsAndCertsSection mode={tab} onToast={showToast} />
-        )}
-        {(tab === 'questions' ||
-          tab === 'careers' ||
-          tab === 'emails' ||
-          tab === 'media' ||
-          tab === 'announcements' ||
-          tab === 'settings' ||
-          tab === 'logs') && (
-          <QuestionsCareersEmailsSection tab={tab} onToast={showToast} />
-        )}
-      </main>
-    </div>
+      <ConfirmModal
+        open={Boolean(pendingTabSwitch)}
+        title="Discard Unsaved Changes?"
+        message="You have unsaved edits in the current CMS section. Switching tabs now will discard your draft inputs."
+        confirmLabel="Discard & Switch"
+        danger
+        onConfirm={() => {
+          const target = pendingTabSwitch;
+          setPendingTabSwitch(null);
+          setIsDirty(false);
+          if (target) setTab(target);
+        }}
+        onCancel={() => setPendingTabSwitch(null)}
+      />
+    </>
   );
 }
+
+export default App;

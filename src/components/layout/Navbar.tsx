@@ -5,6 +5,7 @@ import { primaryNavigation } from '../../data/navigation';
 import { siteConfig } from '../../data/siteConfig';
 import { BrandLogo } from '../common/BrandLogo';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useLivePublicSettings } from '../../hooks/useLiveContent';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 const NAV_ICONS = {
@@ -19,6 +20,16 @@ export function Navbar() {
   const { pathname } = useLocation();
   const reducedMotion = useReducedMotion();
   const { user } = useAuthStore();
+  const { data: liveSettings } = useLivePublicSettings();
+
+  const brandName = liveSettings?.brandName || siteConfig.brandName;
+  const tagline = liveSettings?.tagline || siteConfig.tagline;
+  const visibleNavItems = primaryNavigation.filter((item) => {
+    if (item.id === 'notes' && liveSettings?.showNotesSection === false) return false;
+    if (item.id === 'quizzes' && liveSettings?.showQuizzesSection === false) return false;
+    if (item.id === 'careers' && liveSettings?.showCareersSection === false) return false;
+    return true;
+  });
 
   const isRouteActive = (route: string) => {
     if (route === '/') return pathname === '/';
@@ -36,10 +47,10 @@ export function Navbar() {
             <BrandLogo size="sm" />
             <div className="leading-tight">
               <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white">
-                {siteConfig.brandName}
+                {brandName}
               </span>
               <span className="block text-[10px] font-medium tracking-[0.16em] uppercase text-[#FFD343]">
-                {siteConfig.tagline}
+                {tagline}
               </span>
             </div>
           </Link>
@@ -49,7 +60,7 @@ export function Navbar() {
             className="hidden md:flex items-center gap-1 rounded-full border border-white/10 bg-[#101C30]/85 p-1 shadow-lg"
             aria-label="Primary navigation"
           >
-            {primaryNavigation.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = NAV_ICONS[item.icon];
               const active = isRouteActive(item.route);
               const targetRoute =
@@ -99,7 +110,7 @@ export function Navbar() {
         aria-label="Mobile primary navigation"
       >
         <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-full border border-white/15 bg-[#0A1328]/95 px-1.5 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
-          {primaryNavigation.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = NAV_ICONS[item.icon];
             const active = isRouteActive(item.route);
             const targetRoute =
