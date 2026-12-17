@@ -177,6 +177,8 @@ export function QuizResultPage() {
                 <strong className="block text-sm text-white">
                   {result.correctCount} / {result.incorrectCount}
                 </strong>
+                {result.partialCount > 0 && <div className="text-amber-200">Partial credit: {result.partialCount}</div>}
+                {result.unansweredCount > 0 && <div>Unanswered: {result.unansweredCount}</div>}
               </div>
               <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 px-4 py-2.5">
                 <span className="text-slate-400">Time Taken</span>
@@ -355,6 +357,10 @@ export function QuizResultPage() {
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-0.5 text-xs font-semibold text-emerald-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Correct (+{item.marksAwarded})
+                  </span>
+                ) : item.isPartial ? (
+                  <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
+                    Partial credit ({item.marksAwarded}/{item.maxMarks})
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-3 py-0.5 text-xs font-semibold text-rose-300">

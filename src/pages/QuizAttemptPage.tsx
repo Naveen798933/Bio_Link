@@ -14,7 +14,7 @@ import {
   Minimize2,
   Send,
 } from 'lucide-react';
-import { apiRequest } from '../services/apiClient';
+import { ApiError, apiRequest } from '../services/apiClient';
 import { safeGetLocalStorage } from '../utils/storage';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { PythonCodeEditor } from '../components/coding/PythonCodeEditor';
@@ -45,6 +45,11 @@ export function QuizAttemptPage() {
   const writes = useMemo(() => new QuizWrites(), [attemptId]);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const locked = useRef(false);
+  const [submitError, setSubmitError] = useState('');
+  const [expired, setExpired] = useState(false);
+  const codingCount = attempt?.questions.filter(q =>
+    q.questionType === 'write_program' || q.questionType === 'complete_code'
+  ).length ?? 0;
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -86,29 +91,36 @@ export function QuizAttemptPage() {
     if (!attemptId || locked.current) return;
     locked.current = true;
     setSubmitting(true);
+    setShowConfirmModal(false);
+    setSubmitError('');
     try {
       await writes.flush();
-    } catch {
-      locked.current = false;
-      setSubmitting(false);
-      setShowConfirmModal(false);
-      setSaveState('failed');
-      return;
+    } catch (error) {
+      // Only the server can close the write window. Never bypass a network failure.
+      if (!(error instanceof ApiError && error.status === 409 &&
+          (error.message === 'Quiz timer has expired' || error.message === 'Attempt has already been finalized'))) {
+        locked.current = false;
+        setSubmitting(false);
+        setSaveState('failed');
+        return;
+      }
+      setExpired(true);
+      setSaveState('idle');
     }
     try {
       await apiRequest(`/api/quizzes/attempt/${attemptId}/submit`, {
         method: 'POST',
         body: JSON.stringify({ guestSessionId: guestSessionId ?? undefined }),
-      });
+      }, 40_000 + codingCount * 25_000);
       navigate(`/quiz/result/${attemptId}`, { replace: true });
     } catch (err) {
-      setLoadError(
+      setSubmitError(
         err instanceof Error ? err.message : 'Failed to submit quiz.'
       );
       locked.current = false;
       setSubmitting(false);
     }
-  }, [attemptId, guestSessionId, navigate, writes]);
+  }, [attemptId, guestSessionId, navigate, writes, codingCount]);
 
   // Server-controlled timer countdown & auto-submit on expiry
   useEffect(() => {
@@ -128,7 +140,7 @@ export function QuizAttemptPage() {
     if (!attempt) return;
     const currentQ = attempt.questions[currentIndex];
     const onVisChange = () => {
-      if (document.hidden && attemptId && currentQ && !locked.current) {
+      if (document.hidden && attemptId && currentQ && !locked.current && !expired) {
         setTabWarningCount((c) => c + 1);
         setShowTabWarning(true);
         writes.enqueue(currentQ.attemptQuestionId, () => apiRequest(`/api/quizzes/attempt/${attemptId}/answer`, {
@@ -143,7 +155,7 @@ export function QuizAttemptPage() {
     };
     document.addEventListener('visibilitychange', onVisChange);
     return () => document.removeEventListener('visibilitychange', onVisChange);
-  }, [attempt, attemptId, currentIndex, guestSessionId, writes]);
+  }, [attempt, attemptId, currentIndex, guestSessionId, writes, expired]);
 
   const persistAnswer = async (
     attemptQuestionId: string,
@@ -330,10 +342,22 @@ export function QuizAttemptPage() {
       </div>
 
       <div role="status" className="text-xs text-slate-300">
+        {expired && <p>Time is up. Only answers saved before the deadline can be graded.</p>}
+        {submitting && <p>Submitting your saved answers. Please keep this tab open.</p>}
+        {submitError && (
+          <div role="alert" className="text-amber-200">
+            {submitError}{' '}
+            <button type="button" className="underline" onClick={handleSubmitFinal}>Retry submission</button>
+          </div>
+        )}
         {saveState === 'saving' && 'Saving…'}
         {saveState === 'saved' && 'Saved'}
         {saveState === 'failed' && (
           <button type="button" className="text-amber-200 underline" onClick={() => {
+            if (remainingSeconds === 0) {
+              void handleSubmitFinal();
+              return;
+            }
             setSaveState('saving');
             writes.flush().then(() => setSaveState('saved'), () => setSaveState('failed'));
           }}>Save failed. Stay on this page and retry saving before submitting.</button>
@@ -359,7 +383,7 @@ export function QuizAttemptPage() {
 
       {/* Question Card (Anti-copy deterrents ONLY inside active question container) */}
       <div
-        inert={submitting || undefined}
+        inert={submitting || expired || undefined}
         onCopy={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
         className="relative z-10 select-none rounded-3xl border border-white/10 bg-[#101C30]/85 p-5 sm:p-7 backdrop-blur-xl space-y-5"
