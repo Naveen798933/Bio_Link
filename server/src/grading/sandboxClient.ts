@@ -2,7 +2,23 @@ import { isPythonSandboxConfigured, serverEnv } from '../config/env.js';
 import type { CodingEvaluationResult, TestCase } from '../types/models.js';
 
 const MAX_OUTPUT_BYTES = 16_384;
-const SANDBOX_TIMEOUT_MS = 4000;
+const vercelRunner = serverEnv.pythonSandboxUrl.endsWith('/api/python');
+const SANDBOX_TIMEOUT_MS = vercelRunner ? 14_000 : 4_000;
+// Per-process safety margin. Restarts reset this counter. Hobby enforces the account limit.
+let day = 0;
+let requests = 0;
+let active = 0;
+function reserveExecution() {
+  const now = Math.floor(Date.now() / 86_400_000);
+  if (now !== day) {
+    day = now;
+    requests = 0;
+  }
+  if (active >= 4 || requests >= 140) return false;
+  requests++;
+  active++;
+  return true;
+}
 
 function normalizeOutput(raw: string, normalizeWhitespace = true): string {
   const normalizedNewlines = raw.replace(/\r\n/g, '\n');
@@ -21,7 +37,8 @@ function normalizeOutput(raw: string, normalizeWhitespace = true): string {
  */
 export async function executeInIsolatedSandbox(
   sourceCode: string,
-  stdin: string
+  stdin: string,
+  timeoutMs = SANDBOX_TIMEOUT_MS
 ): Promise<{
   ok: boolean;
   status: CodingEvaluationResult['status'];
@@ -40,13 +57,21 @@ export async function executeInIsolatedSandbox(
     };
   }
 
+  if (vercelRunner && (!serverEnv.pythonSandboxUrl.startsWith('https://') ||
+      serverEnv.pythonSandboxToken.length < 32 || !reserveExecution())) {
+    return {
+      ok: false, status: 'Evaluation Unavailable', stdout: '',
+      stderr: 'Runner unavailable or usage limit reached.', executionTimeMs: 0,
+    };
+  }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SANDBOX_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const started = Date.now();
 
   try {
     const response = await fetch(serverEnv.pythonSandboxUrl, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...(serverEnv.pythonSandboxToken
@@ -55,7 +80,7 @@ export async function executeInIsolatedSandbox(
       },
       body: JSON.stringify({
         language: 'python',
-        version: '3.10.0',
+        version: vercelRunner ? 'default' : '3.10.0',
         files: [{ name: 'main.py', content: sourceCode }],
         stdin,
         run_timeout: 3000,
@@ -84,9 +109,14 @@ export async function executeInIsolatedSandbox(
       };
     };
 
-    const stdout = data.run?.stdout ?? '';
+    if (typeof data.run?.stdout !== 'string' ||
+        (data.run.stderr != null && typeof data.run.stderr !== 'string') ||
+        (!Number.isInteger(data.run.code) && !data.run.signal)) {
+      throw new Error('Invalid runner response');
+    }
+    const stdout = data.run.stdout;
     const stderr = data.run?.stderr ?? '';
-    const code = data.run?.code ?? 0;
+    const code = data.run.code;
     const signal = data.run?.signal ?? null;
 
     if (Buffer.byteLength(stdout, 'utf8') > MAX_OUTPUT_BYTES) {
@@ -129,7 +159,7 @@ export async function executeInIsolatedSandbox(
       };
     }
 
-    if (code !== 0) {
+    if (code !== 0 || signal) {
       return {
         ok: false,
         status: 'Runtime Error',
@@ -165,6 +195,7 @@ export async function executeInIsolatedSandbox(
     };
   } finally {
     clearTimeout(timer);
+    if (vercelRunner) active--;
   }
 }
 
@@ -196,6 +227,11 @@ export async function evaluateCodeAgainstTests(
     };
   }
 
+  if (!testCases.length) {
+    return { status: 'Evaluation Unavailable', passedTests: 0, totalTests: 0,
+      stdout: '', stderr: 'No tests configured.', executionTimeMs: 0 };
+  }
+  const deadline = Date.now() + 22_000;
   let passedTests = 0;
   let totalTime = 0;
   let lastStdout = '';
@@ -203,18 +239,25 @@ export async function evaluateCodeAgainstTests(
   const results: NonNullable<CodingEvaluationResult['testResults']> = [];
 
   for (const tc of testCases) {
-    const run = await executeInIsolatedSandbox(sourceCode, tc.stdin);
+    if (vercelRunner && Date.now() + 1000 > deadline) {
+      return { status: 'Evaluation Unavailable', passedTests, totalTests: testCases.length,
+        stdout: '', stderr: 'Grading window exceeded.', executionTimeMs: totalTime };
+    }
+    const run = await executeInIsolatedSandbox(
+      sourceCode, tc.stdin,
+      vercelRunner ? Math.min(SANDBOX_TIMEOUT_MS, deadline - Date.now()) : SANDBOX_TIMEOUT_MS
+    );
     totalTime += run.executionTimeMs;
-    lastStdout = run.stdout;
-    lastStderr = run.stderr;
+    lastStdout = tc.isHidden ? '' : run.stdout;
+    lastStderr = tc.isHidden ? '' : run.stderr;
 
     if (!run.ok) {
       return {
         status: run.status,
         passedTests,
         totalTests: testCases.length,
-        stdout: run.stdout,
-        stderr: run.stderr,
+        stdout: lastStdout,
+        stderr: lastStderr,
         executionTimeMs: totalTime,
       };
     }
