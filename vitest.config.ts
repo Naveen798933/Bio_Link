@@ -38,6 +38,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      'pythonSandbox.test.mjs',
       'src/__tests__/**/*.test.{ts,tsx}',
       'admin/src/__tests__/**/*.test.{ts,tsx}',
     ],

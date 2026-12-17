@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|logo/|companies/|notes/|_vercel/|.*\\..*).*)",
+      "source": "/((?!api/python$|assets/|logo/|companies/|notes/|_vercel/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ],
