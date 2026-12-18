@@ -1,3 +1,4 @@
+import { choice, saveChoice } from '../services/googleAnalytics';
 import { ShieldCheck } from 'lucide-react';
 import { usePageMeta } from '../hooks/usePageMeta';
 
@@ -38,9 +39,15 @@ export function PrivacyPage() {
         </h2>
         <p>
           When you click Apply Now or social media links, you navigate to
-          external websites governed by their respective privacy policies. Basic
-          privacy-conscious page view and button click metrics may be recorded
-          without collecting personal identities.
+          external websites governed by their respective privacy policies. We record page views, lesson activity and button clicks for site reports. Signed-in activity may be associated with your account. Vercel also measures site traffic.
+        </p>
+        <p>
+          Optional Google Analytics cookies help estimate visitors and measure public page views and clicks. You can stop future Google Analytics collection here. Your learning features work with either choice.
+        </p>
+        <button className="rounded-xl bg-sky-400 px-4 py-3 text-slate-950" onClick={() => {
+          if (saveChoice(choice() === 'on' ? 'off' : 'on')) location.reload();
+        }}>{choice() === 'on' ? 'Turn off Google Analytics' : 'Allow Google Analytics'}</button>
+        <p>To remove existing cookies, clear this site’s cookies in your browser.
         </p>
       </div>
     </div>

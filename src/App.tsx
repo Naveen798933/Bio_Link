@@ -1,3 +1,4 @@
+import { AnalyticsChoice } from './components/AnalyticsChoice';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -36,6 +37,7 @@ const queryClient = new QueryClient({
   },
 });
 
+const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
 const HomePage = lazy(() =>
   import('./pages/HomePage').then((m) => ({ default: m.HomePage }))
 );
@@ -192,7 +194,7 @@ function AppRouter() {
       {['/notes', '/careers', '/quizzes', '/about'].includes(pathname) && (
         <link rel="canonical" href={'https://python-mama.vercel.app' + pathname} />
       )}
-      {/^\/(?:login|register|reset-password|dashboard|saved|profile|challenge|quiz|certificate)(?:\/|$)/.test(pathname) && (
+      {/^\/(?:admin|login|register|reset-password|dashboard|saved|profile|challenge|quiz|certificate)(?:\/|$)/.test(pathname) && (
         <meta name="robots" content="noindex" />
       )}
       <AppLayout>
@@ -234,6 +236,7 @@ function AppRouter() {
               <Route path="/profile" element={<DashboardPage />} />
 
               <Route path="/saved" element={<SavedPage />} />
+              <Route path="/admin/analytics" element={<AnalyticsPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/terms" element={<TermsPage />} />
@@ -258,6 +261,7 @@ export function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AppRouter />
+          <AnalyticsChoice />
           {siteConfig.analytics.provider === 'vercel' && <Analytics />}
         </BrowserRouter>
       </QueryClientProvider>

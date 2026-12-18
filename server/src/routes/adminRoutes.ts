@@ -53,6 +53,52 @@ adminRouter.get('/session', (req, res) => {
   });
 });
 
+adminRouter.get('/engagement', async (req, res, next) => {
+  try {
+    const db = getSupabaseAdmin();
+    if (!db) throw new HttpError(503, 'Analytics storage unavailable');
+    const days = [7,14,30].includes(Number(req.query.days)) ? Number(req.query.days) : 14;
+    const since = new Date(Date.now()-days*86400000).toISOString();
+    const names = ['public_page_view','note_detail_visit','pdf_download_click','apply_now_click','job_detail_visit'];
+    const totals = {views:0, lessons:0, opens:0, downloads:0, applications:0, jobs:0};
+    const popular = new Map<number,number>();
+    const quiz = await db.from('quiz_results').select('id',{head:true,count:'exact'}).gte('created_at',since);
+    if (quiz.error) throw quiz.error;
+    let offset = 0;
+    let partial = false;
+    while (offset < 20000) {
+      const {data,error} = await db.from('analytics_events')
+        .select('event_name,metadata').gte('created_at',since).in('event_name',names)
+        .order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499);
+      if (error) throw error;
+      for (const row of data ?? []) {
+        const meta = row.metadata ?? {};
+        switch (row.event_name) {
+          case 'public_page_view': totals.views++; break;
+          case 'note_detail_visit': {
+            totals.lessons++;
+            const day = Number(meta.day);
+            if (Number.isInteger(day) && day >= 1 && day <= 100) popular.set(day,(popular.get(day) ?? 0)+1);
+            break;
+          }
+          case 'pdf_download_click':
+            if (meta.action === 'open') totals.opens++;
+            if (meta.action === 'download') totals.downloads++;
+            break;
+          case 'apply_now_click': if (!meta.demoFallback) totals.applications++; break;
+          case 'job_detail_visit': totals.jobs++; break;
+        }
+      }
+      offset += data?.length ?? 0;
+      if (!data || data.length < 500) break;
+      partial = offset >= 20000;
+    }
+    res.setHeader('Cache-Control','private, no-store');
+    res.json({days,...totals,quizzes:quiz.count ?? 0,partial,
+      popular:Array.from(popular,([day,views])=>({day,views})).sort((a,b)=>b.views-a.views).slice(0,5)});
+  } catch (err) { next(err); }
+});
+
 adminRouter.get('/overview', async (req, res, next) => {
   try {
     const repo = getRepository();

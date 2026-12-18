@@ -24,6 +24,20 @@ export type QuickActionKind =
   | 'issue-certificate';
 
 export interface AdminOverviewPayload {
+  totalStudents: number;
+  activeStudentsRecent: number;
+  newRegistrationsRecent: number;
+  publishedNoteDays: number[];
+  totalQuestions: number;
+  publishedQuestions: number;
+  totalJobs: number;
+  expiredOpportunities: number;
+  completedAttempts: number;
+  v3CertificatesIssued: number;
+  pendingCorrections: number;
+  failedEmails: number;
+  storageBytesUsed: number;
+  recentAuditLogs: AdminAuditLog[];
   studentsCount: number;
   activeStudentsCount: number;
   suspendedStudentsCount: number;
@@ -50,8 +64,8 @@ export interface AdminOverviewPayload {
   activitySeries: Array<{
     date: string;
     quizAttempts: number;
-    emailsSent: number;
-    certificatesIssued: number;
+    registrations: number;
+    jobClicks: number;
   }>;
   recentAdminActions: Array<AdminAuditLog>;
 }

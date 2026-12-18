@@ -50,19 +50,19 @@ export function OverviewDashboardSection({
   const series = overview?.activitySeries ?? [];
   const maxDayValue = Math.max(
     1,
-    ...series.map((d) => Math.max(d.quizAttempts, d.emailsSent, d.certificatesIssued))
+    ...series.map((d) => Math.max(d.quizAttempts, d.registrations, d.jobClicks))
   );
 
   const kpis = overview
     ? [
-        { label: 'Total Students', value: overview.studentsCount, sub: `${overview.activeStudentsCount} active • ${overview.suspendedStudentsCount} suspended`, icon: Users, accent: 'text-[#38BDF8]' },
-        { label: '100-Day Notes', value: `${overview.notesPublishedCount}/${overview.notesTotalCount}`, sub: 'Published lessons', icon: BookOpen, accent: 'text-[#FFD343]' },
-        { label: 'Question Bank', value: `${overview.questionsPublishedCount}/${overview.questionsTotalCount}`, sub: 'Published questions', icon: HelpCircle, accent: 'text-violet-300' },
-        { label: 'Careers Live', value: `${overview.activeJobsCount} Jobs • ${overview.activeInternshipsCount} Intern`, sub: `${overview.companiesCount} companies • ${overview.draftOpportunitiesCount} drafts`, icon: Briefcase, accent: 'text-emerald-300' },
-        { label: 'Certificates', value: overview.activeCertificatesCount, sub: `${overview.certificatesIssuedCount} total • ${overview.revokedCertificatesCount} revoked`, icon: Award, accent: 'text-[#FFD343]' },
-        { label: 'Pending Corrections', value: overview.pendingCorrectionsCount, sub: `${overview.grandPassedCount}/${overview.grandAttemptsCount} grand passes`, icon: Activity, accent: 'text-pink-300' },
-        { label: 'Resend Emails', value: overview.emailsSentCount, sub: `${overview.emailsQueuedCount} queued • ${overview.emailsFailedCount} failed`, icon: Mail, accent: 'text-sky-300' },
-        { label: 'Media Storage', value: overview.mediaCount, sub: formatBytes(overview.mediaTotalBytes), icon: FolderOpen, accent: 'text-amber-300' },
+        {label:'Students',value:overview.totalStudents,sub:overview.activeStudentsRecent+' recently active',icon:Users,accent:'text-sky-300'},
+        {label:'Published lessons',value:overview.publishedNoteDays?.length ?? 0,sub:'100 Days of Python',icon:BookOpen,accent:'text-yellow-300'},
+        {label:'Question bank',value:overview.publishedQuestions,sub:overview.totalQuestions+' total',icon:HelpCircle,accent:'text-violet-300'},
+        {label:'Quiz results',value:overview.completedAttempts,sub:'All time',icon:Activity,accent:'text-pink-300'},
+        {label:'Certificates',value:overview.v3CertificatesIssued,sub:overview.pendingCorrections+' corrections pending',icon:Award,accent:'text-yellow-300'},
+        {label:'Registrations',value:overview.newRegistrationsRecent,sub:'Last '+days+' days',icon:Users,accent:'text-emerald-300'},
+        {label:'Failed emails',value:overview.failedEmails,sub:'Email outbox',icon:Mail,accent:'text-sky-300'},
+        {label:'Media storage',value:formatBytes(overview.storageBytesUsed),sub:'Uploaded media',icon:FolderOpen,accent:'text-amber-300'},
       ]
     : [];
 
@@ -104,6 +104,9 @@ export function OverviewDashboardSection({
         </div>
       </div>
 
+      <a href="https://python-mama.vercel.app/admin/analytics" target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-sky-400/30 bg-sky-400/10 p-4 font-bold text-sky-300">
+        Site analytics · Lessons, PDF clicks, quiz results and applications ↗
+      </a>
       {/* KPI Grid */}
       {loading && !overview ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 animate-pulse">
@@ -177,10 +180,10 @@ export function OverviewDashboardSection({
                 <span className="h-2 w-2 rounded-full bg-[#38BDF8]" /> Quizzes
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#FFD343]" /> Certs
+                <span className="h-2 w-2 rounded-full bg-[#FFD343]" /> Job activity
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" /> Emails
+                <span className="h-2 w-2 rounded-full bg-emerald-400" /> Signups
               </span>
             </div>
           </div>
@@ -188,12 +191,12 @@ export function OverviewDashboardSection({
           <div className="flex h-40 items-end gap-1.5 overflow-x-auto pt-3 pb-1">
             {series.map((pt) => {
               const qH = Math.round((pt.quizAttempts / maxDayValue) * 100);
-              const cH = Math.round((pt.certificatesIssued / maxDayValue) * 100);
-              const eH = Math.round((pt.emailsSent / maxDayValue) * 100);
+              const cH = Math.round((pt.jobClicks / maxDayValue) * 100);
+              const eH = Math.round((pt.registrations / maxDayValue) * 100);
               return (
                 <div
                   key={pt.date}
-                  title={`${pt.date}: ${pt.quizAttempts} quizzes, ${pt.certificatesIssued} certs, ${pt.emailsSent} emails`}
+                  title={`${pt.date}: ${pt.quizAttempts} quizzes, ${pt.jobClicks} job events, ${pt.registrations} signups`}
                   className="flex min-w-[20px] flex-1 flex-col items-center gap-1"
                 >
                   <div className="flex h-28 w-full items-end justify-center gap-0.5 rounded-lg bg-[#080F20]/60 px-0.5">
@@ -203,11 +206,11 @@ export function OverviewDashboardSection({
                     />
                     <div
                       className="w-1.5 rounded-t bg-[#FFD343]"
-                      style={{ height: `${Math.max(pt.certificatesIssued > 0 ? 8 : 2, cH)}%` }}
+                      style={{ height: `${Math.max(pt.jobClicks > 0 ? 8 : 2, cH)}%` }}
                     />
                     <div
                       className="w-1.5 rounded-t bg-emerald-400"
-                      style={{ height: `${Math.max(pt.emailsSent > 0 ? 8 : 2, eH)}%` }}
+                      style={{ height: `${Math.max(pt.registrations > 0 ? 8 : 2, eH)}%` }}
                     />
                   </div>
                   <span className="text-[9px] text-slate-500">
@@ -222,7 +225,7 @@ export function OverviewDashboardSection({
         <section className="rounded-2xl border border-white/10 bg-[#101C30]/85 p-4 space-y-3">
           <h3 className="text-sm font-bold text-white">Recent Super Admin Actions</h3>
           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-            {(overview?.recentAdminActions ?? []).map((log) => (
+            {(overview?.recentAuditLogs ?? []).map((log) => (
               <div
                 key={log.id}
                 className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-[#080F20]/80 p-2.5 text-xs"
@@ -240,7 +243,7 @@ export function OverviewDashboardSection({
                 </span>
               </div>
             ))}
-            {(overview?.recentAdminActions ?? []).length === 0 && (
+            {(overview?.recentAuditLogs ?? []).length === 0 && (
               <p className="text-xs text-slate-400">No admin audit logs recorded yet.</p>
             )}
           </div>
