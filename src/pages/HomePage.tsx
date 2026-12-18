@@ -64,7 +64,7 @@ export function HomePage() {
   const tagline = liveSettings?.tagline || siteConfig.tagline;
   const description = liveSettings?.description || siteConfig.description;
 
-  usePageMeta(`${brandName} — ${tagline}`, description);
+  usePageMeta(`${brandName} | Python Notes, Quizzes & Coding Practice`, description);
 
   const heroRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
