@@ -30,6 +30,18 @@ const jobsData = (jobsRaw as JobItem[]).filter(
 
 export const socialLinksConfig = socialRaw as SocialLinksConfig;
 
+// PDF availability is independent of quiz publication.
+const pdfLessons = (notesRaw as NoteItem[]).filter(n => n.isPublic && n.pdfUrl);
+
+export function notesWithPdfs(live: NoteItem[]): NoteItem[] {
+  const byDay = new Map(live.map(n => [n.day, n]));
+  for (const local of pdfLessons) {
+    const note = byDay.get(local.day) ?? local;
+    byDay.set(local.day, { ...note, pdfUrl: note.pdfUrl || local.pdfUrl, status: 'published' });
+  }
+  return Array.from(byDay.values()).sort((a, b) => a.day - b.day);
+}
+
 export function getAllNotes(): NoteItem[] {
   return notesData;
 }

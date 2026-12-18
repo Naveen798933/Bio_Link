@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { notesWithPdfs } from '../services/contentService';
+import { useEffect, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -28,12 +29,14 @@ import { HandwrittenNotesViewer } from '../components/notes/HandwrittenNotesView
 export function NoteDetailPage() {
   const { dayNumber } = useParams();
   const parsedDay = Number(dayNumber);
-  const { data: note, isLoading: noteLoading } = useLiveNoteDetail(
+  const { data: liveNote, isLoading: noteLoading } = useLiveNoteDetail(
     Number.isInteger(parsedDay) ? parsedDay : 0
   );
-  const { data: allNotes = [] } = useLiveNotes();
+  const { data: allNotes } = useLiveNotes();
 
-  const sortedNotes = [...allNotes].sort((a, b) => a.day - b.day);
+  const sortedNotes = useMemo(() => notesWithPdfs(allNotes ?? []), [allNotes]);
+  const bundledNote = sortedNotes.find(n => n.day === parsedDay && n.pdfUrl);
+  const note = liveNote ?? bundledNote;
   const idx = note ? sortedNotes.findIndex((n) => n.day === note.day) : -1;
   const prev = idx > 0 ? sortedNotes[idx - 1] : null;
   const next = idx >= 0 && idx < sortedNotes.length - 1 ? sortedNotes[idx + 1] : null;
@@ -89,7 +92,7 @@ export function NoteDetailPage() {
   const paddedDay = String(note.day).padStart(2, '0');
   const isCompleted = completedDays.includes(note.day);
   const isBookmarked = bookmarkedDays.includes(note.day);
-  const bundledPdf = [1, 2, 3].includes(note.day) ? `/notes/PythonMama_Day${paddedDay}.pdf` : null;
+  const bundledPdf = getSafeExternalUrl(bundledNote?.pdfUrl);
   const safePdfUrl = getSafeExternalUrl(note.pdfUrl) ?? bundledPdf;
   const safeVideoUrl = getSafeExternalUrl(
     note.youtubeVideoUrl || note.videoUrl
@@ -98,7 +101,7 @@ export function NoteDetailPage() {
   const safeReelUrl = getSafeExternalUrl(note.instagramReelUrl);
   const safePostUrl = getSafeExternalUrl(note.instagramPostUrl);
   const safeRefUrl = getSafeExternalUrl(note.additionalReferenceUrl);
-  const isPublished = note.status === 'published';
+  const isPublished = liveNote?.status === 'published';
 
   return (
     <div className="space-y-6">
@@ -149,7 +152,7 @@ export function NoteDetailPage() {
           <span className="rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/15 px-3 py-1 font-display text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
             Day {paddedDay}
           </span>
-          {isPublished ? (
+          {isPublished || safePdfUrl ? (
             <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
               Published
             </span>

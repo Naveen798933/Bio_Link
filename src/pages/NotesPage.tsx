@@ -1,3 +1,4 @@
+import { notesWithPdfs } from '../services/contentService';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -26,7 +27,8 @@ export function NotesPage() {
     'Your journey from beginner to advanced Python programming.'
   );
 
-  const { data: allNotes = [], isLoading: notesLoading } = useLiveNotes();
+  const { data: liveNotes, isLoading: notesLoading } = useLiveNotes();
+  const allNotes = useMemo(() => notesWithPdfs(liveNotes ?? []), [liveNotes]);
   const {
     completedDays,
     bookmarkedDays,
