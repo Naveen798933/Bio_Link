@@ -1,3 +1,4 @@
+import { PythonTutor } from './PythonTutor';
 import { TracePanel, pill, type Replay } from './TracePanel';
 import { PlaygroundTools } from './PlaygroundTools';
 import type { EditorView } from '@codemirror/view';
@@ -496,6 +497,9 @@ export function PythonCodeEditor({
           </div>
         )}
       </div>
+      {playground && <PythonTutor code={code} trace={changed ? null : trace}
+        ran={!!lastRun.current && !changed && !running}
+        output={changed || running ? '' : stdout} error={changed || running ? '' : stderr} />}
     </div>
   );
 }

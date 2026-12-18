@@ -13,16 +13,23 @@ export function TracePanel({ trace, code }: { trace: Replay; code: string }) {
   const [index, setIndex] = useState(0);
   const [playing, play] = useState(false);
   const [english, setEnglish] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [stops, setStops] = useState<number[]>([]);
+  const [watch, setWatch] = useState('');
   const { steps, truncated } = trace;
   const last = steps.length - 1;
   useEffect(() => {
     if (!playing) return;
     const timer = setTimeout(() => {
       if (index >= last) play(false);
-      else setIndex(index + 1);
-    }, 1000);
+      else {
+        const next = index + 1;
+        setIndex(next);
+        if (next === last || stops.includes(steps[next].line)) play(false);
+      }
+    }, 1000 / speed);
     return () => clearTimeout(timer);
-  }, [playing, index, last]);
+  }, [playing, index, last, speed, steps, stops]);
   if (!steps.length)
     return (
       <p className="p-4 text-sm text-amber-200">
@@ -33,6 +40,17 @@ export function TracePanel({ trace, code }: { trace: Replay; code: string }) {
     lines = code.split('\n');
   const source = lines[step.line - 1] ?? '';
   const prev = steps[index - 1];
+  const names = Array.from(new Set(steps.filter(s => s.scope === step.scope).flatMap(s => s.values.map(([n]) => n))));
+  const variable = names.includes(watch) ? watch : names[0];
+  const history = steps.flatMap((s, i) => {
+    if (!variable || s.scope !== step.scope) return [];
+    const value = s.values.find(([n]) => n === variable)?.[1];
+    const before = steps[i-1];
+    if (value === undefined || (before?.scope === s.scope && before.values.some(([n,v]) => n === variable && v === value))) return [];
+    return [{value, i}];
+  });
+  const count = steps.filter(s => s.line === step.line).length;
+  const visit = steps.slice(0,index+1).filter(s => s.line === step.line).length;
   const changes = step.values.filter(
     ([name, v]) =>
       prev?.scope !== step.scope ||
@@ -92,9 +110,31 @@ export function TracePanel({ trace, code }: { trace: Replay; code: string }) {
           {english ? 'Tenglish' : 'English'}
         </button>
       </div>
-      <pre className="overflow-auto rounded-lg border-l-4 border-yellow-300 bg-black/40 p-3 text-sm text-yellow-100">
-        {source}
-      </pre>
+      <div className="flex flex-wrap items-center gap-2 text-slate-300">
+        <span>Scope · {step.scope}</span>
+        <span>Visit {visit} / {count}</span>
+        <label className="ml-auto">Speed <select aria-label="Playback speed" className="rounded-lg bg-slate-900 px-2 py-2 text-white" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>
+          {[0.25,0.5,1,1.5,2,4].map(n=><option key={n} value={n}>{n}×</option>)}
+        </select></label>
+      </div>
+      <div className="overflow-auto rounded-xl bg-black/40 py-2 font-mono text-sm">
+        {lines.slice(Math.max(0,step.line-4),step.line+3).map((line,i)=>{
+          const n = Math.max(0,step.line-4)+i+1;
+          const active = n === step.line;
+          const target = steps.findIndex((s,j)=>s.line===n && j>index);
+          const first = steps.findIndex(s=>s.line===n);
+          return <div key={n} className={'flex w-max min-w-full items-center '+(active?'bg-yellow-300/15 text-yellow-100':'text-slate-400')}>
+            <button type="button" disabled={first<0} aria-label={'Breakpoint line '+n} aria-pressed={stops.includes(n)}
+              className="min-w-16 px-2 py-2 text-left disabled:opacity-30"
+              onClick={()=>setStops(old=>old.includes(n)?old.filter(x=>x!==n):[...old,n])}>
+              <span className="text-rose-400">{stops.includes(n)?'●':'○'}</span> {n}
+            </button>
+            <button type="button" disabled={first<0} className="flex-1 whitespace-pre pr-3 text-left" onClick={()=>go(target<0?first:target)}>{line || ' '}</button>
+          </div>;
+        })}
+      </div>
+      <p className="text-slate-400">{english?'Tap a line number to pause replay after that step. Tap code to jump.':'Line number nokkithe replay aa step tarvatha aaguthundhi. Code nokkithe aa line ki velthav.'}</p>
+      {stops.length>0 && <button type="button" className={pill} onClick={()=>setStops([])}>Clear breakpoints ({stops.join(', ')})</button>}
       <div className="flex items-start gap-2">
         <img
           alt=""
@@ -116,10 +156,21 @@ export function TracePanel({ trace, code }: { trace: Replay; code: string }) {
                 : 'border-white/10')
             }
           >
-            {name} = {v}
+            {name} = {prev?.scope===step.scope && changes.some(([k])=>k===name) && prev.values.some(([k])=>k===name) &&
+              <span className="text-slate-400">{prev.values.find(([k])=>k===name)?.[1]} → </span>}{v}
           </div>
         ))}
       </div>
+      {variable && <div className="rounded-xl border border-white/10 p-3">
+        <label>Variable history <select aria-label="Watch variable" className="ml-2 max-w-full rounded bg-slate-900 p-2" value={variable} onChange={e=>setWatch(e.target.value)}>
+          {names.map(n=><option key={n}>{n}</option>)}
+        </select></label>
+        <div className="mt-2 flex gap-2 overflow-x-auto">
+          {history.map(h=><button key={h.i} type="button" className={pill+' shrink-0 max-w-48 truncate '+(h.i===index?'ring-1 ring-teal-300':h.i>index?'opacity-60':'')} onClick={()=>go(h.i)}>
+            Step {h.i+1} · {h.value}
+          </button>)}
+        </div>
+      </div>}
       <div>Output so far</div>
       <pre className="max-h-36 overflow-auto whitespace-pre-wrap rounded-lg bg-black/30 p-3 text-emerald-300">
         {step.output || '—'}
