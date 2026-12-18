@@ -8,6 +8,7 @@ export function NotFoundPage() {
 
   return (
     <div className="py-16 text-center">
+      <meta name="robots" content="noindex" />
       <CylindricalCard accent="mixed" className="mx-auto max-w-lg py-10">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-[#38BDF8]/40 bg-[#38BDF8]/15 text-[#38BDF8]">
           <Compass className="h-7 w-7" />

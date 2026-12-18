@@ -189,6 +189,12 @@ function AppRouter() {
     <>
       <ScrollToTop />
       {showIntro && <CinematicIntro onComplete={handleIntroComplete} />}
+      {['/notes', '/careers', '/quizzes', '/about'].includes(pathname) && (
+        <link rel="canonical" href={'https://python-mama.vercel.app' + pathname} />
+      )}
+      {/^\/(?:login|register|reset-password|dashboard|saved|profile|challenge|quiz|certificate)(?:\/|$)/.test(pathname) && (
+        <meta name="robots" content="noindex" />
+      )}
       <AppLayout>
         <Suspense fallback={<CapsuleSkeletonList count={4} />}>
           <PageTransition routeKey={pathname}>

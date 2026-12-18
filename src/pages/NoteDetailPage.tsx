@@ -28,7 +28,7 @@ import { HandwrittenNotesViewer } from '../components/notes/HandwrittenNotesView
 
 export function NoteDetailPage() {
   const { dayNumber } = useParams();
-  const parsedDay = Number(dayNumber);
+  const parsedDay = /^(?:0?[1-9]|[1-9]\d|100)$/.test(dayNumber ?? '') ? Number(dayNumber) : 0;
   const { data: liveNote, isLoading: noteLoading } = useLiveNoteDetail(
     Number.isInteger(parsedDay) ? parsedDay : 0
   );
@@ -36,7 +36,9 @@ export function NoteDetailPage() {
 
   const sortedNotes = useMemo(() => notesWithPdfs(allNotes ?? []), [allNotes]);
   const bundledNote = sortedNotes.find(n => n.day === parsedDay && n.pdfUrl);
-  const note = liveNote ?? bundledNote;
+  const note = liveNote ?? bundledNote ?? sortedNotes.find(
+    n => n.day === parsedDay && n.status === 'published' && n.isPublic !== false
+  );
   const idx = note ? sortedNotes.findIndex((n) => n.day === note.day) : -1;
   const prev = idx > 0 ? sortedNotes[idx - 1] : null;
   const next = idx >= 0 && idx < sortedNotes.length - 1 ? sortedNotes[idx + 1] : null;
@@ -52,7 +54,7 @@ export function NoteDetailPage() {
   usePageMeta(
     note
       ? `Day ${String(note.day).padStart(2, '0')} — ${note.title} | Python Mama`
-      : 'Note Not Found — Python Mama',
+      : noteLoading ? 'Loading Python lesson | Python Mama' : 'Note Not Found — Python Mama',
     note?.description
   );
 
@@ -70,6 +72,7 @@ export function NoteDetailPage() {
     return (
       <div className="py-12 text-center">
         <CylindricalCard accent="yellow" className="mx-auto max-w-lg py-10">
+          <meta name="robots" content="noindex" />
           <h1 className="font-display text-2xl font-bold text-white">
             Lesson Not Found
           </h1>
@@ -122,6 +125,24 @@ export function NoteDetailPage() {
 
   return (
     <div className="space-y-6">
+      {note.status === 'published' || safePdfUrl ? (
+        <>
+          <link rel="canonical" href={`https://python-mama.vercel.app/notes/day/${note.day}`} />
+          <script type="application/ld+json">
+            {JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'LearningResource',
+              name: note.title,
+              description: note.description,
+              url: `https://python-mama.vercel.app/notes/day/${note.day}`,
+              position: note.day,
+              learningResourceType: 'Lesson',
+              isAccessibleForFree: true,
+              isPartOf: { '@type': 'CreativeWorkSeries', name: '100 Days of Python', url: 'https://python-mama.vercel.app/notes' },
+            }).replace(/</g, '\\u003c')}
+          </script>
+        </>
+      ) : <meta name="robots" content="noindex" />}
       {/* Top Breadcrumb & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link

@@ -62,7 +62,7 @@ interface PendingQuizConfig {
 export function QuizzesPage() {
   usePageMeta(
     'Python Quiz Zone — Python Mama',
-    'Learn. Test. Improve. Repeat.'
+    'Practice Python with daily quizzes, mixed challenges and a browser-based code editor.'
   );
 
   const { dayNumber } = useParams();
@@ -113,7 +113,7 @@ export function QuizzesPage() {
   useEffect(() => {
     if (dayNumber) {
       const parsed = Number(dayNumber);
-      if (Number.isInteger(parsed)) {
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 100) {
         setSelectedDay(parsed);
         setPendingConfig({
           title: `Day ${String(parsed).padStart(2, '0')} Topic Quiz`,
@@ -132,7 +132,7 @@ export function QuizzesPage() {
         questionCount: 10,
         timeLimitLabel: '10 Minutes (Server Timer)',
         xpReward: 30,
-        questionTypes: 'Balanced Published Topics (Days 01–09)',
+        questionTypes: 'Balanced questions from published topics',
       });
     } else if (pathname === '/quizzes/mixed') {
       setPendingConfig({
@@ -528,7 +528,7 @@ export function QuizzesPage() {
               questionCount: 15,
               timeLimitLabel: 'Untimed',
               xpReward: 15,
-              questionTypes: '15 Mixed Questions across Days 01–09',
+              questionTypes: '15 mixed questions from published topics',
             })
           }
         >
@@ -630,7 +630,7 @@ export function QuizzesPage() {
             Coding Challenges
           </h3>
           <p className="text-xs text-slate-300">
-            Write and complete real Python programs from Day 03–09 topics.
+            Write and complete real Python programs from published coding topics.
           </p>
           <button
             type="button"

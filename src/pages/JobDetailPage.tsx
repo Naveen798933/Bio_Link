@@ -81,6 +81,7 @@ export function JobDetailPage() {
     return (
       <div className="py-12 text-center">
         <CylindricalCard accent="yellow" className="mx-auto max-w-lg py-10">
+          <meta name="robots" content="noindex" />
           <h1 className="font-display text-2xl font-bold text-white">
             Opportunity Not Found
           </h1>
@@ -240,6 +241,9 @@ export function JobDetailPage() {
 
   return (
     <div className="space-y-6 pb-24 md:pb-0">
+      {closed || isDemo || !safeApplyUrl ? <meta name="robots" content="noindex" /> : (
+        <link rel="canonical" href={`https://python-mama.vercel.app/careers/job/${encodeURIComponent(job.slug)}`} />
+      )}
       {/* Top Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link

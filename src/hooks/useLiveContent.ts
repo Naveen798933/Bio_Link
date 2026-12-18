@@ -6,6 +6,7 @@ import {
   isBackendApiConfigured,
 } from '../services/apiClient';
 import {
+  isJobClosed,
   getAllCompanies,
   getAllNotes,
   getCompanyBySlug,
@@ -155,7 +156,7 @@ export function useLiveOpportunities(includeClosed = true) {
       );
       const all = Array.isArray(res.opportunities) ? res.opportunities : [];
       if (includeClosed) return all;
-      return all.filter((item) => item.status !== 'closed');
+      return all.filter((item) => !isJobClosed(item));
     },
     staleTime: 30_000,
     refetchOnWindowFocus: true,
