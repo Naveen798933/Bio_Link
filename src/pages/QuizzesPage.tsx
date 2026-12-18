@@ -23,6 +23,7 @@ import { safeGetLocalStorage, safeSetLocalStorage } from '../utils/storage';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useAuthStore } from '../stores/useAuthStore';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
+import {demo,sharedSource} from '../utils/playground';
 import { PythonCodeEditor } from '../components/coding/PythonCodeEditor';
 import { PythonMascot } from '../components/mascot/PythonMascot';
 import type { AttemptResponse, Difficulty, QuizCategory } from '../types/quiz';
@@ -65,7 +66,7 @@ export function QuizzesPage() {
   );
 
   const { dayNumber } = useParams();
-  const { pathname } = useLocation();
+  const { pathname,hash } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuthStore();
 
@@ -76,7 +77,15 @@ export function QuizzesPage() {
   );
   const [selectedDifficulty, setSelectedDifficulty] =
     useState<Difficulty>('beginner');
-  const [showPlayground, setShowPlayground] = useState(false);
+  const shared=sharedSource(hash);
+  const [showPlayground, setShowPlayground] = useState(shared!==null||hash==='#playground');
+  const [opened,setOpened]=useState(showPlayground);
+  useEffect(()=>{
+    if(shared===null&&hash!=='#playground')return;
+    setOpened(true);setShowPlayground(true);
+    const timer=setTimeout(()=>document.getElementById('playground')?.scrollIntoView(),300);
+    return ()=>clearTimeout(timer);
+  },[hash,shared]);
   const [pendingConfig, setPendingConfig] =
     useState<PendingQuizConfig | null>(null);
   const [starting, setStarting] = useState(false);
@@ -666,7 +675,7 @@ export function QuizzesPage() {
       </section>
 
       {/* Browser Python Playground Toggle */}
-      <section className="space-y-3">
+      <section id="playground" className="scroll-mt-24 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-white/10 bg-[#101C30]/75 p-5">
           <div>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
@@ -674,20 +683,20 @@ export function QuizzesPage() {
               Python Playground
             </h2>
             <p className="mt-1 text-xs text-slate-300">
-              Replace the example with your own Python. Tap Run Code or
-              enable Auto-run. The first run downloads Python.
+              Run your Python or choose Visualize to follow each line. The first run downloads Python.
+              {shared!==null&&' Shared program. Read the code before running it.'}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setShowPlayground((s) => !s)}
+            onClick={() => {setOpened(true);setShowPlayground((s) => !s)}}
             className="rounded-full pm-btn-blue px-5 py-2 text-xs font-semibold text-white"
           >
             {showPlayground ? 'Hide Editor' : 'Open Python Editor'}
           </button>
         </div>
 
-        {showPlayground && <PythonCodeEditor />}
+        {opened&&<div hidden={!showPlayground}><PythonCodeEditor key={hash} playground initialCode={shared??demo} /></div>}
       </section>
     </div>
   );
