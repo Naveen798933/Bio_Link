@@ -152,6 +152,24 @@ export function HomePage() {
 
   return (
     <div ref={heroRef} className="space-y-8 py-4 sm:py-6">
+      <link rel="canonical" href="https://python-mama.vercel.app/" />
+      <script type="application/ld+json">
+        {JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: brandName,
+          url: 'https://python-mama.vercel.app/',
+          publisher: {
+            '@type': 'Organization',
+            name: brandName,
+            url: 'https://python-mama.vercel.app/',
+            sameAs: [
+              'https://www.instagram.com/_python_mama/',
+              'https://www.youtube.com/@python_mamaa',
+            ],
+          },
+        }).replace(/</g, '\\u003c')}
+      </script>
       {/* Hero Brand Block */}
       <section className="mx-auto flex max-w-xl flex-col items-center text-center">
         <div className="pm-hero-stagger relative">
