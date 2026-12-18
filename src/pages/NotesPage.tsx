@@ -23,8 +23,8 @@ type NotesFilter = 'all' | 'published' | 'bookmarked' | 'completed';
 
 export function NotesPage() {
   usePageMeta(
-    '100 Days of Python — Python Mama',
-    'Your journey from beginner to advanced Python programming.'
+    '100 Days of Python | Free Telugu & Tenglish Notes – Python Mama',
+    'Learn Python in Telugu, one day at a time. Open free Tenglish PDF notes, study examples and test your understanding with topic quizzes.'
   );
 
   const { data: liveNotes, isLoading: notesLoading } = useLiveNotes();

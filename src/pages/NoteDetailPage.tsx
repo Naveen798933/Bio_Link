@@ -421,6 +421,17 @@ export function NoteDetailPage() {
         </section>
       )}
 
+      {note.day === 9 && isPublished && (
+        <section className="space-y-3 rounded-2xl border border-sky-300/20 bg-slate-900/80 p-5 text-sm leading-6 text-slate-200">
+          <h2 className="text-lg font-bold text-white">Python lo /, // and % madhya difference enti?</h2>
+          <p>10 chocolates ni 3 friends ki equal ga panchali. Chocolates cut cheyyakunda okkokariki 3 isthav. Inka 1 miguluthundhi.</p>
+          <pre className="overflow-x-auto rounded-xl bg-black/40 p-3 text-sky-200">{'print(10 / 3)   # 3.3333333333333335\nprint(10 // 3)  # 3 per friend\nprint(10 % 3)   # 1 left'}</pre>
+          <p><code>/</code> division result isthundhi. <code>//</code> quotient ni kindaki round chesthundhi. <code>%</code> remainder isthundhi.</p>
+          <p>Negative numbers tho try cheyi. <code>-10 // 3</code> result <strong>-4</strong>. Endukante -3.333… kanna thakkuva leda equal ga unna biggest integer -4.</p>
+          <Link className="inline-block font-bold text-yellow-300" to={'/quizzes#python=' + encodeURIComponent('print(10 / 3)\nprint(10 // 3)\nprint(10 % 3)\nprint(-10 // 3)')}>Try floor division in the Python playground →</Link>
+        </section>
+      )}
+
       {/* Notes Preview & Key Takeaways */}
       <section className="grid gap-5 md:grid-cols-2">
         <div className="rounded-3xl border border-white/10 bg-[#0A1128]/75 p-5 sm:p-6 backdrop-blur-xl">

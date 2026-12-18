@@ -35,9 +35,10 @@ export function AboutPage() {
 
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-slate-300">
           <p>
-            Python Mama is an educational and career guidance platform built for
-            students, self-taught coders, and aspiring software engineers
-            arriving from Instagram and YouTube.
+            Python Mama helps Telugu-speaking students learn Python through short
+            videos, free notes and hands-on exercises. Our Tenglish explanations
+            use Telugu written in English letters so you can follow the lesson
+            and read the Python code side by side.
           </p>
           <p>
             Our mission is simple: break down Python programming into clear,

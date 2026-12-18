@@ -4,8 +4,8 @@ export const siteConfig: SiteConfig = {
   brandName: 'Python Mama',
   tagline: 'Learn. Practice. Get Hired.',
   description:
-    'Interactive Python learning, handwritten notes, randomized quizzes, live coding practice, and tech career opportunities by Python Mama.',
-  websiteUrl: 'https://pythonmama.in',
+    'Learn Python in Telugu with Python Mama. Follow 100 Days of Python with free Tenglish notes, daily quizzes and a browser editor that shows each step.',
+  websiteUrl: 'https://python-mama.vercel.app',
   logo: {
     src: '/logo/python-mama-logo.jpg',
     alt: 'Python Mama Official Logo',

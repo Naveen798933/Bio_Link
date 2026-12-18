@@ -62,9 +62,9 @@ export function HomePage() {
 
   const brandName = liveSettings?.brandName || siteConfig.brandName;
   const tagline = liveSettings?.tagline || siteConfig.tagline;
-  const description = liveSettings?.description || siteConfig.description;
+  const description = liveSettings?.description?.trim() || siteConfig.description;
 
-  usePageMeta(`${brandName} | Python Notes, Quizzes & Coding Practice`, description);
+  usePageMeta(`${brandName} – Learn Python in Telugu | Free Notes, Quizzes & Coding Practice`, description);
 
   const heroRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
@@ -183,6 +183,10 @@ export function HomePage() {
 
         <p className="pm-hero-stagger mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1 text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD343] bg-clip-text text-transparent">
           {tagline}
+        </p>
+
+        <p className="mt-3 max-w-sm text-sm leading-6 text-slate-300">
+          Learn Python in Telugu with free Tenglish notes, quizzes and step-by-step coding practice.
         </p>
 
         {/* Social & Student Profile Actions */}
@@ -358,6 +362,21 @@ export function HomePage() {
           );
         })}
       </section>
+
+      {liveSettings?.showNotesSection !== false && (
+        <section className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-sky-300/15 bg-[#101C30]/80 p-5">
+          <h2 className="font-display text-lg font-bold text-white">100 Days of Python · Start here</h2>
+          <p className="text-sm leading-6 text-slate-300">Python ki kothaa? Day 1 tho start cheyi. Setup ayipothe Day 3 lo nee first program rayi.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[[1,'Introduction to Python'],[2,'Python & VS Code setup'],[3,'Hello World program'],[9,'Arithmetic operators']].map(([day,label])=>(
+              <Link key={day} to={'/notes/day/'+day} className="rounded-xl bg-sky-300/5 p-3 text-sm text-sky-200 hover:bg-sky-300/15">
+                <span className="font-bold text-yellow-300">Day {day}</span> · {label}
+              </Link>
+            ))}
+          </div>
+          <Link className="inline-block py-2 text-sm font-bold text-sky-300" to="/notes">Browse all Python notes →</Link>
+        </section>
+      )}
 
       {/* Daily Quiz Challenge Banner */}
       <section className="mx-auto max-w-2xl">
