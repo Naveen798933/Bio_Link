@@ -89,7 +89,7 @@ export function NoteDetailPage() {
   const paddedDay = String(note.day).padStart(2, '0');
   const isCompleted = completedDays.includes(note.day);
   const isBookmarked = bookmarkedDays.includes(note.day);
-  const safePdfUrl = getSafeExternalUrl(note.pdfUrl);
+  const safePdfUrl = getSafeExternalUrl(note.pdfUrl) ?? (note.day === 1 ? '/notes/PythonMama_Day01.pdf' : null);
   const safeVideoUrl = getSafeExternalUrl(
     note.youtubeVideoUrl || note.videoUrl
   );
@@ -198,7 +198,7 @@ export function NoteDetailPage() {
                 className="inline-flex items-center gap-2 rounded-full pm-btn-blue px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:brightness-110"
               >
                 <ExternalLink className="h-4 w-4" />
-                Open PDF
+                View PDF
               </a>
               <a
                 href={safePdfUrl}
@@ -212,7 +212,7 @@ export function NoteDetailPage() {
                 className="inline-flex items-center gap-2 rounded-full pm-btn-yellow px-5 py-2.5 text-xs sm:text-sm font-bold transition hover:brightness-105"
               >
                 <Download className="h-4 w-4" />
-                Download Notes
+                Download PDF
               </a>
             </>
           )}

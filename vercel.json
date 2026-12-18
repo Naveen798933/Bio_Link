@@ -4,6 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/notes/day/:dayNumber", "destination": "/index.html" },
     {
       "source": "/((?!api/python$|assets/|logo/|companies/|notes/|_vercel/|.*\\..*).*)",
       "destination": "/index.html"
