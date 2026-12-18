@@ -1,6 +1,14 @@
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+
+// Serve the pinned interpreter from our origin in dev and production.
+const runtime = 'public/python-runtime/0.27.2';
+mkdirSync(runtime, { recursive: true });
+for (const file of ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json']) {
+  copyFileSync('node_modules/pyodide/' + file, runtime + '/' + file);
+}
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

@@ -1,10 +1,11 @@
 import { pythonError } from '../../utils/quizInput';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { Play, RotateCcw, Send, Terminal } from 'lucide-react';
 import { isBackendApiConfigured } from '../../services/apiClient';
 
+const extensions = [python()];
 const CodeMirror = lazy(() => import('@uiw/react-codemirror'));
 
 interface PythonCodeEditorProps {
@@ -46,6 +47,10 @@ export function PythonCodeEditor({
   const [statusLabel, setStatusLabel] = useState<string>('Ready');
   const [running, setRunning] = useState(false);
 
+  const [auto, setAuto] = useState(false);
+  const [practice, setPractice] = useState(false);
+  const lastRun = useRef<{code:string; input:string} | null>(null);
+  const nextRun = useRef(0);
   const timerRef = useRef<number | undefined>(undefined);
   const workerRef = useRef<Worker | null>(null);
 
@@ -66,6 +71,8 @@ export function PythonCodeEditor({
   };
 
   const handleReset = () => {
+    setAuto(false);
+    lastRun.current = null;
     if (value === undefined) setInternalCode(initialCode);
     setStdinText(initialStdin);
     onChange?.(initialCode);
@@ -74,67 +81,76 @@ export function PythonCodeEditor({
     setStatusLabel('Reset');
   };
 
-  const handleRunPractice = () => {
-    setRunning(true);
-    setStatusLabel('Loading Python runtime...');
+  const stop = useCallback((status: string, message = '') => {
+    window.clearTimeout(timerRef.current);
+    workerRef.current?.terminate();
+    workerRef.current = null;
+    setRunning(false);
+    setPractice(false);
+    setStatusLabel(status);
+    setStderr(message);
+  }, []);
+
+  const handleRunPractice = useCallback(() => {
+    if (running) return;
+    lastRun.current = { code, input: stdinText };
     setStdout('');
     setStderr('');
-
-    if (!workerRef.current) {
-      workerRef.current = new Worker(
-        new URL('../../workers/pyodide.worker.ts', import.meta.url),
-        { type: 'module' }
-      );
+    if (!code.trim()) {
+      setStatusLabel('Ready');
+      setStderr('Write some Python first. Try print("Hello").');
+      return;
     }
-
-    const requestId = `${Date.now()}-${Math.random()}`;
-    const timeout = window.setTimeout(() => {
-      workerRef.current?.terminate();
-      workerRef.current = null;
-      setRunning(false);
-      setStatusLabel('Time Limit Exceeded');
-      setStderr('Execution exceeded 8 seconds and was terminated.');
-    }, 8000);
-
-    timerRef.current = timeout;
-    workerRef.current.onmessage = (
-      e: MessageEvent<{
-        id: string;
-        ok: boolean;
-        stdout: string;
-        stderr: string;
-        executionTimeMs: number;
-      }>
-    ) => {
-      if (e.data.id !== requestId) return;
-      window.clearTimeout(timeout);
-      setRunning(false);
-      setStdout(e.data.stdout);
-      setStderr(e.data.ok ? e.data.stderr : pythonError(e.data.stderr));
-      setStatusLabel(
-        e.data.ok
-          ? `Executed in ${e.data.executionTimeMs}ms`
-          : 'Runtime / Syntax Error'
+    setRunning(true);
+    setPractice(true);
+    setStatusLabel(workerRef.current ? 'Running…' : 'Loading Python…');
+    try {
+      const worker = workerRef.current ??= new Worker(
+        new URL('../../workers/pyodide.worker.ts', import.meta.url), { type: 'module' }
       );
-    };
+      const id = String(++nextRun.current);
+      timerRef.current = window.setTimeout(() => stop('Load timeout',
+        'Python took too long to load. Check your connection and retry.'), 90000);
+      worker.onmessage = ({ data }) => {
+        if (workerRef.current !== worker || data.id !== id) return;
+        window.clearTimeout(timerRef.current);
+        if (data.phase === 'running') {
+          setStatusLabel('Running…');
+          timerRef.current = window.setTimeout(() => stop('Time limit',
+            'Stopped after 8 seconds. Check for an endless loop.'), 8000);
+          return;
+        }
+        if (data.phase === 'failed') return stop('Retry', data.stderr);
+        setRunning(false);
+        setPractice(false);
+        setStdout(data.stdout);
+        setStderr(data.ok ? data.stderr : pythonError(data.stderr));
+        setStatusLabel(data.ok ? 'Executed in ' + data.executionTimeMs + 'ms' : 'Check your code');
+      };
+      worker.onerror = worker.onmessageerror = () => {
+        if (workerRef.current === worker) stop('Retry', 'Python could not start. Press Run Code to retry.');
+      };
+      worker.postMessage({ id, code, stdin: stdinText });
+    } catch {
+      stop('Retry', 'Could not start Python. Open this page in a recent browser and retry.');
+    }
+  }, [code, stdinText, running, stop]);
 
-    workerRef.current.onerror = () => {
-      window.clearTimeout(timeout);
-      setRunning(false);
-      setStatusLabel('Worker Error');
-      setStderr('Failed to execute Python in browser Web Worker.');
-    };
-
-    workerRef.current.postMessage({
-      id: requestId,
-      code,
-      stdin: stdinText,
-    });
-  };
+  const changed = !!lastRun.current &&
+    (lastRun.current.code !== code || lastRun.current.input !== stdinText);
+  useEffect(() => {
+    if (!auto || running || !code.trim() || !changed) return;
+    const timer = window.setTimeout(handleRunPractice, 950);
+    return () => window.clearTimeout(timer);
+  }, [auto, running, code, changed, handleRunPractice]);
 
   const handleOfficialSubmit = async () => {
-    if (!onSubmitOfficial) return;
+    if (!onSubmitOfficial || running) return;
+    setAuto(false);
     setRunning(true);
+    lastRun.current = { code, input: stdinText };
+    setStdout('');
+    setStderr('');
     setStatusLabel('Submitting to isolated sandbox...');
     try {
       const res = await onSubmitOfficial(code);
@@ -161,7 +177,7 @@ export function PythonCodeEditor({
           <Terminal className="h-4 w-4" />
           <span>Python 3 Editor</span>
           <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-normal text-slate-300">
-            {statusLabel}
+            {changed && !running ? 'Edited' : statusLabel}
           </span>
         </div>
 
@@ -184,6 +200,8 @@ export function PythonCodeEditor({
             <Play className="h-3.5 w-3.5" />
             {running ? 'Running...' : 'Run Code'}
           </button>
+          {practice && <button type="button" className="rounded-full bg-rose-600 px-4 py-2 text-xs font-bold text-white"
+            onClick={() => { setAuto(false); stop('Stopped'); }}>Stop</button>}
           {showOfficialSubmit && (
             <button
               type="button"
@@ -203,8 +221,23 @@ export function PythonCodeEditor({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-300">
+        <span>main.py · Ctrl / ⌘ + Enter to run</span>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" disabled={running && !practice} checked={auto} onChange={e => {
+            setAuto(e.target.checked);
+            if (e.target.checked && !running) handleRunPractice();
+          }} /> Auto-run after typing
+        </label>
+        <span className="w-full">Run Code uses your editor and input. It never submits a quiz answer.</span>
+      </div>
       {/* CodeMirror 6 */}
-      <div className="text-xs sm:text-sm">
+      <div className="text-sm" onKeyDown={event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+          event.preventDefault();
+          handleRunPractice();
+        }
+      }}>
         <Suspense
           fallback={
             <div className="p-4 font-mono text-xs text-slate-400">
@@ -214,9 +247,9 @@ export function PythonCodeEditor({
         >
           <CodeMirror
             value={code}
-            height="220px"
+            height="260px"
             theme={oneDark}
-            extensions={[python()]}
+            extensions={extensions}
             onChange={handleCodeChange}
             basicSetup={{
               lineNumbers: true,
@@ -229,17 +262,18 @@ export function PythonCodeEditor({
       </div>
 
       {/* Sample Input & Consoles */}
-      <div className="grid gap-3 border-t border-white/10 bg-[#070D1B] p-4 sm:grid-cols-3">
+      <div className="grid gap-3 border-t border-white/10 bg-[#070D1B] p-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Sample Stdin (one input per line)
+            Sample Stdin · one line per input()
           </label>
           <textarea
             aria-label="Sample Stdin"
             value={stdinText}
             onChange={(e) => setStdinText(e.target.value)}
             rows={3}
-            placeholder="e.g.&#10;10&#10;5"
+            spellCheck={false}
+            placeholder="10&#10;5"
             className="w-full rounded-xl border border-white/10 bg-[#080F20] p-2.5 font-mono text-xs text-white placeholder:text-slate-600 focus:border-[#38BDF8] focus:outline-none"
           />
         </div>
@@ -248,19 +282,20 @@ export function PythonCodeEditor({
           <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
             Output Console
           </span>
-          <pre className="h-20 overflow-auto rounded-xl border border-white/10 bg-[#080F20] p-2.5 font-mono text-xs text-emerald-200 whitespace-pre-wrap">
-            {stdout || '(no output yet)'}
+          <pre aria-live="polite" className="min-h-24 max-h-64 overflow-auto rounded-xl border border-white/10 bg-[#080F20] p-2.5 font-mono text-xs text-emerald-200 whitespace-pre-wrap">
+            {changed ? 'Code or input changed. Run again for the latest output.' : running ? statusLabel :
+              stdout || (statusLabel.startsWith('Executed') ? 'No output. Use print() to display a value.' : '(no output yet)')}
           </pre>
         </div>
 
-        <div>
+        {stderr && !changed && <div className="sm:col-span-2">
           <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-rose-400">
             Error Console
           </span>
-          <pre className="h-20 overflow-auto rounded-xl border border-white/10 bg-[#080F20] p-2.5 font-mono text-xs text-rose-300 whitespace-pre-wrap">
-            {stderr || '(no errors)'}
+          <pre aria-live="polite" className="min-h-24 max-h-64 overflow-auto rounded-xl border border-white/10 bg-[#080F20] p-2.5 font-mono text-xs text-rose-300 whitespace-pre-wrap">
+            {stderr}
           </pre>
-        </div>
+        </div>}
       </div>
     </div>
   );

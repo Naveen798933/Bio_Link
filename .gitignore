@@ -28,3 +28,6 @@ npm-debug.log*
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+
+# Browser Python assets copied by Vite
+/public/python-runtime/

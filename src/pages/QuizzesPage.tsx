@@ -671,11 +671,11 @@ export function QuizzesPage() {
           <div>
             <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
               <Terminal className="h-5 w-5 text-[#38BDF8]" />
-              Live Python Practice Sandbox (Pyodide Worker)
+              Python Playground
             </h2>
             <p className="mt-1 text-xs text-slate-300">
-              Runs real Python 3 inside an isolated browser Web Worker — loaded
-              only when you open the editor.
+              Replace the example with your own Python. Tap Run Code or
+              enable Auto-run. The first run downloads Python.
             </p>
           </div>
           <button

@@ -1,88 +1,63 @@
 /// <reference lib="webworker" />
-import { inputLines } from '../utils/quizInput';
 
-interface WorkerRunRequest {
-  id: string;
-  code: string;
-  stdin: string;
+interface Engine {
+  globals: { set(name: string, value: string): void };
+  runPythonAsync(source: string): Promise<string>;
 }
 
-interface PyodideInstance {
-  runPythonAsync: (code: string) => Promise<unknown>;
-  setStdout: (options: { batched: (msg: string) => void }) => void;
-  setStderr: (options: { batched: (msg: string) => void }) => void;
-  globals: {
-    set: (key: string, value: unknown) => void;
-  };
+let runtime: Promise<Engine> | undefined;
+async function loadEngine() {
+  const indexURL = new URL('/python-runtime/0.27.2/', self.location.origin).href;
+  const url = indexURL + 'pyodide.mjs';
+  const mod = await import(/* @vite-ignore */ url);
+  return mod.loadPyodide({ indexURL }) as Promise<Engine>;
 }
 
-let pyodidePromise: Promise<PyodideInstance> | null = null;
-
-async function getPyodide(): Promise<PyodideInstance> {
-  if (!pyodidePromise) {
-    pyodidePromise = (async () => {
-      const pyodideUrl =
-        'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.mjs';
-      const mod = (await import(/* @vite-ignore */ pyodideUrl)) as {
-        loadPyodide: (cfg: { indexURL: string }) => Promise<PyodideInstance>;
-      };
-      return mod.loadPyodide({
-        indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/',
-      });
-    })();
-  }
-  return pyodidePromise;
-}
-
-self.onmessage = async (event: MessageEvent<WorkerRunRequest>) => {
-  const { id, code, stdin } = event.data;
-  const started = performance.now();
-  const stdoutLines: string[] = [];
-  const stderrLines: string[] = [];
-
-  try {
-    const pyodide = await getPyodide();
-    pyodide.setStdout({
-      batched: (msg: string) => stdoutLines.push(msg),
-    });
-    pyodide.setStderr({
-      batched: (msg: string) => stderrLines.push(msg),
-    });
-
-    const lines = inputLines(stdin);
-    pyodide.globals.set('__pm_stdin_lines', lines);
-
-    await pyodide.runPythonAsync(`
-import builtins
-_pm_iter = iter(__pm_stdin_lines)
-def _pm_input(prompt=""):
-    if prompt:
-        print(prompt, end="")
+// Pass source as data. Each run gets fresh names and text streams, including
+// writes without a trailing newline. Never pass student code to the grader here.
+const execute = `
+import io, sys, json, traceback, contextlib
+def _practice(source, data):
+    class Console(io.StringIO):
+        def write(self, text):
+            if self.tell() + len(text) > 64000:
+                raise BufferError("Output limit reached. Print fewer values.")
+            return super().write(text)
+    out, err = Console(), Console()
+    previous = sys.stdin
+    sys.stdin = io.StringIO(data)
+    failure = ""
     try:
-        return next(_pm_iter)
-    except StopIteration:
-        raise EOFError("EOF when reading a line")
-builtins.input = _pm_input
-`);
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            env = {"__name__": "__main__", "__file__": "main.py"}
+            exec(compile(source, "main.py", "exec", dont_inherit=True), env)
+    except BaseException as exc:
+        frames = [f for f in traceback.extract_tb(exc.__traceback__) if f.filename == "main.py"]
+        line = getattr(exc, "lineno", None) or (frames[-1].lineno if frames else None)
+        reason = getattr(exc, "msg", None) or str(exc)
+        failure = (f"Line {line} · " if line else "") + type(exc).__name__ + ": " + reason[:1500]
+    finally:
+        sys.stdin = previous
+    return json.dumps(dict(ok=not failure, stdout=out.getvalue(), stderr=err.getvalue()+failure))
+_practice(_source, _stdin)
+`;
 
-    await pyodide.runPythonAsync(code);
-
-    self.postMessage({
-      id,
-      ok: true,
-      stdout: stdoutLines.join('\n'),
-      stderr: stderrLines.join('\n'),
-      executionTimeMs: Math.round(performance.now() - started),
-    });
-  } catch (err) {
-    self.postMessage({
-      id,
-      ok: false,
-      stdout: stdoutLines.join('\n'),
-      stderr:
-        stderrLines.join('\n') ||
-        (err instanceof Error ? err.message : String(err)),
-      executionTimeMs: Math.round(performance.now() - started),
-    });
+self.onmessage = async ({ data }: MessageEvent<{id:string; code:string; stdin:string}>) => {
+  const { id, code, stdin } = data;
+  let ready = false;
+  try {
+    const py = await (runtime ??= loadEngine());
+    ready = true;
+    self.postMessage({ id, phase: 'running' });
+    const start = performance.now();
+    py.globals.set('_source', code);
+    py.globals.set('_stdin', stdin.replace(/\r\n?/g, '\n'));
+    const result = JSON.parse(await py.runPythonAsync(execute));
+    self.postMessage({ id, ...result, executionTimeMs: Math.round(performance.now() - start) });
+  } catch {
+    runtime = undefined;
+    self.postMessage({ id, phase: 'failed', stderr: ready
+      ? 'Python stopped unexpectedly. Run again to restart it.'
+      : 'Python could not load. Check your connection and press Run Code to retry.' });
   }
 };
