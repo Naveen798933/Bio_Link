@@ -38,9 +38,9 @@ function getOrCreateGuestSessionId(): string {
 }
 
 function topicFormats(day: number, fallback: string) {
-  if (day === 1) return 'Introduction to Python • MCQs and True/False';
-  if (day === 2) return 'Python Installation & VS Code Setup • MCQs and True/False';
-  if (day === 3) return 'Hello, World! • print(), output and basic syntax';
+  if (day === 1) return 'Introduction to Python • Theory only (MCQs and True/False)';
+  if (day === 2) return 'Python Installation & VS Code Setup • Theory only (MCQs and True/False)';
+  if (day === 3) return 'Write Hello, World! with print() • Output and basic syntax';
   return fallback;
 }
 

@@ -89,7 +89,7 @@ export function NoteDetailPage() {
   const paddedDay = String(note.day).padStart(2, '0');
   const isCompleted = completedDays.includes(note.day);
   const isBookmarked = bookmarkedDays.includes(note.day);
-  const bundledPdf = [1, 2].includes(note.day) ? `/notes/PythonMama_Day${paddedDay}.pdf` : null;
+  const bundledPdf = [1, 2, 3].includes(note.day) ? `/notes/PythonMama_Day${paddedDay}.pdf` : null;
   const safePdfUrl = getSafeExternalUrl(note.pdfUrl) ?? bundledPdf;
   const safeVideoUrl = getSafeExternalUrl(
     note.youtubeVideoUrl || note.videoUrl
