@@ -97,8 +97,8 @@ export function NoteDetailPage() {
   const safeVideoUrl = getSafeExternalUrl(
     note.youtubeVideoUrl || note.videoUrl
   );
-  const safeShortUrl = getSafeExternalUrl(note.youtubeShortUrl);
-  const safeReelUrl = getSafeExternalUrl(note.instagramReelUrl);
+  const safeShortUrl = getSafeExternalUrl(note.youtubeShortUrl ?? bundledNote?.youtubeShortUrl);
+  const safeReelUrl = getSafeExternalUrl(note.instagramReelUrl ?? bundledNote?.instagramReelUrl);
   const safePostUrl = getSafeExternalUrl(note.instagramPostUrl);
   const safeRefUrl = getSafeExternalUrl(note.additionalReferenceUrl);
   const isPublished = liveNote?.status === 'published';
@@ -271,7 +271,7 @@ export function NoteDetailPage() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-pink-400/40 bg-pink-500/15 px-4 py-2 text-xs font-semibold text-pink-200 hover:bg-pink-500/25"
                 >
                   <Instagram className="h-3.5 w-3.5" />
-                  View Related Reel
+                  Watch Instagram Reel
                 </a>
               )}
               {safePostUrl && (

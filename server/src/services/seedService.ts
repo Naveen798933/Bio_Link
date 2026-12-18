@@ -271,6 +271,57 @@ export async function syncInitialSeedData(): Promise<{
 
   await seedFoundation(db);
 
+  // Apply the nine lesson links once so future CMS edits remain authoritative.
+  const mediaKey = 'python_lesson_links_01_09_v1';
+  const { data: media } = await db.from('site_settings').select('value')
+    .eq('key', mediaKey).maybeSingle().throwOnError();
+  if (media?.value !== true) {
+    const links = {
+      "day-01": {
+        "youtube_short_url": "https://youtube.com/shorts/NqDZGc5AmSs?si=YZUoJxBWZOo6nX3e",
+        "instagram_reel_url": "https://www.instagram.com/reel/DgxOyuAIuve/?dmpr=ZWJ0c2Q4ZWRvZjdh"
+      },
+      "day-02": {
+        "youtube_short_url": "https://youtube.com/shorts/44qPGSYtSOA?si=_K-1Amnsj_VDemgZ",
+        "instagram_reel_url": "https://www.instagram.com/reel/DgyHZeZzVYy/?fqnt=MWtuNTc5eGJxeGU4Yw=="
+      },
+      "day-03": {
+        "youtube_short_url": "https://youtube.com/shorts/650wTQucCTc?si=6PQwWGEvNJz6AaXH",
+        "instagram_reel_url": "https://www.instagram.com/reel/Dg0cH7_zICy/?bqrl=eGN6bmFnb2N2b2Vz"
+      },
+      "day-04": {
+        "youtube_short_url": "https://youtube.com/shorts/djb6oEGxFkQ?si=TLh1ejHGcGVmGg6f",
+        "instagram_reel_url": "https://www.instagram.com/reel/Dg28yazoG59/?dmpr=MXBibXdrMjdkem1obQ=="
+      },
+      "day-05": {
+        "youtube_short_url": "https://youtube.com/shorts/9Uw_dqJ3SH8?si=TluDWa5eKP1Hbs_Q",
+        "instagram_reel_url": "https://www.instagram.com/reel/Dg6Y33WA_uf/?evlk=MWFjOGF3cnBhYzJodA=="
+      },
+      "day-06": {
+        "youtube_short_url": "https://youtube.com/shorts/36S2J3evCT4?si=rqViL5bJ_JdLHeyd",
+        "instagram_reel_url": "https://www.instagram.com/reel/Dg8-SLVIhNj/?dmpr=ZzV3NHFzaDNibXp1"
+      },
+      "day-07": {
+        "youtube_short_url": "https://youtube.com/shorts/cGTfq3kM9i8?si=aQCwepGljg8VH2X6",
+        "instagram_reel_url": "https://www.instagram.com/reel/Dg_xAVEo7BK/?jplx=bjRqdmJ5MjUzaGRi"
+      },
+      "day-08": {
+        "youtube_short_url": "https://youtube.com/shorts/iVsQMQ0Gp-Y?si=nHPKyxVuN35vyNeu",
+        "instagram_reel_url": "https://www.instagram.com/reel/DhC7zvfI0Be/?gwpx=MW8wdjl2eDBqdGxuNA=="
+      },
+      "day-09": {
+        "youtube_short_url": "https://youtube.com/shorts/wSvgBpT5y8Q?si=6hNrQZn9UtjG-9-C",
+        "instagram_reel_url": "https://www.instagram.com/reel/DhEvSofg58r/?dmpr=N2hkMm5hcWoyejMw"
+      }
+    };
+    for (const [topic, urls] of Object.entries(links)) {
+      await db.from('notes').update(urls).eq('topic_id', topic)
+        .select('topic_id').single().throwOnError();
+    }
+    await db.from('site_settings').upsert({ key: mediaKey, value: true,
+      updated_at: new Date().toISOString() }, { onConflict: 'key' }).throwOnError();
+  }
+
   // 5. Question Bank (insert only missing baseline questions by external_key)
   const { data: existingKeys } = await db
     .from('questions')
