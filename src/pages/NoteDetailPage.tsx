@@ -238,11 +238,13 @@ export function NoteDetailPage() {
       </section>
 
       {/* Handwritten Notes Gallery Viewer */}
-      <HandwrittenNotesViewer
-        dayNumber={note.day}
-        title={note.title}
-        pages={note.handwrittenPages ?? []}
-      />
+      {(!safePdfUrl || !!note.handwrittenPages?.length) && (
+        <HandwrittenNotesViewer
+          dayNumber={note.day}
+          title={note.title}
+          pages={note.handwrittenPages ?? []}
+        />
+      )}
 
       {/* Having Doubts? Original Python Mama Lesson Section */}
       {(safeReelUrl || safePostUrl || safeShortUrl || safeVideoUrl || safeRefUrl) && (
