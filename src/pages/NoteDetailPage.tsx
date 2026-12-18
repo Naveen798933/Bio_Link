@@ -94,6 +94,23 @@ export function NoteDetailPage() {
   const isBookmarked = bookmarkedDays.includes(note.day);
   const bundledPdf = getSafeExternalUrl(bundledNote?.pdfUrl);
   const safePdfUrl = getSafeExternalUrl(note.pdfUrl) ?? bundledPdf;
+  const openPdfButton = safePdfUrl && (
+    <a
+      href={safePdfUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() =>
+        trackEvent('pdf_download_click', {
+          day: note.day,
+          action: 'open',
+        })
+      }
+      className="inline-flex items-center gap-2 rounded-full pm-btn-blue px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:brightness-110"
+    >
+      <ExternalLink className="h-4 w-4" />
+      Open PDF
+    </a>
+  );
   const safeVideoUrl = getSafeExternalUrl(
     note.youtubeVideoUrl || note.videoUrl
   );
@@ -189,21 +206,7 @@ export function NoteDetailPage() {
           )}
           {safePdfUrl && (
             <>
-              <a
-                href={safePdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackEvent('pdf_download_click', {
-                    day: note.day,
-                    action: 'open',
-                  })
-                }
-                className="inline-flex items-center gap-2 rounded-full pm-btn-blue px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:brightness-110"
-              >
-                <ExternalLink className="h-4 w-4" />
-                View PDF
-              </a>
+              {openPdfButton}
               <a
                 href={safePdfUrl}
                 download
@@ -457,30 +460,17 @@ export function NoteDetailPage() {
             </div>
           )}
 
-          {/* Embedded PDF Viewer when pdfUrl exists, otherwise honest Coming Soon panel */}
+          {/* Do not embed PDFs. Mobile webviews can launch a viewer on page load. */}
           {safePdfUrl ? (
-            <div className="rounded-3xl border border-white/10 bg-[#0A1128]/80 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-white">
-                  <FileText className="h-4 w-4 text-[#38BDF8]" />
-                  Notes PDF Preview
-                </span>
-                <a
-                  href={safePdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-medium text-[#38BDF8] hover:underline"
-                >
-                  Full Screen
-                </a>
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/10 bg-[#0A1128]/80 p-5">
+              <div className="flex items-center gap-3">
+                <FileText className="h-6 w-6 text-[#38BDF8]" />
+                <div>
+                  <h3 className="text-sm font-bold text-white">Day {paddedDay} Notes</h3>
+                  <p className="mt-1 text-xs text-slate-300">Open the full PDF in a new tab.</p>
+                </div>
               </div>
-              <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#050914]">
-                <iframe
-                  src={safePdfUrl}
-                  title={`Day ${paddedDay} PDF Notes`}
-                  className="h-full w-full"
-                />
-              </div>
+              {openPdfButton}
             </div>
           ) : (
             <div className="rounded-3xl border border-[#FFD43B]/25 bg-gradient-to-br from-[#0A1128]/90 to-[#111C3D]/70 p-6 text-center">
