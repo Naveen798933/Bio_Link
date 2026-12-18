@@ -153,7 +153,12 @@ export async function selectRandomizedQuestions(
   const recent = input.recentlySeenQuestionIds ?? new Set<string>();
   const fresh = fisherYatesShuffle(eligible.filter((q) => !recent.has(q.id)));
   const seen = fisherYatesShuffle(eligible.filter((q) => recent.has(q.id)));
-  const orderedCandidates = exercise ? [exercise, ...fresh, ...seen] : [...fresh, ...seen];
+  const candidates = [...fresh, ...seen];
+  // Include at least two application questions in a full lesson quiz.
+  const applied = input.category === 'topic' && input.count >= 10
+    ? candidates.filter(q => q.id.startsWith('pm-foundation-v1-') && q.id.includes('-case')).slice(0, 2)
+    : [];
+  const orderedCandidates = [...(exercise ? [exercise] : []), ...applied, ...candidates];
 
   const chosen: StoredQuestion[] = [];
   const usedIds = new Set<string>();

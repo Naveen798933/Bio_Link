@@ -14,6 +14,7 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
       expect(res.status).toBe(201);
       const questions = res.body.questions;
       expect(questions).toHaveLength(10);
+      expect(questions.filter((q: {questionId:string}) => q.questionId.includes('-case')).length).toBeGreaterThanOrEqual(2);
       expect(new Set(questions.map((q: { questionId: string }) => q.questionId)).size).toBe(10);
       for (const q of questions) {
         expect(q.dayNumber).toBe(day);
@@ -33,7 +34,7 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
 
   it('counts the active lesson pool and keeps mixed and coding practice on curriculum', async () => {
     const catalog = await request(app).get('/api/quizzes');
-    expect(catalog.body.totalPublishedQuestions).toBe(99);
+    expect(catalog.body.totalPublishedQuestions).toBe(126);
     for (const category of ['mixed', 'coding', 'mock_full', 'beginner']) {
       const res = await request(app).post('/api/quizzes/start').send({category, mode:'practice'});
       expect(res.status).toBe(201);

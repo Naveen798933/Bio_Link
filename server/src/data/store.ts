@@ -1,3 +1,4 @@
+import { lessonCases } from './questions/lessonCases.js';
 import { foundationQuestions } from './questions/foundation.js';
 import { initialQuestionBank } from './questions/index.js';
 import type {
@@ -138,7 +139,7 @@ export interface RevisionConceptStat {
 
 class InMemoryPlatformStore {
   publishedNoteDays = new Set<number>([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  questions: StoredQuestion[] = [...initialQuestionBank, ...foundationQuestions];
+  questions: StoredQuestion[] = [...initialQuestionBank, ...foundationQuestions, ...lessonCases];
   attempts = new Map<string, QuizAttemptRecord>();
   results = new Map<string, QuizResultSummary>();
   profiles = new Map<string, StudentProfile>();
