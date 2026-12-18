@@ -47,7 +47,7 @@ function topic(q:string) {
   return high>=1.4 ? lessons[best]?.[1] : undefined;
 }
 export type Context = {code:string; error:string; output:string; trace:Replay|null; ran:boolean};
-export function help(q:string,{code,error,output,trace,ran}:Context) {
+export function help(q:string,{code,error,output,trace,ran}:Context): string {
   const steps=trace?.steps ?? [];
   const lines=code.split('\n');
   const match=/\bline\s*(\d+)/i.exec(q);
