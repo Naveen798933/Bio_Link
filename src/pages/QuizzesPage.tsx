@@ -37,6 +37,13 @@ function getOrCreateGuestSessionId(): string {
   return fresh;
 }
 
+function topicFormats(day: number, fallback: string) {
+  if (day === 1) return 'Introduction to Python • MCQs and True/False';
+  if (day === 2) return 'Python Installation & VS Code Setup • MCQs and True/False';
+  if (day === 3) return 'Hello, World! • print(), output and basic syntax';
+  return fallback;
+}
+
 interface PendingQuizConfig {
   title: string;
   category: QuizCategory;
@@ -103,7 +110,7 @@ export function QuizzesPage() {
           questionCount: 10,
           timeLimitLabel: 'Untimed Practice / Official',
           xpReward: 15,
-          questionTypes: 'MCQs, Predict Output, Fill Blank, Coding',
+          questionTypes: topicFormats(parsed, 'MCQs, Predict Output, Fill Blank, Coding'),
         });
       }
     } else if (pathname === '/quizzes/daily') {
@@ -441,7 +448,7 @@ export function QuizzesPage() {
                     questionCount: 10,
                     timeLimitLabel: 'Untimed',
                     xpReward: 15,
-                    questionTypes: 'Topic-appropriate conceptual & coding questions',
+                    questionTypes: topicFormats(selectedDay, 'Topic-appropriate conceptual & coding questions'),
                   })
                 }
                 className="rounded-full pm-btn-blue px-4 py-2 text-xs font-semibold text-white"

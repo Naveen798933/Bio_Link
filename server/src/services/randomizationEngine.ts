@@ -83,6 +83,13 @@ export interface SelectQuestionsInput {
   fixedQuestionIds?: string[];
 }
 
+// Curated against the first three lessons. Keep the full bank for other modes and past attempts.
+const lessonQuestions: Record<number, readonly number[]> = {
+  1: [1, 2, 3, 4, 6, 7, 8, 9, 10, 14, 16, 20, 23],
+  2: [1, 2, 3, 4, 6, 9, 10, 11, 12, 15, 16, 17, 22, 28, 29],
+  3: [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 16, 18, 26],
+};
+
 export async function selectRandomizedQuestions(
   input: SelectQuestionsInput
 ): Promise<QuizAttemptQuestionRecord[]> {
@@ -108,7 +115,15 @@ export async function selectRandomizedQuestions(
   let eligible = publishedPool;
 
   if (input.category === 'topic' && input.dayNumber) {
-    eligible = eligible.filter((q) => q.dayNumber === input.dayNumber);
+    const day = input.dayNumber;
+    const lesson = lessonQuestions[day];
+    eligible = eligible.filter((q) => {
+      if (q.dayNumber !== day) return false;
+      if (!lesson) return true;
+      if (day < 3 && (q.codeSnippet || q.starterCode ||
+        !['single_mcq', 'multi_mcq', 'true_false'].includes(q.questionType))) return false;
+      return lesson.some((n) => q.id === `q-d0${day}-${String(n).padStart(2, '0')}`);
+    });
   } else if (input.category === 'coding' || input.category === 'mock_coding') {
     eligible = eligible.filter(
       (q) =>
@@ -143,10 +158,14 @@ export async function selectRandomizedQuestions(
     }
   }
 
+  // Include the first print exercise even when it was seen recently.
+  const hello = input.category === 'topic' && input.dayNumber === 3
+    ? eligible.find((q) => q.id === 'q-d03-08')
+    : undefined;
   const recent = input.recentlySeenQuestionIds ?? new Set<string>();
   const fresh = fisherYatesShuffle(eligible.filter((q) => !recent.has(q.id)));
   const seen = fisherYatesShuffle(eligible.filter((q) => recent.has(q.id)));
-  const orderedCandidates = [...fresh, ...seen];
+  const orderedCandidates = hello ? [hello, ...fresh, ...seen] : [...fresh, ...seen];
 
   const chosen: StoredQuestion[] = [];
   const usedIds = new Set<string>();
