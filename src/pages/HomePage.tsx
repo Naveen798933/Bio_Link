@@ -62,7 +62,10 @@ export function HomePage() {
 
   const brandName = liveSettings?.brandName || siteConfig.brandName;
   const tagline = liveSettings?.tagline || siteConfig.tagline;
-  const description = liveSettings?.description?.trim() || siteConfig.description;
+  const customDescription = liveSettings?.description?.trim();
+  const description = !customDescription || customDescription === 'Interactive Python learning, handwritten notes, randomized quizzes, live coding practice, and tech career opportunities by Python Mama.'
+    ? siteConfig.description
+    : customDescription;
 
   usePageMeta(`${brandName} – Learn Python in Telugu | Free Notes, Quizzes & Coding Practice`, description);
 
