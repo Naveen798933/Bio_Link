@@ -1881,39 +1881,19 @@ export class SupabasePlatformRepository implements PlatformRepository {
     const profile = await this.getOrCreateProfile(userId);
     if (xpAmount === 0) return { awarded: 0, profile };
 
-    const { data: inserted, error } = await db
-      .from('xp_transactions')
-      .upsert(
-        {
-          user_id: userId,
-          activity_type: activityType,
-          xp_amount: xpAmount,
-          idempotency_key: idempotencyKey,
-          metadata,
-        },
-        { onConflict: 'idempotency_key', ignoreDuplicates: true }
-      )
-      .select();
-
-    if (error) throw new Error(`awardXpIdempotent failed: ${error.message}`);
-    if (!inserted || inserted.length === 0) {
-      return { awarded: 0, profile };
+    // The RPC inserts the ledger entry and updates the profile in one transaction.
+    const { data, error } = await db.rpc('pm_award_xp_once', {
+      p_user_id: userId,
+      p_activity_type: activityType,
+      p_amount: xpAmount,
+      p_key: idempotencyKey,
+      p_metadata: metadata,
+      p_levels: LEVELS,
+    });
+    if (error || (data !== 0 && data !== xpAmount)) {
+      throw new HttpError(503, 'XP could not be confirmed. Please retry later.');
     }
-
-    const nextXp = Math.max(0, profile.totalXp + xpAmount);
-    const lvl = resolveLevelLocal(nextXp);
-
-    await db
-      .from('profiles')
-      .update({
-        total_xp: nextXp,
-        current_level: lvl.level,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    const updated = await this.getOrCreateProfile(userId);
-    return { awarded: xpAmount, profile: updated };
+    return { awarded: data, profile: await this.getOrCreateProfile(userId) };
   }
 
   async getXpTransactions(userId: string): Promise<XpTransaction[]> {

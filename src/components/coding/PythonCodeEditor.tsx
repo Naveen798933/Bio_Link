@@ -1,3 +1,4 @@
+import { pythonError } from '../../utils/quizInput';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -7,6 +8,7 @@ import { isBackendApiConfigured } from '../../services/apiClient';
 const CodeMirror = lazy(() => import('@uiw/react-codemirror'));
 
 interface PythonCodeEditorProps {
+  initialStdin?: string;
   initialCode?: string;
   immutablePrefix?: string;
   value?: string;
@@ -27,6 +29,7 @@ interface PythonCodeEditorProps {
 }
 
 export function PythonCodeEditor({
+  initialStdin = '',
   initialCode = '# Write your Python code here\nprint("Hello, Python Mama!")\n',
   immutablePrefix,
   value,
@@ -37,16 +40,18 @@ export function PythonCodeEditor({
   const [internalCode, setInternalCode] = useState(initialCode);
   const code = value !== undefined ? value : internalCode;
 
-  const [stdinText, setStdinText] = useState('');
+  const [stdinText, setStdinText] = useState(initialStdin);
   const [stdout, setStdout] = useState('');
   const [stderr, setStderr] = useState('');
   const [statusLabel, setStatusLabel] = useState<string>('Ready');
   const [running, setRunning] = useState(false);
 
+  const timerRef = useRef<number | undefined>(undefined);
   const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => {
     return () => {
+      window.clearTimeout(timerRef.current);
       workerRef.current?.terminate();
       workerRef.current = null;
     };
@@ -62,6 +67,7 @@ export function PythonCodeEditor({
 
   const handleReset = () => {
     if (value === undefined) setInternalCode(initialCode);
+    setStdinText(initialStdin);
     onChange?.(initialCode);
     setStdout('');
     setStderr('');
@@ -90,6 +96,7 @@ export function PythonCodeEditor({
       setStderr('Execution exceeded 8 seconds and was terminated.');
     }, 8000);
 
+    timerRef.current = timeout;
     workerRef.current.onmessage = (
       e: MessageEvent<{
         id: string;
@@ -103,7 +110,7 @@ export function PythonCodeEditor({
       window.clearTimeout(timeout);
       setRunning(false);
       setStdout(e.data.stdout);
-      setStderr(e.data.stderr);
+      setStderr(e.data.ok ? e.data.stderr : pythonError(e.data.stderr));
       setStatusLabel(
         e.data.ok
           ? `Executed in ${e.data.executionTimeMs}ms`
@@ -228,6 +235,7 @@ export function PythonCodeEditor({
             Sample Stdin (one input per line)
           </label>
           <textarea
+            aria-label="Sample Stdin"
             value={stdinText}
             onChange={(e) => setStdinText(e.target.value)}
             rows={3}

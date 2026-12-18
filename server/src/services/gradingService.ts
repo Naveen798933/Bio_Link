@@ -1,3 +1,4 @@
+import { HttpError } from '../middleware/errorHandler.js';
 import { getRepository } from '../repositories/index.js';
 import { evaluateCodeAgainstTests } from '../grading/sandboxClient.js';
 import { interpolateTemplate } from './randomizationEngine.js';
@@ -36,7 +37,7 @@ export async function gradeQuizAttempt(
 
   for (const aq of attempt.questions) {
     const q = questionMap.get(aq.questionId);
-    if (!q) continue;
+    if (!q) throw new HttpError(503, 'Question unavailable. Your attempt is still open. Retry submission later.');
 
     maxMarks += q.maxMarks;
     const saved = attempt.answers[aq.attemptQuestionId];
@@ -47,6 +48,7 @@ export async function gradeQuizAttempt(
     const hasOrder = Boolean(saved?.lineOrder?.length);
     const isAttempted = hasSelection || hasText || hasCode || hasOrder;
 
+    let codingFeedback: string | undefined;
     let isCorrect = false;
     let isPartial = false;
     let marksAwarded = 0;
@@ -102,24 +104,34 @@ export async function gradeQuizAttempt(
           ...(q.sampleTestCases ?? []),
           ...(q.hiddenTestCases ?? []),
         ];
-        if (tests.length > 0 && saved?.submittedCode) {
-          const evalResult = await evaluateCodeAgainstTests(
-            saved.submittedCode,
-            tests,
-            q.immutablePrefix
+        if (!tests.length || !saved?.submittedCode) {
+          throw new HttpError(503, 'Coding tests unavailable. Retry submission later.');
+        }
+        const evalResult = await evaluateCodeAgainstTests(
+          saved.submittedCode,
+          tests,
+          q.immutablePrefix
+        );
+        // Never expose private test input, output or exception text.
+        if (evalResult.status === 'Wrong Answer') {
+          codingFeedback = 'Output mismatch. Check input lines, punctuation and number formatting.';
+        } else if (evalResult.status === 'Evaluation Unavailable') {
+          // Stop before any points, XP or final result can be persisted.
+          throw new HttpError(503, 'Python grading is temporarily unavailable. Your saved answers are safe. Retry submission later.', 15);
+        } else if (evalResult.status !== 'Accepted') {
+          codingFeedback = evalResult.status + '. Check your program with the sample input.';
+        }
+        if (evalResult.status === 'Accepted') {
+          isCorrect = true;
+          marksAwarded = q.maxMarks;
+        } else if (evalResult.passedTests > 0) {
+          isPartial = true;
+          marksAwarded = Number(
+            (
+              (evalResult.passedTests / evalResult.totalTests) *
+              q.maxMarks
+            ).toFixed(2)
           );
-          if (evalResult.status === 'Accepted') {
-            isCorrect = true;
-            marksAwarded = q.maxMarks;
-          } else if (evalResult.passedTests > 0) {
-            isPartial = true;
-            marksAwarded = Number(
-              (
-                (evalResult.passedTests / evalResult.totalTests) *
-                q.maxMarks
-              ).toFixed(2)
-            );
-          }
         }
       }
 
@@ -141,6 +153,7 @@ export async function gradeQuizAttempt(
       : undefined;
 
     review.push({
+      codingFeedback,
       attemptQuestionId: aq.attemptQuestionId,
       questionId: q.id,
       dayNumber: q.dayNumber,

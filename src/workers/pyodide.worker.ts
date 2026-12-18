@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { inputLines } from '../utils/quizInput';
 
 interface WorkerRunRequest {
   id: string;
@@ -48,7 +49,7 @@ self.onmessage = async (event: MessageEvent<WorkerRunRequest>) => {
       batched: (msg: string) => stderrLines.push(msg),
     });
 
-    const lines = stdin ? stdin.replace(/\r\n/g, '\n').split('\n') : [];
+    const lines = inputLines(stdin);
     pyodide.globals.set('__pm_stdin_lines', lines);
 
     await pyodide.runPythonAsync(`

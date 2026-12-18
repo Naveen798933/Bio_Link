@@ -177,6 +177,8 @@ export function QuizResultPage() {
                 <strong className="block text-sm text-white">
                   {result.correctCount} / {result.incorrectCount}
                 </strong>
+                {result.partialCount > 0 && <div className="text-amber-200">Partial credit: {result.partialCount}</div>}
+                {result.unansweredCount > 0 && <div>Unanswered: {result.unansweredCount}</div>}
               </div>
               <div className="rounded-2xl border border-white/10 bg-[#080F20]/80 px-4 py-2.5">
                 <span className="text-slate-400">Time Taken</span>
@@ -356,6 +358,10 @@ export function QuizResultPage() {
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Correct (+{item.marksAwarded})
                   </span>
+                ) : item.isPartial ? (
+                  <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200">
+                    Partial credit ({item.marksAwarded}/{item.maxMarks})
+                  </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-3 py-0.5 text-xs font-semibold text-rose-300">
                     <XCircle className="h-3.5 w-3.5" />
@@ -368,6 +374,9 @@ export function QuizResultPage() {
                 {item.questionText}
               </h3>
 
+              {item.codingFeedback && (
+                <p className="text-sm text-amber-200">{item.codingFeedback}</p>
+              )}
               {item.codeSnippet && (
                 <pre className="overflow-x-auto rounded-2xl bg-[#080F20] p-3 font-mono text-xs text-sky-200">
                   <code>{item.codeSnippet}</code>
@@ -379,7 +388,7 @@ export function QuizResultPage() {
                   <span className="block text-[10px] uppercase tracking-wider text-slate-400">
                     Your Answer
                   </span>
-                  <span className="mt-1 block font-mono text-white">
+                  <span className="mt-1 block whitespace-pre-wrap break-words font-mono text-white">
                     {item.studentAnswer.textAnswer ||
                       item.studentAnswer.submittedCode ||
                       (item.studentAnswer.selectedOptionIds?.length
@@ -399,7 +408,7 @@ export function QuizResultPage() {
                   <span className="block text-[10px] uppercase tracking-wider text-emerald-400">
                     Correct Answer
                   </span>
-                  <span className="mt-1 block font-mono text-emerald-200">
+                  <span className="mt-1 block whitespace-pre-wrap break-words font-mono text-emerald-200">
                     {item.correctAnswer.acceptedTextAnswers?.join(' / ') ||
                       item.correctAnswer.referenceSolution ||
                       item.correctAnswer.correctOptionIds

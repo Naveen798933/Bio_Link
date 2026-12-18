@@ -180,7 +180,7 @@ export async function executeInIsolatedSandbox(
     if (err instanceof Error && err.name === 'AbortError') {
       return {
         ok: false,
-        status: 'Time Limit Exceeded',
+        status: 'Evaluation Unavailable',
         stdout: '',
         stderr: 'Sandbox request timed out.',
         executionTimeMs: Date.now() - started,
