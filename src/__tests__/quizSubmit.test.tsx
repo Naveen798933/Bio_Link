@@ -19,9 +19,9 @@ vi.mock('../components/coding/PythonCodeEditor', () => ({
 }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-async function start() {
+async function start(expiresAt?: string) {
   vi.mocked(apiRequest).mockResolvedValueOnce({
-    attemptId: 'abc', status: 'in_progress', title: 'Practice',
+    expiresAt, attemptId: 'abc', status: 'in_progress', title: 'Practice',
     questions: [{attemptQuestionId:'q', questionType:'write_program', questionText:'Print one', dayNumber:3}],
   });
   const view = render(<MemoryRouter initialEntries={['/quiz/abc']}><Routes>
@@ -55,4 +55,18 @@ it('does not submit after an ordinary save failure', async () => {
   fireEvent.click(view.getByText('Submit Quiz'));
   await waitFor(() => expect(apiRequest).toHaveBeenCalledTimes(3));
   expect(vi.mocked(apiRequest).mock.calls.some(([url]) => url.endsWith('/submit'))).toBe(false);
+});
+
+it('uses the deadline after returning from a suspended tab', async () => {
+  const now = Date.now();
+  const view = await start(new Date(now + 60000).toISOString());
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 61000);
+  try {
+    vi.mocked(apiRequest).mockResolvedValueOnce({});
+    fireEvent(document, new Event('visibilitychange'));
+    await view.findByText('Graded');
+    expect(vi.mocked(apiRequest).mock.calls.filter(([url]) => url.endsWith('/submit'))).toHaveLength(1);
+  } finally {
+    clock.mockRestore();
+  }
 });

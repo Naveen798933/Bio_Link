@@ -83,6 +83,10 @@ export interface SelectQuestionsInput {
   fixedQuestionIds?: string[];
 }
 
+export function isLessonQuestion(q: StoredQuestion) {
+  return q.dayNumber > 9 || q.id.startsWith('pm-foundation-v1-');
+}
+
 export async function selectRandomizedQuestions(
   input: SelectQuestionsInput
 ): Promise<QuizAttemptQuestionRecord[]> {
@@ -96,7 +100,7 @@ export async function selectRandomizedQuestions(
     publishedDaySet.has(q.dayNumber)
   );
 
-  if (input.fixedQuestionIds && input.fixedQuestionIds.length > 0) {
+  if (input.fixedQuestionIds) {
     const mapped = input.fixedQuestionIds
       .map((id) => publishedPool.find((q) => q.id === id))
       .filter((q): q is StoredQuestion => Boolean(q));
@@ -105,12 +109,19 @@ export async function selectRandomizedQuestions(
     return ordered.map((q, idx) => buildAttemptQuestionRecord(q, idx));
   }
 
-  let eligible = publishedPool;
+  // Preserve historical IDs for retries, even when the lesson bank changes.
+  if (input.category === 'retry_mistakes') {
+    const ids = new Set(input.mistakeQuestionIds);
+    return fisherYatesShuffle(publishedPool.filter(q => ids.has(q.id)))
+      .slice(0, input.count).map(buildAttemptQuestionRecord);
+  }
 
-  if (input.category === 'topic' && input.dayNumber) {
-    const day = input.dayNumber;
-    eligible = eligible.filter(q => q.dayNumber === day &&
-      (day > 9 || q.id.startsWith('pm-foundation-v1-')));
+  const higherLevel = input.category === 'intermediate' || input.category === 'advanced' ||
+    (input.category === 'mixed' && input.difficulty && input.difficulty !== 'beginner');
+  let eligible = higherLevel ? publishedPool : publishedPool.filter(isLessonQuestion);
+
+  if (input.category === 'topic') {
+    eligible = eligible.filter(q => q.dayNumber === input.dayNumber);
   } else if (input.category === 'coding' || input.category === 'mock_coding') {
     eligible = eligible.filter(
       (q) =>
@@ -123,17 +134,6 @@ export async function selectRandomizedQuestions(
     eligible = eligible.filter((q) => q.difficulty === 'intermediate');
   } else if (input.category === 'advanced') {
     eligible = eligible.filter((q) => q.difficulty === 'advanced');
-  } else if (
-    input.category === 'retry_mistakes' &&
-    input.mistakeQuestionIds?.length
-  ) {
-    const mistakeSet = new Set(input.mistakeQuestionIds);
-    const exactMistakes = eligible.filter((q) => mistakeSet.has(q.id));
-    const mistakeConcepts = new Set(exactMistakes.map((q) => q.conceptId));
-    const conceptVariants = eligible.filter(
-      (q) => !mistakeSet.has(q.id) && mistakeConcepts.has(q.conceptId)
-    );
-    eligible = [...exactMistakes, ...conceptVariants];
   }
 
   if (input.difficulty) {

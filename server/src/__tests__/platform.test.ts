@@ -14,7 +14,7 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
       expect(res.status).toBe(201);
       const questions = res.body.questions;
       expect(questions).toHaveLength(10);
-      expect(new Set(questions.map((q: any) => q.questionId)).size).toBe(10);
+      expect(new Set(questions.map((q: { questionId: string }) => q.questionId)).size).toBe(10);
       for (const q of questions) {
         expect(q.dayNumber).toBe(day);
         expect(q.questionId).toMatch(/^pm-foundation-v1-/);
@@ -25,10 +25,35 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
           expect(q.codeSnippet).toBeUndefined();
         }
       }
-      expect(questions.filter((q: any) => q.questionType === 'write_program')).toHaveLength(day <= 2 ? 0 : 1);
+      expect(questions.filter((q: { questionType: string }) => q.questionType === 'write_program')).toHaveLength(day <= 2 ? 0 : 1);
     }
     const later = await request(app).post('/api/quizzes/start').send({category:'topic', dayNumber:10});
     expect(later.status).toBe(400);
+  });
+
+  it('counts the active lesson pool and keeps mixed and coding practice on curriculum', async () => {
+    const catalog = await request(app).get('/api/quizzes');
+    expect(catalog.body.totalPublishedQuestions).toBe(99);
+    for (const category of ['mixed', 'coding', 'mock_full', 'beginner']) {
+      const res = await request(app).post('/api/quizzes/start').send({category, mode:'practice'});
+      expect(res.status).toBe(201);
+      expect(res.body.questions).toHaveLength(category === 'mock_full' ? 50 : category === 'coding' ? 5 : category === 'mixed' ? 15 : 10);
+      for (const q of res.body.questions) {
+        expect(q.questionId).toMatch(/^pm-foundation-v1-/);
+        if (category === 'coding') expect(q.dayNumber).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  it('retries only requested mistakes and rejects incomplete selections', async () => {
+    for (const category of ['topic', 'retry_mistakes', 'friend_challenge']) {
+      await request(app).post('/api/quizzes/start').send({category}).expect(400);
+    }
+    const res = await request(app).post('/api/quizzes/start').send({
+      category:'retry_mistakes', mistakeQuestionIds:['q-d01-01','q-d01-01'], mode:'practice'
+    }).expect(201);
+    expect(res.body.questions).toHaveLength(1);
+    expect(res.body.questions[0].questionId).toBe('q-d01-01');
   });
 
   it('starts a randomized quiz without leaking answer keys or hidden tests and restores cleanly', async () => {

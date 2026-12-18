@@ -5,6 +5,7 @@ import { getRepository } from '../repositories/index.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { adaptiveTurnstileGuard } from '../middleware/rateLimit.js';
 import {
+  isLessonQuestion,
   sanitizeAttemptQuestionFromMap,
   selectRandomizedQuestions,
 } from '../services/randomizationEngine.js';
@@ -51,7 +52,7 @@ quizRouter.get('/', async (_req, res, next) => {
     ]);
     const daySet = new Set(publishedDays);
     const publishedQuestions = allPublished.filter((q) =>
-      daySet.has(q.dayNumber)
+      daySet.has(q.dayNumber) && isLessonQuestion(q)
     );
 
     const dayCounts = publishedDays.map((day) => ({
@@ -98,6 +99,9 @@ quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
   try {
     const repo = getRepository();
     const body = startQuizSchema.parse(req.body);
+    if (body.category === 'topic' && !body.dayNumber) throw new HttpError(400, 'Select a lesson day.');
+    if (body.category === 'friend_challenge' && !body.challengeToken) throw new HttpError(400, 'Missing challenge link.');
+    if (body.category === 'retry_mistakes' && !body.mistakeQuestionIds?.length) throw new HttpError(400, 'No mistakes selected.');
     const userId = req.authUser?.id ?? null;
 
     const publishedDays = await repo.getPublishedNoteDays();
@@ -113,7 +117,7 @@ quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
     }
 
     const explicitOfficialRequested = req.body?.mode === 'official';
-    const effectiveMode = userId
+    const effectiveMode = body.category === 'retry_mistakes' ? 'practice' : userId
       ? body.mode
       : explicitOfficialRequested
         ? 'official'
@@ -142,7 +146,7 @@ quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
               : 10;
 
     const requestedCount =
-      body.mode === 'official' && body.category === 'topic'
+      effectiveMode === 'official' && body.category === 'topic'
         ? 10
         : (body.questionCount ?? defaultCount);
 

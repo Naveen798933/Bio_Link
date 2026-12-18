@@ -1,5 +1,5 @@
 import { QuizWrites } from '../utils/quizWrites';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -25,6 +25,10 @@ const GUEST_SESSION_KEY = 'pm_guest_session_v2';
 
 export function QuizAttemptPage() {
   const { attemptId } = useParams();
+  return <AttemptSession key={attemptId} attemptId={attemptId} />;
+}
+
+function AttemptSession({ attemptId }: { attemptId?: string }) {
   const navigate = useNavigate();
   const guestSessionId = safeGetLocalStorage<string | null>(
     GUEST_SESSION_KEY,
@@ -42,7 +46,7 @@ export function QuizAttemptPage() {
   const [tabWarningCount, setTabWarningCount] = useState(0);
   const [showTabWarning, setShowTabWarning] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const writes = useMemo(() => new QuizWrites(), [attemptId]);
+  const [writes] = useState(() => new QuizWrites());
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const locked = useRef(false);
   const [submitError, setSubmitError] = useState('');
@@ -72,13 +76,7 @@ export function QuizAttemptPage() {
         setAttempt(data);
         setAnswers(data.savedAnswers ?? {});
         setTabWarningCount(data.tabSwitchCount ?? 0);
-        if (data.expiresAt) {
-          const secs = Math.max(
-            0,
-            Math.floor((new Date(data.expiresAt).getTime() - Date.now()) / 1000)
-          );
-          setRemainingSeconds(secs);
-        }
+
       })
       .catch((err) => {
         setLoadError(
@@ -124,16 +122,28 @@ export function QuizAttemptPage() {
 
   // Server-controlled timer countdown & auto-submit on expiry
   useEffect(() => {
-    if (remainingSeconds === null) return;
-    if (remainingSeconds <= 0) {
-      handleSubmitFinal();
-      return;
-    }
-    const id = window.setTimeout(() => {
-      setRemainingSeconds((prev) => (prev !== null ? prev - 1 : null));
-    }, 1000);
-    return () => window.clearTimeout(id);
-  }, [remainingSeconds, handleSubmitFinal]);
+    if (!attempt?.expiresAt) return;
+    const deadline = Date.parse(attempt.expiresAt);
+    let id: number;
+    const tick = () => {
+      window.clearTimeout(id);
+      const ms = deadline - Date.now();
+      setRemainingSeconds(Math.max(0, Math.ceil(ms / 1000)));
+      if (ms <= 0) {
+        setExpired(true);
+        void handleSubmitFinal();
+        document.removeEventListener('visibilitychange', tick);
+      } else {
+        id = window.setTimeout(tick, Math.min(ms, 1000));
+      }
+    };
+    document.addEventListener('visibilitychange', tick);
+    tick();
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [attempt?.expiresAt, handleSubmitFinal]);
 
   // Transparent tab-switch awareness (never blocks or accuses automatically)
   useEffect(() => {

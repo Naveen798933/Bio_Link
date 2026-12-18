@@ -37,6 +37,8 @@ export function QuizResultPage() {
   const [result, setResult] = useState<QuizResultSummary | null>(null);
   const [displayScore, setDisplayScore] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
 
   usePageMeta('Quiz Result — Python Mama');
@@ -86,23 +88,30 @@ export function QuizResultPage() {
   }, [result, reducedMotion]);
 
   const handleRetryWrong = async () => {
-    if (!result) return;
+    if (!result || retrying) return;
     const wrongIds = result.review
       .filter((item) => !item.isCorrect)
       .map((item) => item.questionId);
     if (wrongIds.length === 0) return;
 
-    const attempt = await apiRequest<AttemptResponse>('/api/quizzes/start', {
-      method: 'POST',
-      body: JSON.stringify({
-        category: 'retry_mistakes',
-        questionCount: wrongIds.length,
-        mistakeQuestionIds: wrongIds,
-        mode: user ? 'official' : 'practice',
-        guestSessionId: user ? undefined : guestSessionId ?? undefined,
-      }),
-    });
-    navigate(`/quiz/attempt/${attempt.attemptId}`);
+    setRetrying(true);
+    setRetryError('');
+    try {
+      const attempt = await apiRequest<AttemptResponse>('/api/quizzes/start', {
+        method: 'POST',
+        body: JSON.stringify({
+          category: 'retry_mistakes',
+          questionCount: wrongIds.length,
+          mistakeQuestionIds: wrongIds,
+          mode: 'practice',
+          guestSessionId: user ? undefined : guestSessionId ?? undefined,
+        }),
+      });
+      navigate(`/quiz/attempt/${attempt.attemptId}`);
+    } catch (err) {
+      setRetryError(err instanceof Error ? err.message : 'Unable to start practice. Please try again.');
+      setRetrying(false);
+    }
   };
 
   if (error) {
@@ -269,9 +278,11 @@ export function QuizResultPage() {
                 Practice Again
               </Link>
             ) : null}
+            {retryError && <p role="alert" className="text-amber-200">{retryError}</p>}
             {wrongCount > 0 && (
               <button
                 type="button"
+                disabled={retrying}
                 onClick={handleRetryWrong}
                 className="inline-flex items-center gap-2 rounded-full pm-btn-purple px-5 py-2.5 text-xs font-semibold text-white"
               >
