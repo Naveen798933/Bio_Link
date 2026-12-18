@@ -69,7 +69,7 @@ export function help(q:string,{code,error,output,trace,ran}:Context) {
       if(expression && !s.error) {
         const [,name,a,op,b]=expression;
         const left=resolve(a), right=resolve(b), result=s.values.find(([n])=>n===name)?.[1];
-        if(left && right && result) return 'L'+s.line+' · '+name+' = '+a+' '+op+' '+b+'\\n'+left+' '+op+' '+right+' → '+result+'. Ee value '+name+' ki assign ayyindhi.';
+        if(left && right && result) return 'L'+s.line+' · '+name+' = '+a+' '+op+' '+b+'\n'+left+' '+op+' '+right+' → '+result+'. Ee value '+name+' ki assign ayyindhi.';
       }
       const added=s.output.slice(prev?.output.length??0);
       return 'L'+s.line+' · '+(lines[s.line-1]??'').trim().slice(0,90)+'\n'+(s.error || [delta.map(([n,v])=>n+' = '+v).join(', '),added?'Print ayyindhi: '+added.trim():''].filter(Boolean).join(' · ').slice(0,180) || 'Chupinchina values lo maarpu ledhu.');
