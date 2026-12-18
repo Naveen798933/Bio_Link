@@ -3,67 +3,63 @@
     "id": "day-01",
     "day": 1,
     "title": "Introduction to Python",
-    "description": "What Python is, why developers love it, and where it powers real-world AI, web, and automation systems.",
-    "summary": "Python is a high-level, interpreted, general-purpose programming language designed for readability and rapid development. Created by Guido van Rossum, it powers web backends, data science, artificial intelligence, scripting, and automation.",
+    "description": "Follow a class quiz from the answers a student enters to the score the computer displays.",
+    "summary": "Your teacher has 30 answer sheets. Each correct answer earns one mark. How could a computer help?",
     "keyTakeaways": [
-      "Readable, English-like syntax reduces boilerplate code",
-      "Interpreted execution makes testing and debugging fast",
-      "Massive ecosystem across AI/ML, backend APIs, and automation",
-      "Cross-platform compatibility across Windows, macOS, and Linux"
+      "A program tells the computer exactly what to do.",
+      "Python is the language. CPython is one way to run it.",
+      "One language can solve many kinds of problems."
     ],
-    "codeSnippet": {
-      "title": "Python readability at a glance",
-      "code": "languages = [\"Python\", \"Java\", \"C\"]\nfor lang in languages:\n    print(f\"Learning {lang} with Python Mama!\")",
-      "output": "Learning Python with Python Mama!\nLearning Java with Python Mama!\nLearning C with Python Mama!"
-    },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day01.pdf",
     "videoUrl": null,
     "publishedDate": "2026-01-01",
     "status": "published",
     "isPublic": true,
-    "tags": ["fundamentals", "overview", "beginner"]
+    "tags": [
+      "fundamentals",
+      "overview",
+      "beginner"
+    ]
   },
   {
     "id": "day-02",
     "day": 2,
     "title": "Python Installation & VS Code Setup",
-    "description": "Step-by-step installation of Python 3, PATH setup, and configuring VS Code with the Python extension.",
-    "summary": "Setting up a clean coding environment ensures smooth execution. Install Python 3 from python.org, verify it in your terminal, and configure Visual Studio Code with the official Microsoft Python extension.",
+    "description": "Check Python 3, connect VS Code to the interpreter and save an empty hello.py file.",
+    "summary": "An editor is where you write the words. A performer brings them to life. In a similar way, VS Code helps you write a file and Python runs it.",
     "keyTakeaways": [
-      "Check 'Add Python to PATH' during Windows installation",
-      "Verify installation using python --version or python3 --version",
-      "Install VS Code and add the Python extension for IntelliSense",
-      "Run scripts cleanly from the integrated VS Code terminal"
+      "The editor helps you write. The interpreter does the work.",
+      "A version number confirms the terminal can find Python.",
+      "Save the empty file for Day 03. No program is required today."
     ],
-    "codeSnippet": {
-      "title": "Verify your Python installation in terminal",
-      "code": "# Run in terminal / command prompt\npython --version\n# or on macOS / Linux\npython3 --version",
-      "output": "Python 3.13.0"
-    },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day02.pdf",
     "videoUrl": null,
     "publishedDate": "2026-01-02",
     "status": "published",
     "isPublic": true,
-    "tags": ["setup", "vscode", "environment"]
+    "tags": [
+      "setup",
+      "vscode",
+      "environment"
+    ]
   },
   {
     "id": "day-03",
     "day": 3,
     "title": "First Program: Hello World",
-    "description": "Write and execute your very first Python script using the built-in print() function.",
-    "summary": "Every programming journey begins with outputting text to the console. Python's print() function displays strings, numbers, and evaluated expressions in a single line.",
+    "description": "Display your first greeting and learn exactly where the spaces and new lines come from.",
+    "summary": "Display one short greeting. Open yesterday's hello.py file and type this one line exactly.",
     "keyTakeaways": [
-      "Save Python files with the .py extension (e.g., hello.py)",
-      "Use print() with single or double quotes for text",
-      "Python executes instructions sequentially from top to bottom"
+      "Type the code in the editor. Read the result in the terminal.",
+      "The comma inside the string is part of the greeting.",
+      "Two arguments can share one output line."
     ],
     "codeSnippet": {
-      "title": "hello.py",
-      "code": "print(\"Hello, World!\")\nprint(\"Welcome to Python Mama — Learn. Practice. Get Hired.\")",
-      "output": "Hello, World!\nWelcome to Python Mama — Learn. Practice. Get Hired."
+      "title": "Follow the example",
+      "code": "print(\"Hello, World!\")",
+      "output": "Hello, World!"
     },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day03.pdf",
@@ -71,23 +67,27 @@
     "publishedDate": "2026-01-03",
     "status": "published",
     "isPublic": true,
-    "tags": ["hello-world", "print", "beginner"]
+    "tags": [
+      "hello-world",
+      "print",
+      "beginner"
+    ]
   },
   {
     "id": "day-04",
     "day": 4,
     "title": "Variables",
-    "description": "Learn how Python stores data in memory using dynamic variables and clean naming conventions.",
-    "summary": "Variables act as labeled containers for data values. Python uses dynamic typing, meaning you do not need to declare a variable type explicitly before assigning a value.",
+    "description": "Use a student name twice, change a score and predict what each print call displays.",
+    "summary": "Suppose a student joins your class. You want to use the same name in a welcome message and a goodbye message.",
     "keyTakeaways": [
-      "Variable names start with a letter or underscore, never a digit",
-      "Python variables are case-sensitive (age and Age are different)",
-      "Use snake_case (e.g., user_name) per PEP 8 style guidelines"
+      "Name the value once. Use the name wherever you need the value.",
+      "To predict output, read the most recent assignment above each print.",
+      "Use the same spelling and the same case each time."
     ],
     "codeSnippet": {
-      "title": "Creating and reassigning variables",
-      "code": "brand_name = \"Python Mama\"\nday_number = 4\nis_beginner_friendly = True\nprint(brand_name, day_number, is_beginner_friendly)",
-      "output": "Python Mama 4 True"
+      "title": "Follow the example",
+      "code": "student = \"Maya\"\nprint(\"Welcome\", student)\nprint(\"Bye\", student)",
+      "output": "Welcome Maya\nBye Maya"
     },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day04.pdf",
@@ -95,23 +95,27 @@
     "publishedDate": "2026-01-04",
     "status": "published",
     "isPublic": true,
-    "tags": ["variables", "memory", "pep8"]
+    "tags": [
+      "variables",
+      "memory",
+      "pep8"
+    ]
   },
   {
     "id": "day-05",
     "day": 5,
     "title": "Data Types",
-    "description": "Understand core Python data types including int, float, str, bool, and inspecting types with type().",
-    "summary": "Data types define what operations can be performed on a value. Mastering integers, floats, strings, and booleans lays the groundwork for collections and algorithms.",
+    "description": "Compare a seat label like \"07\" with a passenger count of 7. Check each type with type().",
+    "summary": "A seat label can be \"07\". The number of passengers can be 7. The label must keep its zero. The passenger count is a quantity you can use in a calculation.",
     "keyTakeaways": [
-      "int for whole numbers, float for decimal numbers",
-      "str for text sequences, bool for True or False",
-      "Inspect any value's type at runtime with type(value)"
+      "A number used as a label often belongs in quotes.",
+      "A decimal point, quotes or a capital letter can change the type.",
+      "Identical-looking output can hide different types."
     ],
     "codeSnippet": {
-      "title": "Inspecting built-in data types",
-      "code": "age = 21\nprice = 99.5\nname = \"Python Mama\"\nis_active = True\nprint(type(age), type(price), type(name), type(is_active))",
-      "output": "<class 'int'> <class 'float'> <class 'str'> <class 'bool'>"
+      "title": "Follow the example",
+      "code": "seat = \"07\"\ncount = 7\nprint(seat, count)",
+      "output": "07 7"
     },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day05.pdf",
@@ -119,23 +123,28 @@
     "publishedDate": "2026-01-05",
     "status": "published",
     "isPublic": true,
-    "tags": ["data-types", "int", "str", "bool"]
+    "tags": [
+      "data-types",
+      "int",
+      "str",
+      "bool"
+    ]
   },
   {
     "id": "day-06",
     "day": 6,
     "title": "Type Conversion",
-    "description": "Convert values safely between strings, integers, and floats using implicit and explicit casting.",
-    "summary": "Type conversion lets you transform one data type into another using built-in functions like int(), float(), str(), and bool().",
+    "description": "See why two prices can join as text and how to add them as numbers instead.",
+    "summary": "One item costs 12 and another costs 5. Both prices arrive in quotes. Watch what the plus sign does.",
     "keyTakeaways": [
-      "Implicit conversion happens automatically in safe numeric expressions",
-      "Explicit casting uses int(), float(), str(), and bool()",
-      "Handle invalid string-to-number casts carefully"
+      "Decide whether you want to join text or add quantities.",
+      "Use int for whole-number text and float for decimal text.",
+      "Preserve the original string if its exact spelling matters."
     ],
     "codeSnippet": {
-      "title": "Explicit type casting",
-      "code": "raw_age = \"22\"\nage = int(raw_age)\nprint(age + 3, type(age))",
-      "output": "25 <class 'int'>"
+      "title": "Follow the example",
+      "code": "a = \"12\"\nb = \"5\"\nprint(a + b)",
+      "output": "125"
     },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day06.pdf",
@@ -143,23 +152,27 @@
     "publishedDate": "2026-01-06",
     "status": "published",
     "isPublic": true,
-    "tags": ["casting", "conversion", "types"]
+    "tags": [
+      "casting",
+      "conversion",
+      "types"
+    ]
   },
   {
     "id": "day-07",
     "day": 7,
     "title": "Input & Output",
-    "description": "Build interactive CLI programs using input() and formatted print() options like sep and end.",
-    "summary": "Interactive programs accept user input via input(), which always returns a string, and format output cleanly with print() arguments.",
+    "description": "Read a name and a city, then display them together with the separator you choose.",
+    "summary": "So far the programmer has chosen every value. With input, the person running the program can supply the value instead.",
     "keyTakeaways": [
-      "input() pauses execution and returns user text as a str",
-      "Combine int(input()) when reading numeric user input",
-      "Customize print() output with sep and end parameters"
+      "A prompt asks. Input reads. Print displays.",
+      "Leave identifiers such as \"007\" as text if the zeros matter.",
+      "sep works between values. end works after them."
     ],
     "codeSnippet": {
-      "title": "Reading input and converting to int",
-      "code": "name = input(\"Name: \")\nage = int(input(\"Age: \"))\nprint(\"Welcome\", name, \"Age:\", age)",
-      "output": "Welcome Mama Age: 20"
+      "title": "Follow the example",
+      "code": "name = input(\"Your name? \")\nprint(\"Hello\", name)",
+      "output": "Your name? Maya\nHello Maya"
     },
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day07.pdf",
@@ -167,41 +180,67 @@
     "publishedDate": "2026-01-07",
     "status": "published",
     "isPublic": true,
-    "tags": ["input", "output", "cli"]
+    "tags": [
+      "input",
+      "output",
+      "cli"
+    ]
   },
   {
     "id": "day-08",
     "day": 8,
     "title": "Comments & Indentation",
-    "description": "Write maintainable Python code with single-line comments, docstrings, and proper 4-space indentation.",
-    "summary": "Unlike languages that use curly braces, Python defines code blocks through indentation. Clean comments explain why code exists.",
+    "description": "Find out when a hash is text and how moving a line changes when it runs.",
+    "summary": "Imagine a bill with a delivery charge. Someone reading the program later may wonder why it uses 20.",
     "keyTakeaways": [
-      "Use # for single-line comments ignored by the interpreter",
-      "Standard indentation is 4 spaces per block level",
-      "Consistent indentation prevents IndentationError"
+      "Comments help a person understand the code.",
+      "Look for the quotation marks before deciding what gets printed.",
+      "A move back to the outer level ends the block."
     ],
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day08.pdf",
     "videoUrl": null,
     "publishedDate": null,
-    "status": "coming_soon",
+    "status": "published",
     "isPublic": true,
-    "tags": ["comments", "indentation", "clean-code"]
+    "tags": [
+      "comments",
+      "indentation",
+      "clean-code"
+    ],
+    "codeSnippet": {
+      "title": "Follow the example",
+      "code": "# The shop charges 20 for delivery.\nfee = 20\nprint(fee)",
+      "output": "20"
+    }
   },
   {
     "id": "day-09",
     "day": 9,
     "title": "Arithmetic Operators",
-    "description": "Perform mathematical calculations with +, -, *, /, //, %, and ** exponentiation.",
-    "summary": "Python supports standard arithmetic plus floor division (//), modulo remainder (%), and exponentiation (**) out of the box.",
-    "keyTakeaways": [],
+    "description": "Share ten sweets and turn minutes into hours using // and %.",
+    "summary": "Use / for a fractional share, // for complete groups and % for what remains.",
+    "keyTakeaways": [
+      "Choose the operation by asking what the answer should mean.",
+      "For a square with side 5, the area is 5 ** 2, which is 25.",
+      "With ordinary numbers, dividing by zero raises ZeroDivisionError."
+    ],
     "handwrittenPages": [],
     "pdfUrl": "/notes/PythonMama_Day09.pdf",
     "videoUrl": null,
     "publishedDate": null,
-    "status": "coming_soon",
+    "status": "published",
     "isPublic": true,
-    "tags": ["operators", "math", "arithmetic"]
+    "tags": [
+      "operators",
+      "math",
+      "arithmetic"
+    ],
+    "codeSnippet": {
+      "title": "Follow the example",
+      "code": "print(10 // 3)\nprint(10 % 3)",
+      "output": "3\n1"
+    }
   },
   {
     "id": "day-10",

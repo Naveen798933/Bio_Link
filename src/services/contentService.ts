@@ -16,7 +16,7 @@ const notesData = (notesRaw as NoteItem[])
       typeof n.day === 'number' &&
       Boolean(n.title) &&
       n.isPublic !== false &&
-      n.day <= 8
+      n.day <= 9
   )
   .sort((a, b) => a.day - b.day);
 

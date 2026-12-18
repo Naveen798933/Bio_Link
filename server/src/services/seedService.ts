@@ -1,3 +1,4 @@
+import { seedFoundation } from './foundationSeed.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -267,6 +268,8 @@ export async function syncInitialSeedData(): Promise<{
     ],
     { onConflict: 'id', ignoreDuplicates: true }
   );
+
+  await seedFoundation(db);
 
   // 5. Question Bank (insert only missing baseline questions by external_key)
   const { data: existingKeys } = await db

@@ -38,9 +38,12 @@ function getOrCreateGuestSessionId(): string {
 }
 
 function topicFormats(day: number, fallback: string) {
-  if (day === 1) return 'Introduction to Python • Theory only (MCQs and True/False)';
-  if (day === 2) return 'Python Installation & VS Code Setup • Theory only (MCQs and True/False)';
-  if (day === 3) return 'Write Hello, World! with print() • Output and basic syntax';
+  if (day === 1) return 'Introduction to Python • Theory only (10 MCQs)';
+  if (day === 2) return 'Python Installation & VS Code Setup • Theory only (10 MCQs)';
+  if (day === 3) return 'Write Hello, World! with print() • 9 MCQs and 1 Python program';
+  const tasks = ['Variables and reassignment', 'Text and numbers', 'Convert and add',
+    'Read and format input', 'Comments and indentation', 'Hours and minutes'];
+  if (day >= 4 && day <= 9) return tasks[day - 4] + ' • 9 MCQs and 1 Python program';
   return fallback;
 }
 
@@ -120,7 +123,7 @@ export function QuizzesPage() {
         questionCount: 10,
         timeLimitLabel: '10 Minutes (Server Timer)',
         xpReward: 30,
-        questionTypes: 'Balanced Published Topics (Days 01–07)',
+        questionTypes: 'Balanced Published Topics (Days 01–09)',
       });
     } else if (pathname === '/quizzes/mixed') {
       setPendingConfig({
@@ -419,11 +422,11 @@ export function QuizzesPage() {
                 </h2>
               </div>
               <span className="rounded-full bg-[#38BDF8]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">
-                Days 01–07 Published
+                {publishedDays.length} days published
               </span>
             </div>
             <p className="text-xs text-slate-300">
-              Select any published lesson (Day 08 unlocks once approved).
+              Choose a lesson to practise the skills in its notes.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -516,7 +519,7 @@ export function QuizzesPage() {
               questionCount: 15,
               timeLimitLabel: 'Untimed',
               xpReward: 15,
-              questionTypes: '15 Mixed Questions across Days 01–07',
+              questionTypes: '15 Mixed Questions across Days 01–09',
             })
           }
         >
@@ -618,7 +621,7 @@ export function QuizzesPage() {
             Coding Challenges
           </h3>
           <p className="text-xs text-slate-300">
-            Write and complete real Python programs from Day 03–07 topics.
+            Write and complete real Python programs from Day 03–09 topics.
           </p>
           <button
             type="button"

@@ -6,20 +6,29 @@ import { platformStore } from '../data/store.js';
 const app = createApp();
 
 describe('Python Mama API — Integration, Randomization, Gamification & Security', () => {
-  it('enforces Day 01-07 published curriculum and rejects unpublished Day 08/09 quizzes', async () => {
-    const catalog = await request(app).get('/api/quizzes');
-    expect(catalog.status).toBe(200);
-    expect(catalog.body.totalPublishedQuestions).toBeGreaterThanOrEqual(210);
-
-    const day8Attempt = await request(app)
-      .post('/api/quizzes/start')
-      .send({ category: 'topic', dayNumber: 8 });
-    expect(day8Attempt.status).toBe(400);
-
-    const day9Attempt = await request(app)
-      .post('/api/quizzes/start')
-      .send({ category: 'topic', dayNumber: 9 });
-    expect(day9Attempt.status).toBe(400);
+  it('serves the nine beginner quizzes and rejects unpublished days', async () => {
+    for (let day = 1; day <= 9; day++) {
+      const res = await request(app).post('/api/quizzes/start').send({
+        category: 'topic', dayNumber: day, mode: 'practice', guestSessionId: 'foundation-test'
+      });
+      expect(res.status).toBe(201);
+      const questions = res.body.questions;
+      expect(questions).toHaveLength(10);
+      expect(new Set(questions.map((q: any) => q.questionId)).size).toBe(10);
+      for (const q of questions) {
+        expect(q.dayNumber).toBe(day);
+        expect(q.questionId).toMatch(/^pm-foundation-v1-/);
+        expect(q.referenceSolution).toBeUndefined();
+        expect(q.hiddenTestCases).toBeUndefined();
+        if (day <= 2) {
+          expect(q.questionType).toBe('single_mcq');
+          expect(q.codeSnippet).toBeUndefined();
+        }
+      }
+      expect(questions.filter((q: any) => q.questionType === 'write_program')).toHaveLength(day <= 2 ? 0 : 1);
+    }
+    const later = await request(app).post('/api/quizzes/start').send({category:'topic', dayNumber:10});
+    expect(later.status).toBe(400);
   });
 
   it('starts a randomized quiz without leaking answer keys or hidden tests and restores cleanly', async () => {
@@ -167,11 +176,11 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
     expect(pubRes.status).toBe(200);
     expect(pubRes.body.published).toBe(true);
 
-    // Restore Day 08 unpublished state
+    // Restore the published lesson
     await request(app)
       .patch('/api/admin/notes/8/publish')
       .set(adminHeaders)
-      .send({ publish: false });
+      .send({ publish: true });
 
     const logs = await request(app)
       .get('/api/admin/audit-logs')
