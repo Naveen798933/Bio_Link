@@ -1,8 +1,23 @@
 import { Link } from 'react-router-dom';
-import { activity, daysBack } from '../../utils/practice';
+import { useEffect, useState } from 'react';
+import {
+  activity,
+  daysBack,
+  watchPractice,
+  type Activity,
+} from '../../utils/practice';
 import { getAllNotes } from '../../services/contentService';
 export function PracticeStats({ user }: { user?: string }) {
-  const data = activity(user);
+  const [cloud, setCloud] = useState<{ user: string; data: Activity | null }>();
+  useEffect(
+    () =>
+      user
+        ? watchPractice(user, (data) => setCloud({ user, data }))
+        : undefined,
+    [user],
+  );
+  const synced = user && cloud?.user === user ? cloud.data : undefined;
+  const data = synced ?? activity(user);
   const entries = Object.values(data);
   const runs = entries.reduce((n, d) => n + d.runs, 0);
   const answers = entries.flatMap((d) => Object.entries(d.answers));
@@ -71,9 +86,16 @@ export function PracticeStats({ user }: { user?: string }) {
         })}
       </div>
       <p className="text-xs text-slate-400">
-        Oldest to newest · Gray 0 · Teal 1–2 · Mint 3+ activities. This browser
-        only. Counts successful playground runs and the first answer per
-        challenge each day.
+        Oldest to newest · Gray 0 · Teal 1–2 · Mint 3+ activities.{' '}
+        {!user
+          ? 'This browser only.'
+          : synced
+            ? 'Account synced.'
+            : synced === null
+              ? 'Sync unavailable. Showing this browser.'
+              : 'Syncing…'}{' '}
+        Counts successful playground runs and the first answer per challenge
+        each day.
       </p>
       {topics.map((t) => (
         <Link

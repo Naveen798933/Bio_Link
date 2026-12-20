@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useState, useRef } from 'react';
 import { useLowPerformanceMode } from '../../hooks/useLowPerformanceMode';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useTabVisibility } from '../../hooks/useTabVisibility';
@@ -50,7 +50,25 @@ export function AnimatedBackground() {
     };
   }, [reducedMotion, isLowPerf]);
 
-  const shouldRender3D = !reducedMotion && !isLowPerf && canUseWebGL;
+  const [ready,setReady] = useState(false);
+  const eligible = !reducedMotion && !isLowPerf && canUseWebGL;
+  useEffect(() => {
+    if (!eligible || ready || !isTabVisible) return;
+    let idle: number | undefined;
+    let timer: number | undefined;
+    const start = () => {
+      if (window.requestIdleCallback) idle = window.requestIdleCallback(() => setReady(true), { timeout: 3500 });
+      else timer = window.setTimeout(() => setReady(true), 1500);
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+    return () => {
+      window.removeEventListener('load', start);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      window.clearTimeout(timer);
+    };
+  }, [eligible, ready, isTabVisible]);
+  const shouldRender3D = eligible && ready;
 
   return (
     <div

@@ -1,3 +1,6 @@
+import {watchPractice} from "../../utils/practice";
+import {useAuthStore} from "../../stores/useAuthStore";
+import {useEffect} from "react";
 import type { ReactNode } from 'react';
 import { AnimatedBackground } from '../three/AnimatedBackground';
 import { ScrollProgressBar } from '../common/ScrollProgressBar';
@@ -7,6 +10,8 @@ import { FloatingSocialDock } from './FloatingSocialDock';
 import { SocialEngagementManager } from '../popups/SocialEngagementManager';
 
 export function AppLayout({ children }: { children: ReactNode }) {
+  const user=useAuthStore(s=>s.user?.id);
+  useEffect(()=>user ? watchPractice(user) : undefined,[user]);
   return (
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <AnimatedBackground />

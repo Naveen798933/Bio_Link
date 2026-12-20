@@ -109,8 +109,8 @@ export function LessonLab({ day, code }: { day: number; code: string }) {
         </div>
       )}
       <p className="text-xs text-slate-400">
-        Practice only · Your first answer each day counts in this browser.
-        Official scores stay unchanged.
+        Practice only · Signed in? Your first synced answer counts each day.
+        Guest progress stays in this browser. Official scores stay unchanged.
       </p>
       <button
         className="rounded-full pm-btn-yellow px-5 py-3 text-sm font-bold"

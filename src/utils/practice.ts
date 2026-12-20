@@ -207,4 +207,33 @@ export function record(
   if (answer) entry.answers[answer.id] ??= answer.correct;
   else entry.runs++;
   safeSetLocalStorage(key(user), data);
+  if (user) window.dispatchEvent(new Event('pm-practice'));
+}
+
+export function watchPractice(
+  user: string,
+  update?: (data: Activity | null) => void,
+) {
+  let current = 0;
+  const refresh = () => {
+    const ticket = ++current;
+    void import('../services/practiceSync')
+      .then((m) => m.syncPractice(user))
+      .then((data) => {
+        if (current === ticket) update?.(data);
+      })
+      .catch(() => {
+        if (current === ticket) update?.(null);
+      });
+  };
+  refresh();
+  window.addEventListener('online', refresh);
+  window.addEventListener('focus', refresh);
+  window.addEventListener('pm-practice', refresh);
+  return () => {
+    current++;
+    window.removeEventListener('online', refresh);
+    window.removeEventListener('focus', refresh);
+    window.removeEventListener('pm-practice', refresh);
+  };
 }

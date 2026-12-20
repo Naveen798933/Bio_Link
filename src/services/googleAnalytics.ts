@@ -9,8 +9,10 @@ export function choice() {
 export function publicPath(path: string) {
   return host() && /^\/(?:notes(?:\/day\/\d{1,3})?|quizzes(?:\/(?:day\/\d{1,3}|mixed|daily|mock|grand-test))?|careers(?:\/(?:job|company)\/[\w-]+)?|about)?$/.test(path);
 }
-function tag(..._args: unknown[]) {
+function tag(...args: unknown[]): void;
+function tag() {
   const w = window as Window & {dataLayer?: unknown[]};
+  // eslint-disable-next-line prefer-rest-params -- Google tag expects an Arguments object.
   (w.dataLayer ??= []).push(arguments);
 }
 export function saveChoice(value: 'on' | 'off') {
