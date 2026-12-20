@@ -675,6 +675,12 @@ export function QuizzesPage() {
         </div>
       </section>
 
+      <section className="space-y-3 rounded-3xl border border-teal-300/20 bg-[#101C30] p-5">
+        <h2 className="font-display text-lg font-bold text-white">Find the Bug &amp; Predict the Output</h2>
+        <p className="text-sm text-slate-300">Pick a day for two quick practice challenges. No official score changes.</p>
+        <div className="flex flex-wrap gap-2">{publishedDays.filter(n=>n.day>=3 && n.day<=11).map(n=>
+          <Link key={n.day} to={'/notes/day/'+n.day+'#practice'} className="rounded-xl bg-teal-400/10 px-3 py-2 text-sm text-teal-200">Day {n.day}</Link>)}</div>
+      </section>
       {/* Browser Python Playground Toggle */}
       <section id="playground" className="scroll-mt-24 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-white/10 bg-[#101C30]/75 p-5">

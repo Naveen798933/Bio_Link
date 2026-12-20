@@ -1,3 +1,4 @@
+import { InstallApp } from '../components/practice/InstallApp';
 import { notesWithPdfs } from '../services/contentService';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -82,6 +83,7 @@ export function NotesPage() {
 
   return (
     <div className="space-y-6">
+      <InstallApp />
       {/* Header Banner */}
       <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0A1128]/75 p-5 sm:p-8 backdrop-blur-xl">
         <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#38BDF8]/15 blur-3xl" />

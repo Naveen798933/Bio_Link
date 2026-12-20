@@ -1,3 +1,4 @@
+import { LessonLab } from '../components/practice/LessonLab';
 import { notesWithPdfs } from '../services/contentService';
 import { useEffect, useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -439,6 +440,9 @@ export function NoteDetailPage() {
         </Link>
       )}
 
+      {note.day >= 3 && note.day <= 11 && note.codeSnippet?.code && (
+        <LessonLab key={note.day} day={note.day} code={note.codeSnippet.code} />
+      )}
       {/* Notes Preview & Key Takeaways */}
       <section className="grid gap-5 md:grid-cols-2">
         <div className="rounded-3xl border border-white/10 bg-[#0A1128]/75 p-5 sm:p-6 backdrop-blur-xl">

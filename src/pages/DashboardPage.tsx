@@ -1,3 +1,4 @@
+import { PracticeStats } from '../components/practice/PracticeStats';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -371,6 +372,7 @@ export function DashboardPage() {
       </section>
 
       {/* 100-Day Official Course Progress & Roadmap */}
+      <PracticeStats user={user?.id} />
       <CourseRoadmapPanel />
 
       {/* Continue Learning & Smart Revision */}

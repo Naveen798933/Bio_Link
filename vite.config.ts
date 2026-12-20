@@ -1,3 +1,4 @@
+import {lessonPages} from './lessonPages';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -11,7 +12,7 @@ for (const file of ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), lessonPages()],
   build: {
     chunkSizeWarningLimit: 600,
     modulePreload: {

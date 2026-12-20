@@ -9,6 +9,10 @@
       "destination": "/api/sitemap"
     },
     {
+      "source": "/notes/day/:day(1[01]|[1-9])",
+      "destination": "/lessons/:day.html"
+    },
+    {
       "source": "/notes/day/:dayNumber",
       "destination": "/index.html"
     },

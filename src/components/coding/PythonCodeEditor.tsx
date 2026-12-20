@@ -1,3 +1,5 @@
+import { record } from '../../utils/practice';
+import { useAuthStore } from '../../stores/useAuthStore';
 import { PythonTutor } from './PythonTutor';
 import { TracePanel, pill, type Replay } from './TracePanel';
 import { PlaygroundTools } from './PlaygroundTools';
@@ -192,6 +194,7 @@ export function PythonCodeEditor({
               });
             }
           }
+          if (playground && data.ok) record(useAuthStore.getState().user?.id);
           setStdout(data.stdout);
           setStderr(data.ok ? data.stderr : pythonError(data.stderr));
           setStatusLabel(
