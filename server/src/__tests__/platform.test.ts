@@ -6,8 +6,8 @@ import { platformStore } from '../data/store.js';
 const app = createApp();
 
 describe('Python Mama API — Integration, Randomization, Gamification & Security', () => {
-  it('serves the nine beginner quizzes and rejects unpublished days', async () => {
-    for (let day = 1; day <= 9; day++) {
+  it('serves the eleven beginner quizzes and rejects unpublished days', async () => {
+    for (let day = 1; day <= 11; day++) {
       const res = await request(app).post('/api/quizzes/start').send({
         category: 'topic', dayNumber: day, mode: 'practice', guestSessionId: 'foundation-test'
       });
@@ -28,13 +28,13 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
       }
       expect(questions.filter((q: { questionType: string }) => q.questionType === 'write_program')).toHaveLength(day <= 2 ? 0 : 1);
     }
-    const later = await request(app).post('/api/quizzes/start').send({category:'topic', dayNumber:10});
+    const later = await request(app).post('/api/quizzes/start').send({category:'topic', dayNumber:12});
     expect(later.status).toBe(400);
   });
 
   it('counts the active lesson pool and keeps mixed and coding practice on curriculum', async () => {
     const catalog = await request(app).get('/api/quizzes');
-    expect(catalog.body.totalPublishedQuestions).toBe(126);
+    expect(catalog.body.totalPublishedQuestions).toBe(154);
     for (const category of ['mixed', 'coding', 'mock_full', 'beginner']) {
       const res = await request(app).post('/api/quizzes/start').send({category, mode:'practice'});
       expect(res.status).toBe(201);

@@ -432,6 +432,13 @@ export function NoteDetailPage() {
         </section>
       )}
 
+      {(note.day === 10 || note.day === 11) && note.codeSnippet?.code && isPublished && (
+        <Link className="inline-flex rounded-full pm-btn-blue px-5 py-3 text-sm font-bold text-white"
+          to={'/quizzes#python=' + encodeURIComponent(note.codeSnippet.code)}>
+          Try Day {paddedDay} in the Python Playground →
+        </Link>
+      )}
+
       {/* Notes Preview & Key Takeaways */}
       <section className="grid gap-5 md:grid-cols-2">
         <div className="rounded-3xl border border-white/10 bg-[#0A1128]/75 p-5 sm:p-6 backdrop-blur-xl">

@@ -43,8 +43,9 @@ function topicFormats(day: number, fallback: string) {
   if (day === 2) return 'Python Installation & VS Code Setup • Theory only (10 MCQs)';
   if (day === 3) return 'Write Hello, World! with print() • 9 MCQs and 1 Python program';
   const tasks = ['Variables and reassignment', 'Text and numbers', 'Convert and add',
-    'Read and format input', 'Comments and indentation', 'Hours and minutes'];
-  if (day >= 4 && day <= 9) return tasks[day - 4] + ' • 9 MCQs and 1 Python program';
+    'Read and format input', 'Comments and indentation', 'Hours and minutes',
+    'Check a passing score', 'Combine marks and attendance'];
+  if (day >= 4 && day <= 11) return tasks[day - 4] + ' • 9 MCQs and 1 Python program';
   return fallback;
 }
 

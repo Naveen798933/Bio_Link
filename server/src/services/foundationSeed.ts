@@ -1,3 +1,4 @@
+import { operatorNotes, operatorQuestions } from '../data/questions/operators.js';
 import { lessonCases } from '../data/questions/lessonCases.js';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -12,6 +13,7 @@ function rowId(key: string) {
 export async function seedFoundation(db: SupabaseClient) {
   await seedLessons(db);
   await seedCases(db);
+  await seedOperators(db);
   const key = 'python_lesson_cases_tenglish_v1';
   const { data } = await db.from('site_settings').select('value').eq('key', key).maybeSingle().throwOnError();
   if (data?.value === true) return;
@@ -116,4 +118,24 @@ async function publishQuestions(db: SupabaseClient, questions: typeof foundation
     }))), batch).throwOnError();
   await db.from('questions').update({publication_status:'published'})
     .in('id',questions.map(q=>rowId(q.id))).eq('publication_status','draft').throwOnError();
+}
+
+async function seedOperators(db: SupabaseClient) {
+  const key = 'python_operators_10_11_v1';
+  const { data } = await db.from('site_settings').select('value').eq('key', key).maybeSingle().throwOnError();
+  if (data?.value === true) return;
+  const now = new Date().toISOString();
+  await db.from('learning_topics').upsert([
+    { course_slug: 'python', id: 'day-10', day_number: 10, title: 'Comparison Operators', slug: 'comparison-operators' },
+    { course_slug: 'python', id: 'day-11', day_number: 11, title: 'Logical Operators', slug: 'logical-operators' },
+  ], { onConflict: 'id', ignoreDuplicates: true }).throwOnError();
+  await publishQuestions(db, operatorQuestions);
+  for (const note of operatorNotes) {
+    await db.from('notes').upsert({
+      ...note, status: 'published', is_public: true, published_at: now, updated_at: now,
+    }, { onConflict: 'topic_id' }).throwOnError();
+  }
+  await db.from('learning_topics').update({is_published: true, updated_at: now})
+    .in('id', ['day-10','day-11']).throwOnError();
+  await db.from('site_settings').upsert({key, value: true, updated_at: now}, {onConflict:'key'}).throwOnError();
 }

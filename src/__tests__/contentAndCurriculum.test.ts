@@ -4,9 +4,9 @@ import { homepageSections } from '../data/navigation';
 import { getSafeExternalUrl } from '../utils/validation';
 
 describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
-  it('exposes strictly Day 01 through Day 09 publicly in exact order', () => {
+  it('exposes strictly Day 01 through Day 11 publicly in exact order', () => {
     const notes = getAllNotes();
-    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(notes.map((n) => n.title)).toEqual([
       'Introduction to Python',
       'Python Installation & VS Code Setup',
@@ -17,10 +17,12 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       'Input & Output',
       'Comments & Indentation',
       'Arithmetic Operators',
+      'Comparison Operators',
+      'Logical Operators',
     ]);
     expect(notes.every(n => n.status === 'published')).toBe(true);
-    expect(getNoteByDay(10)).toBeUndefined();
-    expect(notes.every((n) => n.pdfUrl === `/notes/PythonMama_Day0${n.day}.pdf`)).toBe(true);
+    expect(getNoteByDay(12)).toBeUndefined();
+    expect(notes.every((n) => n.pdfUrl === `/notes/PythonMama_Day${String(n.day).padStart(2, '0')}.pdf`)).toBe(true);
   });
 
   it('enables exactly 3 primary homepage cards: Notes, Quizzes, and Careers', () => {

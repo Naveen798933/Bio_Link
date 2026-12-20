@@ -265,30 +265,110 @@
     "day": 10,
     "title": "Comparison Operators",
     "description": "Compare values and build conditional logic using ==, !=, >, <, >=, and <=.",
-    "summary": "Comparison operators evaluate two operands and return a boolean (True or False), powering decision-making statements.",
-    "keyTakeaways": [],
+    "summary": "In score = 40, the single equal sign assigns a number to a name. In score == 40, the two equal signs compare values. A comparison of ordinary numbers returns a Boolean, either True or False.",
+    "keyTakeaways": [
+      "Use = to assign and == to compare.",
+      "Use >= or <= when equality is allowed.",
+      "Convert input to numbers before comparing scores."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day10.pdf",
     "videoUrl": null,
     "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
-    "tags": ["operators", "comparison", "boolean"]
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "operators",
+      "comparison",
+      "boolean"
+    ],
+    "codeSnippet": {
+      "title": "A score of 40 is enough to pass. Does 40 > 40 work?",
+      "code": "score = 40\nprint(score > 40)\nprint(score >= 40)\nprint(score == 40)",
+      "output": "False\nTrue\nTrue"
+    },
+    "youtubeShortUrl": "https://youtube.com/shorts/AX6GWgiLfww",
+    "studyNotes": "Store a value or ask a question?\nscore = 40 ante score ki 40 assign chestham. score == 40 ante score nijanga 40 aa ani adugutham. Answer True leda False. Check chesinappudu score maaradu.\n\nSix ways to compare\nRendu values okate ayithe == True, veru ayithe != True. Kanna ekkuva ante >, thakkuva ante <. Kanisam 40 ante 40 kuda count avvali kabatti >= vaadali.\n\nCheck the type before the value\ninput() tho vachina \"10\" text. \"10\" ni \"2\" tho compare chesthe modati characters chustundi. Numbers ga polchaalante mundu int() tho maarchandi.",
+    "interviewQa": [
+      {
+        "question": "Which check accepts exactly 18 and all higher ages?",
+        "answer": "age >= 18. The rule includes 18. Test 17, 18 and 19 to confirm False, True and True."
+      },
+      {
+        "question": "What does 1 <= 3 < 5 return?",
+        "answer": "True. Both comparisons pass. A chain checks adjacent values and evaluates the middle expression only once."
+      },
+      {
+        "question": "How does Python handle \"7\" > 3?",
+        "answer": "TypeError. Ordering a string and an integer directly is unsupported. Use int(\"7\") > 3 for numeric order."
+      },
+      {
+        "question": "Can a comparison change a variable?",
+        "answer": "A simple numeric comparison reads the values. In score = 40 followed by score == 50 the answer is False and score remains 40."
+      }
+    ],
+    "codingExamples": [
+      {
+        "title": "Compare a range",
+        "code": "score = 88\nprint(0 <= score <= 100)",
+        "output": "True"
+      }
+    ]
   },
   {
     "id": "day-11",
     "day": 11,
     "title": "Logical Operators",
     "description": "Combine multiple conditions cleanly using and, or, and not with short-circuit evaluation.",
-    "summary": "Logical operators combine boolean expressions so programs can check compound conditions accurately and efficiently.",
-    "keyTakeaways": [],
+    "summary": "A comparison answers one question. A logical operator lets you use that answer in another decision. With Boolean inputs, and gives True only when both sides are True. If either requirement fails, the combined rule fails.",
+    "keyTakeaways": [
+      "Use and when both checks must pass.",
+      "Use or when at least one check must pass.",
+      "Use not to reverse a truth value.",
+      "Short-circuiting can skip the second check."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day11.pdf",
     "videoUrl": null,
     "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
-    "tags": ["operators", "logic", "conditions"]
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "operators",
+      "logic",
+      "conditions"
+    ],
+    "codeSnippet": {
+      "title": "A student needs a pass mark and enough attendance. Is one enough?",
+      "code": "passed = 60 >= 40\nregular = 70 >= 75\nprint(passed and regular)\nprint(passed or regular)\nprint(not regular)",
+      "output": "False\nTrue\nTrue"
+    },
+    "studyNotes": "Combine conditions with and\nPass mark vachinda anedi oka check. Attendance saripoyinda anedi inko check. Rendu correct ayithene and result True. Okkati fail ayina result False.\n\nAllow alternatives or reverse a test\nOkkati correct ayina chaalu ante or vaadandi. Rendu correct ayina True ne. not valla result reverse avuthundi. blocked False ayithe not blocked True. Original value maaradu.\n\nStop as soon as the answer is known\nMundu left side chustundi. and lo modatidi False ayina, or lo modatidi True ayina next check avasaram ledu. n zero ayithe mundu check fail ayyi division skip avuthundi.",
+    "interviewQa": [
+      {
+        "question": "What happens in False and (5 / 0 > 1)?",
+        "answer": "It returns False. The left side already decides the result. Python skips the division entirely."
+      },
+      {
+        "question": "What does 0 or 7 return?",
+        "answer": "7. Zero is falsy. The or operator returns the second operand itself. Logical and and or can return values other than Booleans."
+      },
+      {
+        "question": "How is True or False and False grouped?",
+        "answer": "True or (False and False). The operator and binds more tightly than or. The first True then short-circuits the whole right side."
+      },
+      {
+        "question": "Does not always return a Boolean?",
+        "answer": "Yes. For example, not 0 gives True and not \"False\" gives False because that string contains characters."
+      }
+    ],
+    "codingExamples": [
+      {
+        "title": "Guard against division by zero",
+        "code": "n = 0\nprint(n != 0 and 10 / n > 2)",
+        "output": "False"
+      }
+    ]
   },
   {
     "id": "day-12",
