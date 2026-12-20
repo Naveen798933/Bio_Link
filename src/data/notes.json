@@ -287,7 +287,8 @@
       "code": "score = 40\nprint(score > 40)\nprint(score >= 40)\nprint(score == 40)",
       "output": "False\nTrue\nTrue"
     },
-    "youtubeShortUrl": "https://youtube.com/shorts/AX6GWgiLfww",
+    "youtubeShortUrl": "https://youtube.com/shorts/AX6GWgiLfww?si=UNI4xlMFl8xZhImg",
+    "instagramReelUrl": "https://www.instagram.com/reel/DhHRe_AIREy/?lqvp=MWxkN2o2ZzRlbWt1cQ==",
     "studyNotes": "Store a value or ask a question?\nscore = 40 ante score ki 40 assign chestham. score == 40 ante score nijanga 40 aa ani adugutham. Answer True leda False. Check chesinappudu score maaradu.\n\nSix ways to compare\nRendu values okate ayithe == True, veru ayithe != True. Kanna ekkuva ante >, thakkuva ante <. Kanisam 40 ante 40 kuda count avvali kabatti >= vaadali.\n\nCheck the type before the value\ninput() tho vachina \"10\" text. \"10\" ni \"2\" tho compare chesthe modati characters chustundi. Numbers ga polchaalante mundu int() tho maarchandi.",
     "interviewQa": [
       {
@@ -317,6 +318,8 @@
   },
   {
     "id": "day-11",
+    "youtubeShortUrl": "https://youtube.com/shorts/3RZ-HK9mPCA?si=YNsE-a1V_kAqLpA-",
+    "instagramReelUrl": "https://www.instagram.com/reel/DhKHDtCoIIs/?lqvp=bno5N3Jmajh3Mmxs",
     "day": 11,
     "title": "Logical Operators",
     "description": "Combine multiple conditions cleanly using and, or, and not with short-circuit evaluation.",

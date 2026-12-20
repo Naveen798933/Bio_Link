@@ -49,7 +49,8 @@ export const operatorNotes = [
     },
     "pdf_url": "/notes/PythonMama_Day10.pdf",
     "lesson_explanation": "In score = 40, the single equal sign assigns a number to a name. In score == 40, the two equal signs compare values. A comparison of ordinary numbers returns a Boolean, either True or False.\n\nUse == for equal and != for different. Use < for less than and > for greater than. Add = to include the boundary. At least 40 means >= 40. At most 40 means <= 40. Write the symbols together in this order.\n\ninput() returns text. The string \"10\" is different from the integer 10. Comparing two strings uses character order, so \"10\" < \"2\" is True because \"1\" comes before \"2\". Convert both to integers for a numeric comparison.",
-    "youtube_short_url": "https://youtube.com/shorts/AX6GWgiLfww",
+    "youtube_short_url": "https://youtube.com/shorts/AX6GWgiLfww?si=UNI4xlMFl8xZhImg",
+    "instagram_reel_url": "https://www.instagram.com/reel/DhHRe_AIREy/?lqvp=MWxkN2o2ZzRlbWt1cQ==",
     "interview_qa": [
       {
         "question": "Which check accepts exactly 18 and all higher ages?",
@@ -84,6 +85,8 @@ export const operatorNotes = [
   },
   {
     "topic_id": "day-11",
+    "youtube_short_url": "https://youtube.com/shorts/3RZ-HK9mPCA?si=YNsE-a1V_kAqLpA-",
+    "instagram_reel_url": "https://www.instagram.com/reel/DhKHDtCoIIs/?lqvp=bno5N3Jmajh3Mmxs",
     "description": "Combine multiple conditions cleanly using and, or, and not with short-circuit evaluation.",
     "summary": "A comparison answers one question. A logical operator lets you use that answer in another decision. With Boolean inputs, and gives True only when both sides are True. If either requirement fails, the combined rule fails.",
     "key_takeaways": [

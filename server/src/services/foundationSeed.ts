@@ -14,6 +14,7 @@ export async function seedFoundation(db: SupabaseClient) {
   await seedLessons(db);
   await seedCases(db);
   await seedOperators(db);
+  await seedOperatorLinks(db);
   const key = 'python_lesson_cases_tenglish_v1';
   const { data } = await db.from('site_settings').select('value').eq('key', key).maybeSingle().throwOnError();
   if (data?.value === true) return;
@@ -137,5 +138,17 @@ async function seedOperators(db: SupabaseClient) {
   }
   await db.from('learning_topics').update({is_published: true, updated_at: now})
     .in('id', ['day-10','day-11']).throwOnError();
+  await db.from('site_settings').upsert({key, value: true, updated_at: now}, {onConflict:'key'}).throwOnError();
+}
+
+async function seedOperatorLinks(db: SupabaseClient) {
+  const key = 'python_operator_links_10_11_v1';
+  const { data } = await db.from('site_settings').select('value').eq('key', key).maybeSingle().throwOnError();
+  if (data?.value === true) return;
+  const now = new Date().toISOString();
+  for (const {topic_id, youtube_short_url, instagram_reel_url} of operatorNotes) {
+    await db.from('notes').update({youtube_short_url, instagram_reel_url, updated_at: now})
+      .eq('topic_id', topic_id).select('topic_id').single().throwOnError();
+  }
   await db.from('site_settings').upsert({key, value: true, updated_at: now}, {onConflict:'key'}).throwOnError();
 }
