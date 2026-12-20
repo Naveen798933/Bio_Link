@@ -28,6 +28,34 @@ self.addEventListener('activate', (event) =>
 self.addEventListener('fetch', (event) => {
   const r = event.request;
   const url = new URL(r.url);
+  // Cache pinned interpreter files on demand only. Never cache user code or input.
+  if (
+    url.origin === self.location.origin &&
+    r.method === 'GET' &&
+    !url.search &&
+    /^\/python-runtime\/0\.27\.2\/(pyodide\.mjs|pyodide\.asm\.(wasm|js)|python_stdlib\.zip|pyodide-lock\.json)$/.test(
+      url.pathname,
+    )
+  ) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open('pm-python-0.27.2').catch(() => null);
+        const hit = await cache?.match(r).catch(() => null);
+        if (hit) return hit;
+        const response = await fetch(r);
+        if (
+          cache &&
+          response.status === 200 &&
+          !response.redirected &&
+          !response.headers.get('content-type')?.includes('text/html')
+        ) {
+          event.waitUntil(cache.put(r, response.clone()).catch(() => {}));
+        }
+        return response;
+      })(),
+    );
+    return;
+  }
   if (
     r.mode !== 'navigate' ||
     r.method !== 'GET' ||

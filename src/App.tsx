@@ -1,5 +1,6 @@
+import {limitedNetwork} from './utils/navigation';
 import { AnalyticsChoice } from './components/AnalyticsChoice';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   BrowserRouter,
   Route,
@@ -148,15 +149,15 @@ function AppRouter() {
   }, [passwordRecoveryActive, pathname, navigate]);
 
   const [showIntro, setShowIntro] = useState<boolean>(() => {
-    if (!siteConfig.intro.enabled || reducedMotion) return false;
+    if (!siteConfig.intro.enabled || reducedMotion || limitedNetwork()) return false;
     if (pathname !== '/') return false;
     return !safeGetSessionStorage(siteConfig.intro.sessionStorageKey);
   });
 
-  const handleIntroComplete = () => {
+  const handleIntroComplete = useCallback(() => {
     safeSetSessionStorage(siteConfig.intro.sessionStorageKey, '1');
     setShowIntro(false);
-  };
+  }, []);
 
   if (
     liveSettings?.maintenanceMode &&

@@ -18,7 +18,7 @@ import {
   Trophy,
   Youtube,
 } from 'lucide-react';
-import { useLiveNoteDetail, useLiveNotes } from '../hooks/useLiveContent';
+import { useLiveNotes } from '../hooks/useLiveContent';
 import { useLearningProgress } from '../hooks/useLearningProgress';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { getSafeExternalUrl } from '../utils/validation';
@@ -30,11 +30,8 @@ import { HandwrittenNotesViewer } from '../components/notes/HandwrittenNotesView
 export function NoteDetailPage() {
   const { dayNumber } = useParams();
   const parsedDay = /^(?:0?[1-9]|[1-9]\d|100)$/.test(dayNumber ?? '') ? Number(dayNumber) : 0;
-  const { data: liveNote, isLoading: noteLoading } = useLiveNoteDetail(
-    Number.isInteger(parsedDay) ? parsedDay : 0
-  );
-  const { data: allNotes } = useLiveNotes();
-
+  const { data: allNotes, isLoading: noteLoading } = useLiveNotes();
+  const liveNote = allNotes?.find(n=>n.day===parsedDay && n.isPublic!==false && n.status==='published');
   const sortedNotes = useMemo(() => notesWithPdfs(allNotes ?? []), [allNotes]);
   const bundledNote = sortedNotes.find(n => n.day === parsedDay && n.pdfUrl);
   const note = liveNote ?? bundledNote ?? sortedNotes.find(

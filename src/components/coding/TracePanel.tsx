@@ -138,7 +138,7 @@ export function TracePanel({ trace, code }: { trace: Replay; code: string }) {
       <div className="flex items-start gap-2">
         <img
           alt=""
-          src="/logo/python-mama-logo.jpg"
+          src="/logo/brand-320.webp"
           className="h-8 w-8 rounded-full"
         />
         <p aria-live="polite" className="break-all leading-5">

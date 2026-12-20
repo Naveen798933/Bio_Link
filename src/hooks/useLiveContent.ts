@@ -1,3 +1,4 @@
+import {readList,saveList} from '../utils/publicList';
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -12,7 +13,7 @@ import {
   getCompanyBySlug,
   getJobsForCompany,
   getJobBySlug,
-  getNoteByDay,
+
   getVisibleJobs,
   socialLinksConfig,
 } from '../services/contentService';
@@ -58,12 +59,13 @@ export function useLiveNotes() {
   const hasApi = isBackendApiConfigured();
   return useQuery<NoteItem[]>({
     queryKey: ['cms', 'notes'],
+    placeholderData: () => readList<NoteItem>('notes'),
     queryFn: async () => {
       if (!hasApi) return getAllNotes();
       const res = await apiRequest<{ notes: NoteItem[] }>('/api/notes', {
         cache: 'no-store',
       });
-      return Array.isArray(res.notes) ? res.notes : [];
+      return saveList('notes',Array.isArray(res.notes) ? res.notes : []);
     },
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -71,45 +73,18 @@ export function useLiveNotes() {
   });
 }
 
-export function useLiveNoteDetail(day: number) {
-  const hasApi = isBackendApiConfigured();
-  return useQuery<NoteItem | null>({
-    queryKey: ['cms', 'notes', 'day', day],
-    enabled: Number.isInteger(day) && day >= 1 && day <= 100,
-    queryFn: async () => {
-      if (!hasApi) return getNoteByDay(day) ?? null;
-      try {
-        const res = await apiRequest<
-          Record<string, unknown> & { normalized?: NoteItem }
-        >(`/api/notes/${day}`, { cache: 'no-store' });
-        if (res.normalized) {
-          return res.normalized;
-        }
-        return null;
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 404) {
-          return null;
-        }
-        throw err;
-      }
-    },
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    initialData: hasApi ? undefined : (getNoteByDay(day) ?? null),
-  });
-}
-
 export function useLiveCompanies() {
   const hasApi = isBackendApiConfigured();
   return useQuery<CompanyItem[]>({
     queryKey: ['cms', 'companies'],
+    placeholderData: () => readList<CompanyItem>('companies'),
     queryFn: async () => {
       if (!hasApi) return getAllCompanies();
       const res = await apiRequest<{ companies: CompanyItem[] }>(
         '/api/companies',
         { cache: 'no-store' }
       );
-      return Array.isArray(res.companies) ? res.companies : [];
+      return saveList('companies',Array.isArray(res.companies) ? res.companies : []);
     },
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -148,13 +123,14 @@ export function useLiveOpportunities(includeClosed = true) {
   const hasApi = isBackendApiConfigured();
   return useQuery<JobItem[]>({
     queryKey: ['cms', 'opportunities', includeClosed ? 'with-closed' : 'open'],
+    placeholderData: () => readList<JobItem>('jobs')?.filter(j=>includeClosed||!isJobClosed(j)),
     queryFn: async () => {
       if (!hasApi) return getVisibleJobs(includeClosed);
       const res = await apiRequest<{ opportunities: JobItem[] }>(
         '/api/opportunities',
         { cache: 'no-store' }
       );
-      const all = Array.isArray(res.opportunities) ? res.opportunities : [];
+      const all = saveList('jobs',Array.isArray(res.opportunities) ? res.opportunities : []);
       if (includeClosed) return all;
       return all.filter((item) => !isJobClosed(item));
     },

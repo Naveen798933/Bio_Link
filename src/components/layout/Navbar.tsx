@@ -1,3 +1,4 @@
+import {warmRoute} from '../../utils/navigation';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { BookOpen, Briefcase, Home, Trophy, User } from 'lucide-react';
@@ -69,6 +70,8 @@ export function Navbar() {
                 <Link
                   key={item.id}
                   to={targetRoute}
+                onFocus={()=>warmRoute(targetRoute)}
+                onPointerEnter={()=>warmRoute(targetRoute)}
                   className={`relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                     active ? 'text-white' : 'text-slate-300 hover:text-white'
                   }`}
@@ -119,6 +122,8 @@ export function Navbar() {
               <Link
                 key={item.id}
                 to={targetRoute}
+                onFocus={()=>warmRoute(targetRoute)}
+                onPointerEnter={()=>warmRoute(targetRoute)}
                 className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${
                   active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}

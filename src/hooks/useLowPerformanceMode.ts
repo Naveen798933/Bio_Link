@@ -1,3 +1,4 @@
+import {limitedNetwork} from '../utils/navigation';
 import { useEffect, useState } from 'react';
 
 export function isWebGLAvailable(): boolean {
@@ -6,7 +7,7 @@ export function isWebGLAvailable(): boolean {
     const canvas = document.createElement('canvas');
     return Boolean(
       window.WebGLRenderingContext &&
-        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl'))
+        (canvas.getContext('webgl2'))
     );
   } catch {
     return false;
@@ -28,7 +29,7 @@ export function useLowPerformanceMode(): {
       navigator as Navigator & { connection?: { saveData?: boolean } }
     ).connection?.saveData;
     const isSmallMobile = window.innerWidth < 480;
-    const webgl = isWebGLAvailable();
+    const webgl = window.innerWidth >= 480 && !limitedNetwork() && isWebGLAvailable();
 
     const isLowPerf =
       Boolean(saveData) ||
@@ -45,7 +46,7 @@ export function useLowPerformanceMode(): {
   useEffect(() => {
     const handleResize = () => {
       const cores = navigator.hardwareConcurrency ?? 4;
-      const webgl = isWebGLAvailable();
+      const webgl = window.innerWidth >= 480 && !limitedNetwork() && isWebGLAvailable();
       setState((prev) => ({
         ...prev,
         canUseWebGL: webgl && cores > 2 && window.innerWidth >= 480,

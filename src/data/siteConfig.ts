@@ -7,7 +7,7 @@ export const siteConfig: SiteConfig = {
     'Learn Python in Telugu with Python Mama. Follow 100 Days of Python with free Tenglish notes, daily quizzes and a browser editor that shows each step.',
   websiteUrl: 'https://python-mama.vercel.app',
   logo: {
-    src: '/logo/python-mama-logo.jpg',
+    src: '/logo/brand-320.webp',
     alt: 'Python Mama Official Logo',
     fallbackInitials: 'PM',
   },
@@ -24,7 +24,7 @@ export const siteConfig: SiteConfig = {
   },
   intro: {
     enabled: true,
-    durationSeconds: 2.6,
+    durationSeconds: 1.4,
     sessionStorageKey: 'pm_intro_seen_v2',
   },
   engagement: {

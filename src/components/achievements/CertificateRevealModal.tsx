@@ -94,7 +94,7 @@ export function CertificateRevealModal({
 
         <div className="flex flex-col items-center">
           <img
-            src="/logo/python-mama-logo.jpg"
+            src="/logo/brand-320.webp"
             alt="Python Mama"
             className="h-14 w-14 rounded-full border-2 border-[#FFD343] object-cover"
           />

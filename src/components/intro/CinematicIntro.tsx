@@ -163,9 +163,15 @@ export function CinematicIntro({ onComplete }: CinematicIntroProps) {
           },
           '-=0.25'
         );
+      tl.duration(siteConfig.intro.durationSeconds);
     }, containerRef);
 
-    return () => ctx.revert();
+    // Bound the overlay even when animation frames stall on slower phones.
+    const timer = window.setTimeout(finishIntro, siteConfig.intro.durationSeconds * 1000 + 80);
+    return () => {
+      window.clearTimeout(timer);
+      ctx.revert();
+    };
   }, [finishIntro, reducedMotion]);
 
   if (reducedMotion) {
