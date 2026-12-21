@@ -77,7 +77,7 @@ export async function apiRequest<T>(
   const maxRetries = isIdempotent ? 2 : 0;
 
   // Public lists need no credentials or CORS preflight.
-  const publicList = method === 'GET' && ['/api/notes','/api/companies','/api/opportunities','/api/settings/public'].includes(path);
+  const publicList = method === 'GET' && ['/api/notes','/api/companies','/api/opportunities','/api/settings/public','/api/course/announcements'].includes(path);
   const token = publicList ? undefined : useAuthStore.getState().session?.access_token;
   const headers: Record<string, string> = {
     ...(!publicList ? { 'Content-Type': 'application/json' } : {}),

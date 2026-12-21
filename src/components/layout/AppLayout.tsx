@@ -7,12 +7,13 @@ import { ScrollProgressBar } from '../common/ScrollProgressBar';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
 import { FloatingSocialDock } from './FloatingSocialDock';
-import { SocialEngagementManager } from '../popups/SocialEngagementManager';
+import { SmartNotificationsProvider } from '../notifications/SmartNotifications';
 
-export function AppLayout({ children }: { children: ReactNode }) {
+export function AppLayout({ children, suppressNotifications = false }: { children: ReactNode; suppressNotifications?: boolean }) {
   const user=useAuthStore(s=>s.user?.id);
   useEffect(()=>user ? watchPractice(user) : undefined,[user]);
   return (
+    <SmartNotificationsProvider suppressPopups={suppressNotifications}>
     <div className="relative flex min-h-dvh flex-col overflow-x-clip">
       <AnimatedBackground />
       <ScrollProgressBar />
@@ -22,7 +23,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </main>
       <Footer />
       <FloatingSocialDock />
-      <SocialEngagementManager />
     </div>
+    </SmartNotificationsProvider>
   );
 }

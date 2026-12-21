@@ -321,6 +321,12 @@ export interface WebsiteCmsSettings {
   showCareersSection: boolean;
   showFeaturedOpportunities: boolean;
   showAnnouncementsBanner: boolean;
+  smartNotificationsEnabled: boolean;
+  welcomePopupEnabled: boolean;
+  jobAlertsEnabled: boolean;
+  announcementAlertsEnabled: boolean;
+  notificationAudience: 'all' | 'guests' | 'members';
+  notificationPopupDelaySeconds: number;
   maintenanceMode: boolean;
   maintenanceMessage: string;
   heroBadgeNotes: string;

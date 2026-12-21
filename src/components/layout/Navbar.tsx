@@ -8,6 +8,7 @@ import { BrandLogo } from '../common/BrandLogo';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useLivePublicSettings } from '../../hooks/useLiveContent';
 import { useAuthStore } from '../../stores/useAuthStore';
+import { NotificationBell } from '../notifications/SmartNotifications';
 
 const NAV_ICONS = {
   home: Home,
@@ -43,14 +44,14 @@ export function Navbar() {
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
             to="/"
-            className="flex items-center gap-2.5 rounded-full pr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+            className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
           >
             <BrandLogo size="sm" />
             <div className="leading-tight">
               <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white">
                 {brandName}
               </span>
-              <span className="block text-[10px] font-medium tracking-[0.16em] uppercase text-[#FFD343]">
+              <span className="block text-[9px] sm:text-[10px] font-medium tracking-[0.1em] sm:tracking-[0.16em] uppercase text-[#FFD343]">
                 {tagline}
               </span>
             </div>
@@ -58,7 +59,7 @@ export function Navbar() {
 
           {/* Desktop Capsule Navigation */}
           <nav
-            className="hidden md:flex items-center gap-1 rounded-full border border-white/10 bg-[#101C30]/85 p-1 shadow-lg"
+            className="hidden md:flex items-center gap-0.5 lg:gap-1 rounded-full border border-white/10 bg-[#101C30]/85 p-1 shadow-lg"
             aria-label="Primary navigation"
           >
             {visibleNavItems.map((item) => {
@@ -72,7 +73,7 @@ export function Navbar() {
                   to={targetRoute}
                 onFocus={()=>warmRoute(targetRoute)}
                 onPointerEnter={()=>warmRoute(targetRoute)}
-                  className={`relative flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  className={`relative flex items-center gap-2 rounded-full px-2.5 lg:px-4 py-1.5 text-sm font-medium transition-colors ${
                     active ? 'text-white' : 'text-slate-300 hover:text-white'
                   }`}
                 >
@@ -96,14 +97,18 @@ export function Navbar() {
             })}
           </nav>
 
+          <div className="flex shrink-0 items-center gap-2">
           {/* Mobile Quick Quiz CTA */}
           <Link
             to="/quizzes/daily"
-            className="md:hidden inline-flex items-center gap-1.5 rounded-full border border-[#A78BFA]/40 bg-[#A78BFA]/15 px-3 py-1.5 text-xs font-semibold text-[#A78BFA] transition active:scale-95"
+            className="md:hidden inline-flex items-center gap-1.5 rounded-full border border-[#A78BFA]/40 bg-[#A78BFA]/15 px-2 sm:px-3 py-1.5 text-xs font-semibold text-[#A78BFA] transition active:scale-95"
           >
             <Trophy className="h-3.5 w-3.5" />
-            Daily Quiz
+            <span className="hidden min-[380px]:inline">Daily Quiz</span>
+            <span className="min-[380px]:hidden">Quiz</span>
           </Link>
+          <NotificationBell />
+          </div>
         </div>
       </header>
 

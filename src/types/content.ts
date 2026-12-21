@@ -161,6 +161,9 @@ export interface JobItem {
   applyUrl: string | null;
   applicationPlatform?: string | null;
   sourceUrl: string | null;
+  publishedAt?: string | null;
+  scheduledPublishAt?: string | null;
+  createdAt?: string | null;
   postedDate: string | null;
   expiryDate: string | null;
   lastVerifiedAt: string | null;
@@ -189,6 +192,12 @@ export interface PublicSiteSettings {
   showCareersSection: boolean;
   showFeaturedOpportunities: boolean;
   showAnnouncementsBanner: boolean;
+  smartNotificationsEnabled: boolean;
+  welcomePopupEnabled: boolean;
+  jobAlertsEnabled: boolean;
+  announcementAlertsEnabled: boolean;
+  notificationAudience: 'all' | 'guests' | 'members';
+  notificationPopupDelaySeconds: number;
   maintenanceMode: boolean;
   maintenanceMessage: string;
   heroBadgeNotes: string;
@@ -208,6 +217,8 @@ export interface PublicAnnouncement {
   ctaLabel?: string | null;
   ctaUrl?: string | null;
   isActive: boolean;
+  status?: string;
+  createdAt?: string | null;
   startsAt?: string | null;
   endsAt?: string | null;
 }

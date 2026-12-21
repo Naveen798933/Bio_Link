@@ -323,7 +323,7 @@ export function AnnouncementsManagerSection({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block text-xs text-slate-300">
-                  Placement
+                  Banner / pop-up placement
                   <select
                     value={placement}
                     onChange={(e) =>

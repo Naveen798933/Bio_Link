@@ -17,6 +17,12 @@ const DEFAULT_WEBSITE_CMS = {
   showCareersSection: true,
   showFeaturedOpportunities: true,
   showAnnouncementsBanner: true,
+  smartNotificationsEnabled: true,
+  welcomePopupEnabled: true,
+  jobAlertsEnabled: true,
+  announcementAlertsEnabled: true,
+  notificationAudience: 'all',
+  notificationPopupDelaySeconds: 18,
   maintenanceMode: false,
   maintenanceMessage:
     'We are upgrading Python Mama. Please check back in a few minutes.',

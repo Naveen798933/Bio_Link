@@ -105,7 +105,7 @@ export function OverviewDashboardSection({
       </div>
 
       <a href="https://python-mama.vercel.app/admin/analytics" target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-sky-400/30 bg-sky-400/10 p-4 font-bold text-sky-300">
-        Site analytics · Lessons, PDF clicks, quiz results and applications ↗
+        Site analytics · Lessons, quiz results, applications &amp; notification engagement ↗
       </a>
       {/* KPI Grid */}
       {loading && !overview ? (

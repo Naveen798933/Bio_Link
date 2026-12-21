@@ -59,8 +59,8 @@ adminRouter.get('/engagement', async (req, res, next) => {
     if (!db) throw new HttpError(503, 'Analytics storage unavailable');
     const days = [7,14,30].includes(Number(req.query.days)) ? Number(req.query.days) : 14;
     const since = new Date(Date.now()-days*86400000).toISOString();
-    const names = ['public_page_view','note_detail_visit','pdf_download_click','apply_now_click','job_detail_visit'];
-    const totals = {views:0, lessons:0, opens:0, downloads:0, applications:0, jobs:0};
+    const names = ['public_page_view','note_detail_visit','pdf_download_click','apply_now_click','job_detail_visit','notification_view','notification_click','notification_dismiss'];
+    const totals = {views:0, lessons:0, opens:0, downloads:0, applications:0, jobs:0, notificationViews:0, notificationClicks:0, notificationDismissals:0};
     const popular = new Map<number,number>();
     const quiz = await db.from('quiz_results').select('id',{head:true,count:'exact'}).gte('created_at',since);
     if (quiz.error) throw quiz.error;
@@ -87,6 +87,9 @@ adminRouter.get('/engagement', async (req, res, next) => {
             break;
           case 'apply_now_click': if (!meta.demoFallback) totals.applications++; break;
           case 'job_detail_visit': totals.jobs++; break;
+          case 'notification_view': totals.notificationViews++; break;
+          case 'notification_click': totals.notificationClicks++; break;
+          case 'notification_dismiss': totals.notificationDismissals++; break;
         }
       }
       offset += data?.length ?? 0;

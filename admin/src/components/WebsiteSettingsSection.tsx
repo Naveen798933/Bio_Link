@@ -23,6 +23,12 @@ const FALLBACK_CMS: WebsiteCmsSettings = {
   showCareersSection: true,
   showFeaturedOpportunities: true,
   showAnnouncementsBanner: true,
+  smartNotificationsEnabled: true,
+  welcomePopupEnabled: true,
+  jobAlertsEnabled: true,
+  announcementAlertsEnabled: true,
+  notificationAudience: 'all',
+  notificationPopupDelaySeconds: 18,
   maintenanceMode: false,
   maintenanceMessage:
     'We are upgrading Python Mama. Please check back in a few minutes.',
@@ -333,6 +339,37 @@ export function WebsiteSettingsSection({
             />
           </label>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-sky-400/25 bg-[#101C30]/85 p-4 space-y-3">
+        <div>
+          <h3 className="text-sm font-bold text-sky-300">Smart notifications</h3>
+          <p className="mt-1 text-xs text-slate-400">New published jobs appear automatically for up to seven days. Use Announcements to schedule custom messages with a CTA and end date.</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            { key: 'smartNotificationsEnabled', label: 'Enable notification center & pop-ups' },
+            { key: 'welcomePopupEnabled', label: 'Welcome / registration suggestion (guests)' },
+            { key: 'jobAlertsEnabled', label: 'Automatic new job & internship alerts' },
+            { key: 'announcementAlertsEnabled', label: 'Custom announcement notifications' },
+          ] as const).map(toggle => (
+            <label key={toggle.key} className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#080F20] px-3 text-xs font-semibold text-white">
+              <input type="checkbox" checked={cms[toggle.key]} onChange={e => setCms(p => ({ ...p, [toggle.key]: e.target.checked }))} className="h-5 w-5 accent-sky-400" />
+              {toggle.label}
+            </label>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-xs text-slate-300">Job and announcement audience
+            <select value={cms.notificationAudience} onChange={e => setCms(p => ({ ...p, notificationAudience: e.target.value as WebsiteCmsSettings['notificationAudience'] }))} className="mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080F20] px-3 text-xs text-white">
+              <option value="all">All visitors</option><option value="guests">Guests only</option><option value="members">Signed-in members only</option>
+            </select>
+          </label>
+          <label className="block text-xs text-slate-300">Initial pop-up delay (seconds)
+            <input type="number" min={15} max={60} required value={cms.notificationPopupDelaySeconds} onChange={e => setCms(p => ({ ...p, notificationPopupDelaySeconds: Number(e.target.value) }))} className="mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#080F20] px-3 text-xs text-white"/>
+          </label>
+        </div>
+        <p className="text-xs text-slate-400">Welcome suggestions are snoozed for seven days. Maximum two unsolicited pop-ups per tab session, spaced at least 90 seconds apart. Visitors can opt out on their device. See Site Analytics for views, clicks and dismissals.</p>
       </section>
 
       {/* Feature Toggles & Maintenance Mode */}
