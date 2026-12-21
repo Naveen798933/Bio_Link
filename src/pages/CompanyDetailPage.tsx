@@ -17,7 +17,7 @@ export function CompanyDetailPage() {
   const { data: company, isLoading: companyLoading } =
     useLiveCompanyDetail(companySlug);
   const { data: allOpportunities = [], isLoading: jobsLoading } =
-    useLiveOpportunities(true);
+    useLiveOpportunities(false);
 
   const allCompanyJobs = company
     ? allOpportunities.filter((j) => j.companyId === company.id)
@@ -70,9 +70,7 @@ export function CompanyDetailPage() {
   const websiteUrl = getSafeExternalUrl(company.website);
   const careersUrl = getSafeExternalUrl(company.careersUrl);
   const displayedRoles = activeTab === 'job' ? jobsList : internshipsList;
-  const hasDemoOnly =
-    company.isIllustrative ||
-    allCompanyJobs.every((j) => j.status === 'demo_preview');
+  const hasNoOpenRoles = !jobsLoading && allCompanyJobs.length === 0;
 
   return (
     <div className="space-y-6">
@@ -140,14 +138,11 @@ export function CompanyDetailPage() {
           </div>
         </div>
 
-        {hasDemoOnly && (
+        {hasNoOpenRoles && (
           <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-[#FFD43B]/25 bg-[#FFD43B]/10 px-4 py-3 text-xs text-amber-100">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#FFD43B]" />
             <p>
-              Demonstration profile only. Roles shown below illustrate how{' '}
-              {company.name} opportunities are organized. Always check{' '}
-              {company.name}&apos;s official careers page for verified live
-              openings.
+              No active vacancies are currently listed for {company.name} on Python Mama. Check the official careers page for current openings.
             </p>
           </div>
         )}

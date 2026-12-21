@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAllNotes, getNoteByDay } from '../services/contentService';
+import { getAllNotes, getNoteByDay, getVisibleJobs, getJobBySlug, isOpenOpportunity } from '../services/contentService';
 import { homepageSections } from '../data/navigation';
 import { getSafeExternalUrl } from '../utils/validation';
 
@@ -33,6 +33,17 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       'Python Quizzes',
       'Jobs & Internships',
     ]);
+  });
+
+  it('excludes demo and closed vacancies from discovery while retaining old detail links', () => {
+    const demo = getJobBySlug('amazon-software-development-engineer-demo')!;
+    expect(demo.status).toBe('demo_preview');
+    expect(isOpenOpportunity(demo)).toBe(false);
+    expect(isOpenOpportunity({ ...demo, status: 'active', expiryDate: '2999-01-01' })).toBe(true);
+    expect(isOpenOpportunity({ ...demo, status: 'active', expiryDate: '2000-01-01' })).toBe(false);
+    expect(isOpenOpportunity({ ...demo, status: 'closed', expiryDate: null })).toBe(false);
+    expect(getVisibleJobs(false).every(isOpenOpportunity)).toBe(true);
+    expect(getVisibleJobs(true)).toContain(demo);
   });
 
   it('validates external URLs and blocks unsafe protocols', () => {

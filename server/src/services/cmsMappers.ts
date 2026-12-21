@@ -135,10 +135,11 @@ export function mapOpportunityRowToApi(row: Record<string, unknown>) {
     department: (row.department ?? null) as string | null,
     location: String(row.location ?? locationsArr[0] ?? 'Remote'),
     locations: locationsArr.length > 0 ? locationsArr : row.location ? [String(row.location)] : [],
-    workMode: String(row.work_mode ?? row.workMode ?? 'Hybrid') as
+    workMode: String(row.work_mode ?? row.workMode ?? 'Not Disclosed') as
       | 'Remote'
       | 'Hybrid'
-      | 'On-site',
+      | 'On-site'
+      | 'Not Disclosed',
     experience: String(row.experience ?? '0-2 years'),
     isFresherEligible: Boolean(
       row.is_fresher_eligible ?? row.isFresherEligible ?? false

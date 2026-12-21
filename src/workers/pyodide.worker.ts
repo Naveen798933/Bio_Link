@@ -101,12 +101,17 @@ self.onmessage = async ({
   code: string;
   stdin: string;
   visual?: boolean;
+  warmup?: boolean;
 }>) => {
   const { id, code, stdin } = data;
   let ready = false;
   try {
     const py = await (runtime ??= loadEngine());
     ready = true;
+    if (data.warmup) {
+      self.postMessage({ id, phase: 'warmed' });
+      return;
+    }
     self.postMessage({ id, phase: 'running' });
     const start = performance.now();
     py.globals.set('_visual', data.visual ? 'yes' : 'no');

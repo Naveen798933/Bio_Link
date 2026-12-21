@@ -169,7 +169,7 @@ export const adminOpportunitySchema = z.object({
   eligibleBatches: z.array(z.string()).default([]),
   location: z.string().trim().min(1, 'Location is required').max(160),
   locations: z.array(z.string()).default([]),
-  workMode: z.enum(['Remote', 'Hybrid', 'On-site']).default('Hybrid'),
+  workMode: z.enum(['Remote', 'Hybrid', 'On-site', 'Not Disclosed']).default('Not Disclosed'),
   salary: z.string().max(120).optional().nullable(),
   stipend: z.string().max(120).optional().nullable(),
   selectionProcess: z.array(z.string()).default([]),

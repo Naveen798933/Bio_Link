@@ -15,8 +15,7 @@ export function CompanyCard({ company, jobs }: CompanyCardProps) {
     (j) => j.opportunityType === 'internship'
   ).length;
   const latestRole = jobs[0]?.role;
-  const hasDemoOnly =
-    company.isIllustrative || jobs.every((j) => j.status === 'demo_preview');
+  const hasDemoOnly = jobs.length > 0 && jobs.every((j) => j.status === 'demo_preview');
 
   return (
     <CylindricalCard

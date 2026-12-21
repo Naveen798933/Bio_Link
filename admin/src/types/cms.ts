@@ -99,7 +99,7 @@ export interface AdminOpportunity {
   department?: string | null;
   location: string;
   locations: string[];
-  workMode: 'Remote' | 'Hybrid' | 'On-site';
+  workMode: 'Remote' | 'Hybrid' | 'On-site' | 'Not Disclosed';
   experience: string;
   isFresherEligible: boolean;
   employmentType: string;

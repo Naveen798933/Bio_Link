@@ -104,7 +104,7 @@ export function JobDetailPage() {
   const saved = isJobSaved(job.id);
   const closed = isJobClosed(job);
   const isDemo = job.status === 'demo_preview';
-  const safeApplyUrl = getSafeExternalUrl(job.applyUrl);
+  const safeApplyUrl = isDemo ? null : getSafeExternalUrl(job.applyUrl);
   const safeSourceUrl = getSafeExternalUrl(job.sourceUrl || company?.careersUrl);
 
   const handleCopyLink = async () => {
@@ -338,7 +338,7 @@ export function JobDetailPage() {
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Briefcase className="h-4 w-4 text-[#FFD43B]" />
-                  {job.employmentType} ({job.workMode})
+                  {job.employmentType}{job.workMode === 'Not Disclosed' ? '' : ` (${job.workMode})`}
                 </span>
               </div>
             </div>

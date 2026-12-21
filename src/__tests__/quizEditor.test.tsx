@@ -67,3 +67,35 @@ it('runs the latest edited program and starts the execution timeout only after l
     vi.useRealTimers();
   }
 });
+
+it('warms the opened playground once and reuses its worker for execution', () => {
+  vi.useFakeTimers();
+  try {
+    const send = vi.fn();
+    const terminate = vi.fn();
+    let created = 0;
+    vi.stubGlobal('Worker', class {
+      terminate = terminate;
+      onmessage!: (event: unknown) => void;
+      constructor() { created++; }
+      postMessage(data: { id: string; warmup?: boolean; code: string }) {
+        send(data);
+        this.onmessage({ data: data.warmup
+          ? { id: data.id, phase: 'warmed' }
+          : { id: data.id, ok: true, stdout: '42', stderr: '', executionTimeMs: 1 }
+        });
+      }
+    });
+    const view = render(<PythonCodeEditor playground value="print(6 * 7)" />);
+    act(() => vi.advanceTimersByTime(751));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ warmup: true }));
+    fireEvent.click(view.getByText('Run Code'));
+    expect(created).toBe(1);
+    expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ code: 'print(6 * 7)' }));
+    expect(view.getByText('42')).toBeTruthy();
+    view.unmount();
+    expect(terminate).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

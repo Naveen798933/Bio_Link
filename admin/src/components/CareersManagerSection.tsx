@@ -49,7 +49,7 @@ interface OpportunityFormState {
   department: string;
   location: string;
   locationsText: string;
-  workMode: 'Remote' | 'Hybrid' | 'On-site';
+  workMode: 'Remote' | 'Hybrid' | 'On-site' | 'Not Disclosed';
   experience: string;
   isFresherEligible: boolean;
   employmentType: string;
@@ -127,7 +127,7 @@ function createEmptyOpportunity(
     department: '',
     location: 'Bengaluru / Remote',
     locationsText: 'Bengaluru, Remote',
-    workMode: 'Hybrid',
+    workMode: 'Not Disclosed',
     experience: type === 'internship' ? '0 years (Students / Freshers)' : '0–2 years',
     isFresherEligible: true,
     employmentType: type === 'internship' ? 'Internship' : 'Full-Time',
@@ -1159,6 +1159,7 @@ export function CareersManagerSection({
                       <option value="Remote">Remote</option>
                       <option value="Hybrid">Hybrid</option>
                       <option value="On-site">On-site</option>
+                      <option value="Not Disclosed">Not Disclosed</option>
                     </select>
                   </label>
 

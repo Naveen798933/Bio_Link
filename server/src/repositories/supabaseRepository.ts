@@ -544,7 +544,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
       department: (opportunity.department ?? null) as string | null,
       location: primaryLocation,
       locations: locationsArr.length > 0 ? locationsArr : [primaryLocation],
-      work_mode: String(opportunity.work_mode ?? opportunity.workMode ?? 'Hybrid'),
+      work_mode: String(opportunity.work_mode ?? opportunity.workMode ?? 'Not Disclosed'),
       experience: String(opportunity.experience ?? '0-2 years'),
       is_fresher_eligible: Boolean(
         opportunity.is_fresher_eligible ?? opportunity.isFresherEligible ?? false
