@@ -16,6 +16,7 @@ import {
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { Play, RotateCcw, Send, Terminal } from 'lucide-react';
+import { limitedNetwork } from '../../utils/navigation';
 import { isBackendApiConfigured } from '../../services/apiClient';
 
 const extensions = [python()];
@@ -86,12 +87,45 @@ export function PythonCodeEditor({
   const nextRun = useRef(0);
   const timerRef = useRef<number | undefined>(undefined);
   const workerRef = useRef<Worker | null>(null);
+  const workerReady = useRef(false);
+
+  // Opening the playground indicates intent to run code. Warm the same worker
+  // on a good connection while the student types, not on unrelated pages.
+  useEffect(() => {
+    if (!playground || limitedNetwork() || typeof Worker === 'undefined') return;
+    const timer = window.setTimeout(() => {
+      if (workerRef.current) return;
+      try {
+        const worker = new Worker(new URL('../../workers/pyodide.worker.ts', import.meta.url), { type: 'module' });
+        workerRef.current = worker;
+        const discard = () => {
+          if (workerRef.current !== worker) return;
+          worker.terminate();
+          workerRef.current = null;
+          workerReady.current = false;
+        };
+        worker.onmessage = ({ data }) => {
+          if (workerRef.current !== worker || data.id !== 'warmup') return;
+          if (data.phase === 'warmed') workerReady.current = true;
+          if (data.phase === 'failed') discard();
+        };
+        worker.onerror = worker.onmessageerror = discard;
+        worker.postMessage({ id: 'warmup', code: '', stdin: '', warmup: true });
+      } catch {
+        workerRef.current?.terminate();
+        workerRef.current = null;
+        workerReady.current = false;
+      }
+    }, 750);
+    return () => window.clearTimeout(timer);
+  }, [playground]);
 
   useEffect(() => {
     return () => {
       window.clearTimeout(timerRef.current);
       workerRef.current?.terminate();
       workerRef.current = null;
+      workerReady.current = false;
     };
   }, []);
 
@@ -119,6 +153,7 @@ export function PythonCodeEditor({
     window.clearTimeout(timerRef.current);
     workerRef.current?.terminate();
     workerRef.current = null;
+    workerReady.current = false;
     setRunning(false);
     setPractice(false);
     setStatusLabel(status);
@@ -140,7 +175,7 @@ export function PythonCodeEditor({
       }
       setRunning(true);
       setPractice(true);
-      setStatusLabel(workerRef.current ? 'Running…' : 'Loading Python…');
+      setStatusLabel(workerReady.current ? 'Running…' : 'Loading Python…');
       try {
         const worker = (workerRef.current ??= new Worker(
           new URL('../../workers/pyodide.worker.ts', import.meta.url),
@@ -159,6 +194,7 @@ export function PythonCodeEditor({
           if (workerRef.current !== worker || data.id !== id) return;
           window.clearTimeout(timerRef.current);
           if (data.phase === 'running') {
+            workerReady.current = true;
             setStatusLabel('Running…');
             timerRef.current = window.setTimeout(
               () =>

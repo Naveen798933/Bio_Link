@@ -79,9 +79,14 @@ export function isJobClosed(job: JobItem): boolean {
   return job.status === 'closed' || isExpiredDate(job.expiryDate);
 }
 
+/** Only published, non-expired vacancies belong in the active discovery feed. */
+export function isOpenOpportunity(job: JobItem): boolean {
+  return job.status === 'active' && !isJobClosed(job);
+}
+
 export function getVisibleJobs(includeClosed = false): JobItem[] {
   if (includeClosed) return jobsData;
-  return jobsData.filter((job) => !isJobClosed(job));
+  return jobsData.filter(isOpenOpportunity);
 }
 
 export function getJobBySlug(slug: string): JobItem | undefined {

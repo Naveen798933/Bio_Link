@@ -54,7 +54,7 @@ describe('Python Mama CMS Rebuild — Complete End-to-End Workflows', () => {
         role: 'Python Backend Trainee',
         opportunityType: 'job',
         location: 'Chennai',
-        workMode: 'On-site',
+        workMode: 'Not Disclosed',
         experience: '0-1 years',
         isFresherEligible: true,
         employmentType: 'Full-Time',
@@ -85,6 +85,7 @@ describe('Python Mama CMS Rebuild — Complete End-to-End Workflows', () => {
     );
     expect(publicDetail.status).toBe(200);
     expect(publicDetail.body.role).toBe('Python Backend Trainee');
+    expect(publicDetail.body.workMode).toBe('Not Disclosed');
 
     const publicList = await request(app).get('/api/opportunities');
     expect(publicList.status).toBe(200);

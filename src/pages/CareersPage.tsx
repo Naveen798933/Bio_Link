@@ -3,7 +3,6 @@ import {
   Briefcase,
   Building2,
   Filter,
-  Info,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -177,8 +176,6 @@ export function CareersPage() {
     reducedMotion,
   ]);
 
-  const hasDemoItems = filteredJobs.some((j) => j.status === 'demo_preview');
-
   return (
     <div className="space-y-6">
       {/* Header Banner */}
@@ -228,18 +225,7 @@ export function CareersPage() {
           </div>
         </div>
 
-        {/* Honest Illustrative Notice */}
-        {hasDemoItems && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#FFD43B]/25 bg-[#FFD43B]/10 px-4 py-3 text-xs text-amber-100">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#FFD43B]" />
-            <p>
-              Entries marked <strong>Demo Preview</strong> are illustrative
-              company/role samples and not active vacancies. Verify live openings
-              on each company&apos;s official careers portal or configure verified
-              opportunities in <code className="text-[#FFD43B]">src/data/jobs.json</code>.
-            </p>
-          </div>
-        )}
+        <p className="mt-4 text-xs text-slate-400">Only published, non-expired vacancies are listed here. Always confirm availability and details on the employer&apos;s official website.</p>
       </section>
 
       {/* Search & Category Controls */}
@@ -321,6 +307,7 @@ export function CareersPage() {
                 <option value="Remote">Remote</option>
                 <option value="Hybrid">Hybrid</option>
                 <option value="On-site">On-site</option>
+                <option value="Not Disclosed">Not Disclosed</option>
               </select>
             </div>
 

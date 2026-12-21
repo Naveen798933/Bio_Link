@@ -7,7 +7,7 @@ import {
   isBackendApiConfigured,
 } from '../services/apiClient';
 import {
-  isJobClosed,
+  isOpenOpportunity,
   getAllCompanies,
   getAllNotes,
   getCompanyBySlug,
@@ -132,7 +132,7 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     refetchInterval: options?.refreshMs ?? false,
     refetchIntervalInBackground: false,
     queryKey: ['cms', 'opportunities', includeClosed ? 'with-closed' : 'open'],
-    placeholderData: () => readList<JobItem>('jobs')?.filter(j=>includeClosed||!isJobClosed(j)),
+    placeholderData: () => readList<JobItem>('jobs')?.filter(j=>includeClosed||isOpenOpportunity(j)),
     queryFn: async () => {
       if (!hasApi) return getVisibleJobs(includeClosed);
       const res = await apiRequest<{ opportunities: JobItem[] }>(
@@ -141,7 +141,7 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
       );
       const all = saveList('jobs',Array.isArray(res.opportunities) ? res.opportunities : []);
       if (includeClosed) return all;
-      return all.filter((item) => !isJobClosed(item));
+      return all.filter(isOpenOpportunity);
     },
     staleTime: 30_000,
     refetchOnWindowFocus: true,

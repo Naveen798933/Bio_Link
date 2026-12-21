@@ -131,7 +131,7 @@ export interface CompanyItem {
 }
 
 export type OpportunityType = 'job' | 'internship';
-export type WorkMode = 'Remote' | 'Hybrid' | 'On-site';
+export type WorkMode = 'Remote' | 'Hybrid' | 'On-site' | 'Not Disclosed';
 export type JobStatus = 'active' | 'closed' | 'demo_preview';
 
 export interface JobItem {
