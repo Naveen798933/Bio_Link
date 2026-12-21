@@ -45,6 +45,12 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSiteSettings = {
   showCareersSection: true,
   showFeaturedOpportunities: true,
   showAnnouncementsBanner: true,
+  smartNotificationsEnabled: true,
+  welcomePopupEnabled: true,
+  jobAlertsEnabled: true,
+  announcementAlertsEnabled: true,
+  notificationAudience: 'all',
+  notificationPopupDelaySeconds: 18,
   maintenanceMode: false,
   maintenanceMessage:
     'We are upgrading Python Mama. Please check back in a few minutes.',
@@ -119,9 +125,12 @@ export function useLiveCompanyDetail(slug?: string) {
   });
 }
 
-export function useLiveOpportunities(includeClosed = true) {
+export function useLiveOpportunities(includeClosed = true, options?: { enabled?: boolean; refreshMs?: number }) {
   const hasApi = isBackendApiConfigured();
   return useQuery<JobItem[]>({
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refreshMs ?? false,
+    refetchIntervalInBackground: false,
     queryKey: ['cms', 'opportunities', includeClosed ? 'with-closed' : 'open'],
     placeholderData: () => readList<JobItem>('jobs')?.filter(j=>includeClosed||!isJobClosed(j)),
     queryFn: async () => {
@@ -166,9 +175,12 @@ export function useLiveOpportunityDetail(slug?: string) {
   });
 }
 
-export function useLivePublicSettings() {
+export function useLivePublicSettings(options?: { enabled?: boolean; refreshMs?: number }) {
   const hasApi = isBackendApiConfigured();
   return useQuery<PublicSiteSettings>({
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refreshMs ?? false,
+    refetchIntervalInBackground: false,
     queryKey: ['cms', 'settings', 'public'],
     queryFn: async () => {
       if (!hasApi) return DEFAULT_PUBLIC_SETTINGS;
@@ -188,9 +200,12 @@ export function useLivePublicSettings() {
   });
 }
 
-export function useLiveAnnouncements() {
+export function useLiveAnnouncements(options?: { enabled?: boolean; refreshMs?: number }) {
   const hasApi = isBackendApiConfigured();
   return useQuery<PublicAnnouncement[]>({
+    enabled: options?.enabled ?? true,
+    refetchInterval: options?.refreshMs ?? false,
+    refetchIntervalInBackground: false,
     queryKey: ['cms', 'announcements'],
     queryFn: async () => {
       if (!hasApi) return [];

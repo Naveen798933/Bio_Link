@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { apiRequest, ApiError } from '../services/apiClient';
 import { useAuthStore } from '../stores/useAuthStore';
 import { usePageMeta } from '../hooks/usePageMeta';
+import { NotificationAdminPanel } from '../components/admin/NotificationAdminPanel';
 
 interface Report {
   days:number; views:number; lessons:number; opens:number; downloads:number;
   applications:number; jobs:number; quizzes:number; partial:boolean;
+  notificationViews?:number; notificationClicks?:number; notificationDismissals?:number;
   popular:{day:number;views:number}[];
 }
 export default function AnalyticsPage() {
@@ -21,7 +23,9 @@ export default function AnalyticsPage() {
   const cards = data ? [
     ['Public page views',data.views],['Lesson views',data.lessons],['PDF opens',data.opens],
     ['PDF download clicks',data.downloads],['Quiz results',data.quizzes],
-    ['Job detail views',data.jobs],['Apply clicks',data.applications]
+    ['Job detail views',data.jobs],['Apply clicks',data.applications],
+    ['Popup views',data.notificationViews ?? 0],['Notification clicks',data.notificationClicks ?? 0],
+    ['Popup dismissals',data.notificationDismissals ?? 0]
   ] as const : [];
   return <section className="mx-auto max-w-4xl space-y-5 py-6 text-white">
     <p className="text-xs uppercase tracking-widest text-sky-300">Python Mama · Admin</p>
@@ -37,6 +41,7 @@ export default function AnalyticsPage() {
         {data.partial && <p>Showing the latest 20,000 events. Quiz results cover the full period.</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{cards.map(([name,count])=>
           <div key={name} className="rounded-2xl border border-white/10 bg-[#101C30] p-4"><p className="text-sm text-slate-300">{name}</p><strong className="text-3xl text-yellow-300">{count.toLocaleString('en-IN')}</strong></div>)}</div>
+        <NotificationAdminPanel />
         <h2 className="text-xl font-bold">Most viewed lessons</h2>
         {!data.popular.length && <p>No lesson views in this period.</p>}
         {data.popular.map(({day,views})=><div key={day} className="flex items-center gap-4">

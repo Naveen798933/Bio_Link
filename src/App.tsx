@@ -198,7 +198,7 @@ function AppRouter() {
       {/^\/(?:admin|login|register|reset-password|dashboard|saved|profile|challenge|quiz|certificate)(?:\/|$)/.test(pathname) && (
         <meta name="robots" content="noindex" />
       )}
-      <AppLayout>
+      <AppLayout suppressNotifications={showIntro || turnstileOpen || passwordRecoveryActive}>
         <Suspense fallback={<CapsuleSkeletonList count={4} />}>
           <PageTransition routeKey={pathname}>
             <Routes>

@@ -15,7 +15,10 @@ export type AnalyticsEventName =
   | 'apply_now_click'
   | 'instagram_click'
   | 'youtube_click'
-  | 'share_click';
+  | 'share_click'
+  | 'notification_view'
+  | 'notification_click'
+  | 'notification_dismiss';
 
 export function trackEvent(
   eventName: AnalyticsEventName,
