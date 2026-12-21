@@ -1,0 +1,72 @@
+name: Python Mama CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-mama-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+
+jobs:
+  frontend:
+    name: Student & admin checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.21.1'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            admin/package-lock.json
+      - name: Install student app
+        run: npm ci --no-audit --no-fund
+      - name: Install admin app
+        run: npm ci --prefix admin --no-audit --no-fund
+      - name: Test student and admin
+        run: npm exec -- vitest run
+      - name: Build student app
+        run: npm run build
+      - name: Build admin app
+        run: npm --prefix admin run build
+
+  backend:
+    name: API checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.21.1'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install API
+        run: npm ci --no-audit --no-fund
+      - name: Test API
+        run: npm test
+      - name: Build API
+        run: npm run build
