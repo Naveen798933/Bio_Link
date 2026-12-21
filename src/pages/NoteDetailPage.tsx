@@ -430,14 +430,14 @@ export function NoteDetailPage() {
         </section>
       )}
 
-      {(note.day === 10 || note.day === 11) && note.codeSnippet?.code && isPublished && (
+      {(note.day >= 10 && note.day <= 12) && note.codeSnippet?.code && isPublished && (
         <Link className="inline-flex rounded-full pm-btn-blue px-5 py-3 text-sm font-bold text-white"
           to={'/quizzes#python=' + encodeURIComponent(note.codeSnippet.code)}>
           Try Day {paddedDay} in the Python Playground →
         </Link>
       )}
 
-      {note.day >= 3 && note.day <= 11 && note.codeSnippet?.code && (
+      {note.day >= 3 && note.day <= 12 && note.codeSnippet?.code && (
         <LessonLab key={note.day} day={note.day} code={note.codeSnippet.code} />
       )}
       {/* Notes Preview & Key Takeaways */}

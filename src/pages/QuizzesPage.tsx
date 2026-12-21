@@ -44,8 +44,8 @@ function topicFormats(day: number, fallback: string) {
   if (day === 3) return 'Write Hello, World! with print() • 9 MCQs and 1 Python program';
   const tasks = ['Variables and reassignment', 'Text and numbers', 'Convert and add',
     'Read and format input', 'Comments and indentation', 'Hours and minutes',
-    'Check a passing score', 'Combine marks and attendance'];
-  if (day >= 4 && day <= 11) return tasks[day - 4] + ' • 9 MCQs and 1 Python program';
+    'Check a passing score', 'Combine marks and attendance', 'Update a running balance'];
+  if (day >= 4 && day <= 12) return tasks[day - 4] + ' • 9 MCQs and 1 Python program';
   return fallback;
 }
 
@@ -678,7 +678,7 @@ export function QuizzesPage() {
       <section className="space-y-3 rounded-3xl border border-teal-300/20 bg-[#101C30] p-5">
         <h2 className="font-display text-lg font-bold text-white">Find the Bug &amp; Predict the Output</h2>
         <p className="text-sm text-slate-300">Pick a day for two quick practice challenges. No official score changes.</p>
-        <div className="flex flex-wrap gap-2">{publishedDays.filter(n=>n.day>=3 && n.day<=11).map(n=>
+        <div className="flex flex-wrap gap-2">{publishedDays.filter(n=>n.day>=3 && n.day<=12).map(n=>
           <Link key={n.day} to={'/notes/day/'+n.day+'#practice'} className="rounded-xl bg-teal-400/10 px-3 py-2 text-sm text-teal-200">Day {n.day}</Link>)}</div>
       </section>
       {/* Browser Python Playground Toggle */}

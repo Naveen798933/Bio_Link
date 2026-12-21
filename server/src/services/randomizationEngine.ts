@@ -147,7 +147,7 @@ export async function selectRandomizedQuestions(
 
   // Reserve one exercise for each programming lesson, even on repeat attempts.
   const exercise = input.category === 'topic' && input.dayNumber &&
-    input.dayNumber >= 3 && input.dayNumber <= 11
+    input.dayNumber >= 3 && input.dayNumber <= 12
     ? eligible.find(q => q.questionType === 'write_program')
     : undefined;
   const recent = input.recentlySeenQuestionIds ?? new Set<string>();

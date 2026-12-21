@@ -377,16 +377,121 @@
     "id": "day-12",
     "day": 12,
     "title": "Assignment Operators",
-    "description": "Update variables concisely using compound assignments like +=, -=, *=, /=, and //=.",
-    "summary": "Compound assignment operators modify a variable in place with shorter, cleaner syntax.",
-    "keyTakeaways": [],
+    "description": "Assign and update Python variables using =, +=, -=, *=, /=, //=, %= and **= with beginner-friendly examples.",
+    "summary": "Assignment operators store or update values. The simple assignment operator (=) binds a name to a value: a = 10. It does not test equality. To compare two values, use ==.\n\nAugmented assignment combines an operation with assignment. For ordinary numbers, a += 5 is equivalent to a = a + 5; the previous value of a is read, five is added, and the result becomes the new value. Initialize a before using an augmented operator.\n\nStart with a = 10 for each example: += 5 gives 15, -= 3 gives 7, *= 2 gives 20, /= 2 gives 5.0, //= 3 gives 3, %= 3 gives 1, and **= 2 gives 100. Each example starts independently; do not carry values from one example into the next unless the program actually does that.\n\nTrue division (/) of two integers produces a float. Floor division (//) rounds down toward negative infinity: -10 // 3 is -4. Modulo (%) returns the remainder consistent with floor division. A zero divisor raises ZeroDivisionError for /, // and %.\n\nUpdates happen from top to bottom. If score = 10, score += 2, and score *= 3, the final value is 36. For numbers the augmented form and its expanded form give the same numeric result; with mutable objects such as lists, augmented assignment may modify the original object, so the two forms are not universally interchangeable. Python also supports advanced bitwise augmented assignments and matrix multiplication assignment for compatible types; these are outside today's arithmetic focus.",
+    "keyTakeaways": [
+      "Use = to assign a value; use == to compare values.",
+      "For numeric variables, a += 5 means a = a + 5.",
+      "Use +=, -=, *=, /=, //=, %= and **= to update an existing value.",
+      "Division /= returns a float for ordinary integers; //= rounds down toward negative infinity.",
+      "Initialize a variable before using augmented assignment; avoid dividing by zero.",
+      "Read updates in execution order: each statement uses the latest value."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day12.pdf",
     "videoUrl": null,
     "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
-    "tags": ["operators", "assignment", "shorthand"]
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "operators",
+      "assignment",
+      "shorthand"
+    ],
+    "codeSnippet": {
+      "title": "One shortcut, same numeric result",
+      "code": "a = 10\na = a + 5\nprint(a)\na = 10\na += 5\nprint(a)",
+      "output": "15\n15"
+    },
+    "youtubeShortUrl": "https://youtube.com/shorts/ok2ES8rJgzI?si=RrRyjZZh_YDlJoqG",
+    "instagramReelUrl": "https://www.instagram.com/reel/DhM21IWItUb/?avpt=MW5yZXJhNXNqd3Zhaw==",
+    "studyNotes": "Assign cheyadam vs compare cheyadam\na = 10 ante a ki ten assign chestham. a == 10 ante a value ten aa ani check chestham. Result True leda False. a value change avvadhu.\n\nShortcut logic\na += 5 ante a = a + 5. Mundu unna value teesukoni five add chesi malli a lo store chestham. Mundu a initialize cheyali.\n\nEight operators (prathi example a = 10 tho start)\n= : value assign chesthundi\n+= 5 : add chesi 15\n-= 3 : subtract chesi 7\n*= 2 : multiply chesi 20\n/= 2 : divide chesi 5.0 (float)\n//= 3 : floor divide chesi 3\n%= 3 : remainder 1\n**= 2 : power calculate chesi 100\n\nSequential updates\nscore = 10, score += 2, score *= 3 ante mundu 12, tarvatha 36. Prathi line latest value ni use chesthundi.\n\nCommon mistakes\na initialize cheyakunda a += 1 rasthe NameError ravachu. /=, //=, %= ki zero divisor ivvakudadhu. =+ anedi += kaadhu: a =+ 5 ante positive five assign chesthundi.",
+    "codingExamples": [
+      {
+        "title": "Simple assignment",
+        "code": "a = 10\nprint(a)",
+        "output": "10"
+      },
+      {
+        "title": "Addition assignment",
+        "code": "a = 10\na += 5\nprint(a)",
+        "output": "15"
+      },
+      {
+        "title": "Subtraction assignment",
+        "code": "a = 10\na -= 3\nprint(a)",
+        "output": "7"
+      },
+      {
+        "title": "Multiplication assignment",
+        "code": "a = 10\na *= 2\nprint(a)",
+        "output": "20"
+      },
+      {
+        "title": "Division assignment",
+        "code": "a = 10\na /= 2\nprint(a)",
+        "output": "5.0"
+      },
+      {
+        "title": "Floor division assignment",
+        "code": "a = 10\na //= 3\nprint(a)",
+        "output": "3"
+      },
+      {
+        "title": "Modulus assignment",
+        "code": "a = 10\na %= 3\nprint(a)",
+        "output": "1"
+      },
+      {
+        "title": "Exponentiation assignment",
+        "code": "a = 10\na **= 2\nprint(a)",
+        "output": "100"
+      },
+      {
+        "title": "Update a score step by step",
+        "code": "score = 10\nscore += 2\nscore *= 3\nprint(score)",
+        "output": "36"
+      },
+      {
+        "title": "Negative floor division",
+        "code": "a = -10\na //= 3\nprint(a)",
+        "output": "-4"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is the difference between = and ==?",
+        "answer": "= assigns a value to a name. == compares two values and returns a Boolean for ordinary numbers."
+      },
+      {
+        "question": "What is augmented assignment?",
+        "answer": "It combines an operation and assignment in one statement. For ordinary numbers, a += 5 has the same numeric result as a = a + 5."
+      },
+      {
+        "question": "What does a = 10; a /= 2 produce?",
+        "answer": "5.0. True division of ordinary integers returns a float."
+      },
+      {
+        "question": "How do //= and %= differ?",
+        "answer": "//= stores the floor quotient, while %= stores the remainder. Starting at 10 and using 3 gives 3 and 1 respectively."
+      },
+      {
+        "question": "What happens if you use a += 1 before defining a?",
+        "answer": "Python must read the old value of a. If there is no existing binding, a NameError (or UnboundLocalError in a function) is raised."
+      },
+      {
+        "question": "Is a =+ 5 the same as a += 5?",
+        "answer": "No. a =+ 5 assigns positive 5; a += 5 adds 5 to the existing value."
+      },
+      {
+        "question": "What happens with a = -10; a //= 3?",
+        "answer": "The result is -4 because floor division rounds down, toward negative infinity, rather than truncating toward zero."
+      },
+      {
+        "question": "Are x += y and x = x + y always interchangeable?",
+        "answer": "For ordinary numeric values they give the same result. For mutable objects such as lists, += can mutate the original object; + usually creates a new object."
+      }
+    ]
   },
   {
     "id": "day-13",
@@ -401,7 +506,11 @@
     "publishedDate": null,
     "status": "coming_soon",
     "isPublic": false,
-    "tags": ["operators", "membership", "identity"]
+    "tags": [
+      "operators",
+      "membership",
+      "identity"
+    ]
   },
   {
     "id": "day-14",
@@ -416,7 +525,11 @@
     "publishedDate": null,
     "status": "coming_soon",
     "isPublic": false,
-    "tags": ["strings", "text", "immutability"]
+    "tags": [
+      "strings",
+      "text",
+      "immutability"
+    ]
   },
   {
     "id": "day-15",
@@ -431,7 +544,11 @@
     "publishedDate": null,
     "status": "coming_soon",
     "isPublic": false,
-    "tags": ["strings", "indexing", "slicing"]
+    "tags": [
+      "strings",
+      "indexing",
+      "slicing"
+    ]
   },
   {
     "id": "day-16",
@@ -446,7 +563,11 @@
     "publishedDate": null,
     "status": "coming_soon",
     "isPublic": false,
-    "tags": ["strings", "methods", "parsing"]
+    "tags": [
+      "strings",
+      "methods",
+      "parsing"
+    ]
   },
   {
     "id": "day-17",
@@ -461,6 +582,10 @@
     "publishedDate": null,
     "status": "coming_soon",
     "isPublic": false,
-    "tags": ["strings", "f-strings", "formatting"]
+    "tags": [
+      "strings",
+      "f-strings",
+      "formatting"
+    ]
   }
 ]

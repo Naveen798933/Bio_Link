@@ -371,7 +371,7 @@ export function HomePage() {
           <h2 className="font-display text-lg font-bold text-white">100 Days of Python · Start here</h2>
           <p className="text-sm leading-6 text-slate-300">Python ki kothaa? Day 1 tho start cheyi. Setup ayipothe Day 3 lo nee first program rayi.</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            {[[1,'Introduction to Python'],[2,'Python & VS Code setup'],[3,'Hello World program'],[9,'Arithmetic operators'],[10,'Comparison operators'],[11,'Logical operators']].map(([day,label])=>(
+            {[[1,'Introduction to Python'],[2,'Python & VS Code setup'],[3,'Hello World program'],[9,'Arithmetic operators'],[10,'Comparison operators'],[11,'Logical operators'],[12,'Assignment operators']].map(([day,label])=>(
               <Link key={day} to={'/notes/day/'+day} className="rounded-xl bg-sky-300/5 p-3 text-sm text-sky-200 hover:bg-sky-300/15">
                 <span className="font-bold text-yellow-300">Day {day}</span> · {label}
               </Link>

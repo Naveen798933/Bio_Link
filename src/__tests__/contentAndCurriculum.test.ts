@@ -4,9 +4,9 @@ import { homepageSections } from '../data/navigation';
 import { getSafeExternalUrl } from '../utils/validation';
 
 describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
-  it('exposes strictly Day 01 through Day 11 publicly in exact order', () => {
+  it('exposes strictly Day 01 through Day 12 publicly in exact order', () => {
     const notes = getAllNotes();
-    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(notes.map((n) => n.title)).toEqual([
       'Introduction to Python',
       'Python Installation & VS Code Setup',
@@ -19,9 +19,10 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       'Arithmetic Operators',
       'Comparison Operators',
       'Logical Operators',
+      'Assignment Operators',
     ]);
     expect(notes.every(n => n.status === 'published')).toBe(true);
-    expect(getNoteByDay(12)).toBeUndefined();
+    expect(getNoteByDay(13)).toBeUndefined();
     expect(notes.every((n) => n.pdfUrl === `/notes/PythonMama_Day${String(n.day).padStart(2, '0')}.pdf`)).toBe(true);
   });
 

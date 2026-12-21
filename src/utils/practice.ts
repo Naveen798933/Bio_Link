@@ -165,6 +165,22 @@ export const drills: Record<number, { predict: Challenge; bug: Challenge }> = {
       'Rendu conditions True ayithene allow cheyyalante and vaadandi.',
     ),
   },
+  12: {
+    predict: task(
+      'x = 6\nx += 2\nx *= 3\nprint(x)',
+      ['18', '24', '12'],
+      1,
+      'Use the updated value after each line.',
+      '6 ki 2 add chesthe 8. Tarvatha 8 ni 3 tho multiply chesthe 24.',
+    ),
+    bug: task(
+      'total = 10\ntotal =+ 5\nprint(total)',
+      ['Use total += 5', 'Use total == 5', 'Use total -= 5'],
+      0,
+      'Increase the original total by five.',
+      '=+ positive 5 assign chesthundi. += old value ki 5 add chesthundi.',
+    ),
+  },
 };
 type Entry = { runs: number; answers: Record<string, boolean> };
 export type Activity = Record<string, Entry>;

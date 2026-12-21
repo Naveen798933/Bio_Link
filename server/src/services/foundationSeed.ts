@@ -1,4 +1,5 @@
 import { operatorNotes, operatorQuestions } from '../data/questions/operators.js';
+import { assignmentNote, assignmentQuestions } from '../data/questions/assignment.js';
 import { lessonCases } from '../data/questions/lessonCases.js';
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -15,6 +16,7 @@ export async function seedFoundation(db: SupabaseClient) {
   await seedCases(db);
   await seedOperators(db);
   await seedOperatorLinks(db);
+  await seedAssignment(db);
   const key = 'python_lesson_cases_tenglish_v1';
   const { data } = await db.from('site_settings').select('value').eq('key', key).maybeSingle().throwOnError();
   if (data?.value === true) return;
@@ -151,4 +153,21 @@ async function seedOperatorLinks(db: SupabaseClient) {
       .eq('topic_id', topic_id).select('topic_id').single().throwOnError();
   }
   await db.from('site_settings').upsert({key, value: true, updated_at: now}, {onConflict:'key'}).throwOnError();
+}
+
+async function seedAssignment(db: SupabaseClient) {
+  const key = 'python_assignment_12_v1';
+  const { data } = await db.from('site_settings').select('value').eq('key', key).maybeSingle().throwOnError();
+  if (data?.value === true) return;
+  const now = new Date().toISOString();
+  await db.from('learning_topics').upsert({
+    course_slug: 'python', id: 'day-12', day_number: 12, title: 'Assignment Operators', slug: 'assignment-operators',
+  }, { onConflict: 'id', ignoreDuplicates: true }).throwOnError();
+  await publishQuestions(db, assignmentQuestions);
+  await db.from('notes').upsert({
+    ...assignmentNote, status: 'published', is_public: true, published_at: now, updated_at: now,
+  }, { onConflict: 'topic_id' }).throwOnError();
+  await db.from('learning_topics').update({is_published: true, updated_at: now})
+    .eq('id', 'day-12').throwOnError();
+  await db.from('site_settings').upsert({key, value: true, updated_at: now}, {onConflict: 'key'}).throwOnError();
 }
