@@ -1597,9 +1597,9 @@ export class TestMemoryRepository implements PlatformRepository {
     );
     if (!activeOnly) return sorted;
     return sorted.filter((a) => {
-      if (a.status === 'archived') return false;
+      if (a.status !== 'published') return false;
       if (a.startsAt && Date.parse(a.startsAt) > nowMs) return false;
-      if (a.endsAt && Date.parse(a.endsAt) < nowMs) return false;
+      if (a.endsAt && Date.parse(a.endsAt) <= nowMs) return false;
       return a.isActive;
     });
   }

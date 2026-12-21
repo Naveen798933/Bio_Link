@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { getRepository } from '../repositories/index.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { serverEnv } from '../config/env.js';
@@ -156,20 +157,30 @@ contentRouter.get('/opportunities/:slug', async (req, res, next) => {
   }
 });
 
-contentRouter.post('/analytics', async (req, res) => {
-  const eventName = String(req.body?.eventName || 'unknown').slice(0, 80);
-  const metadata =
-    typeof req.body?.metadata === 'object' && req.body.metadata !== null
-      ? (req.body.metadata as Record<string, unknown>)
-      : {};
+// Analytics is anonymous by design; constrain payload size and event names to
+// avoid arbitrary data accumulating in the production database.
+const publicAnalyticsSchema = z.object({
+  eventName: z.enum([
+    'public_page_view', 'homepage_visit', 'notes_page_visit', 'note_detail_visit',
+    'pdf_download_click', 'company_card_click', 'job_detail_visit', 'apply_now_click',
+    'instagram_click', 'youtube_click', 'share_click',
+    'notification_view', 'notification_click', 'notification_dismiss',
+  ]),
+  metadata: z.record(z.string().max(64),
+    z.union([z.string().max(512), z.number().finite(), z.boolean()])
+  ).refine(value => Object.keys(value).length <= 20, 'Too many analytics fields').default({}),
+});
+
+contentRouter.post('/analytics', async (req, res, next) => {
   try {
-    await getRepository().recordAnalyticsEvent(
-      eventName,
-      req.authUser?.id,
-      metadata
-    );
-  } catch {
-    // Non-blocking analytics
+    const body = publicAnalyticsSchema.parse(req.body);
+    try {
+      await getRepository().recordAnalyticsEvent(body.eventName, req.authUser?.id, body.metadata);
+    } catch {
+      // Analytics remains non-blocking when storage is unavailable.
+    }
+    res.status(202).json({ recorded: true });
+  } catch (err) {
+    next(err);
   }
-  res.status(202).json({ recorded: true });
 });

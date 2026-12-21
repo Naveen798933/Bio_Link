@@ -3,7 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { getAllowedOrigins } from './config/env.js';
 import { optionalAuth } from './middleware/auth.js';
-import { errorHandler } from './middleware/errorHandler.js';
+import { errorHandler, HttpError } from './middleware/errorHandler.js';
 import {
   adminApiLimiter,
   preAuthIpLimiter,
@@ -36,7 +36,7 @@ export function createApp() {
         if (!origin || allowedOrigins.includes(origin)) {
           callback(null, true);
         } else {
-          callback(new Error(`Origin ${origin} is not allowed by CORS policy`));
+          callback(new HttpError(403, 'Origin is not allowed by CORS policy'));
         }
       },
       credentials: true,
@@ -53,20 +53,15 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
 
   // Bound request lifecycle so hung upstreams cannot exhaust Render dyno sockets
-  app.use((req, res, next) => {
+  app.use((_req, res, next) => {
     res.setTimeout(30_000, () => {
       if (!res.headersSent) {
         res.status(504).json({ error: 'Request timed out. Please retry.' });
       }
     });
-    if (
-      req.path.startsWith('/api/student') ||
-      req.path.startsWith('/api/admin') ||
-      req.path.startsWith('/api/grand-test') ||
-      req.path.startsWith('/api/quizzes/attempt')
-    ) {
-      res.setHeader('Cache-Control', 'no-store');
-    }
+    // Private and personalized API responses are non-cacheable by default.
+    // Public catalog handlers explicitly opt into shared caching.
+    res.setHeader('Cache-Control', 'no-store');
     next();
   });
 

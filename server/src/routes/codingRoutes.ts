@@ -17,7 +17,11 @@ codingRouter.post('/run', codeExecutionLimiter, async (req, res, next) => {
     const repo = getRepository();
     const body = codeExecutionSchema.parse(req.body);
     const q = await repo.getQuestionById(body.questionId);
-    if (!q) throw new HttpError(404, 'Coding question not found');
+    if (!q || q.publicationStatus !== 'published') throw new HttpError(404, 'Coding question not found');
+
+    if (!(await repo.getPublishedNoteDays()).includes(q.dayNumber)) {
+      throw new HttpError(403, 'Question is not published');
+    }
 
     const sampleTests = q.sampleTestCases ?? [
       {
@@ -61,7 +65,7 @@ codingRouter.post(
     const repo = getRepository();
     const body = codeExecutionSchema.parse(req.body);
     const q = await repo.getQuestionById(body.questionId);
-    if (!q) throw new HttpError(404, 'Coding question not found');
+    if (!q || q.publicationStatus !== 'published') throw new HttpError(404, 'Coding question not found');
 
     const publishedDays = await repo.getPublishedNoteDays();
     if (!publishedDays.includes(q.dayNumber)) {

@@ -5,14 +5,16 @@
 export function getSafeExternalUrl(rawUrl: string | null | undefined): string | null {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
+  if (!trimmed || trimmed.includes('\\') || Array.from(trimmed).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return null;
 
   if (trimmed.startsWith('/')) {
-    return trimmed;
+    return trimmed.startsWith('//') ? null : trimmed;
   }
 
   try {
     const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return null;
+    if (/(^|\.)(whatsapp\.com|wa\.me|telegram\.org|telegram\.me|telegram\.dog|t\.me)$/i.test(parsed.hostname)) return null;
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.toString();
     }

@@ -43,6 +43,10 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       '/notes/day-01/page-01.webp'
     );
     expect(getSafeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(getSafeExternalUrl('//example.com')).toBeNull();
+    expect(getSafeExternalUrl('/\\example.com')).toBeNull();
+    expect(getSafeExternalUrl('https://user:pass@example.com')).toBeNull();
+    expect(getSafeExternalUrl('https://t.me/group')).toBeNull();
     expect(getSafeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
   });
 });

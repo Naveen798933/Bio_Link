@@ -17,7 +17,11 @@ export function errorHandler(
   res: Response,
   next: NextFunction
 ): void {
-  void next;
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
   if (err instanceof ZodError) {
     const details = err.issues.map((e) => ({
       path: e.path.join('.'),
@@ -38,13 +42,26 @@ export function errorHandler(
       res.setHeader('Retry-After', String(err.retryAfterSeconds));
     }
     res.status(err.status).json({
-      error: err.message,
+      error: err.status >= 500 && err.status !== 503 && err.status !== 504 ? 'Internal server error. Please retry later.' : err.message,
       ...(err.retryAfterSeconds ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
     });
     return;
   }
 
-  const message =
-    err instanceof Error ? err.message : 'Internal server error';
-  res.status(500).json({ error: message });
+  // Express' JSON parser attaches a status/type to invalid or oversized bodies.
+  // Never echo malformed request contents or raw database/upstream errors.
+  const bodyError = err as { status?: number; type?: string } | null;
+  if (bodyError?.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid JSON request body' });
+    return;
+  }
+  if (bodyError?.status === 413) {
+    res.status(413).json({ error: 'Request body too large' });
+    return;
+  }
+  if (bodyError?.status === 415) {
+    res.status(415).json({ error: 'Unsupported request encoding' });
+    return;
+  }
+  res.status(500).json({ error: 'Internal server error. Please retry later.' });
 }

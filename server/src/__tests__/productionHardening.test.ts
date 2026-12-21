@@ -83,6 +83,49 @@ describe('Production Hardening — Security, Caching, Backpressure & Rate Limits
     expect(cache.stats().activeEntries).toBeLessThanOrEqual(3);
   });
 
+  it('does not serve a stale in-flight response after CMS invalidation', async () => {
+    const cache = new TtlCache();
+    let release!: (value: string) => void;
+    const original = cache.getOrSet('careers:opportunities', 5000,
+      () => new Promise<string>(resolve => { release = resolve; }));
+    await Promise.resolve();
+    cache.invalidate('careers:');
+    const fresh = cache.getOrSet('careers:opportunities', 5000, async () => 'new');
+    expect(await fresh).toBe('new');
+    release('old');
+    expect(await original).toBe('old');
+    expect(await cache.getOrSet('careers:opportunities', 5000, async () => 'unexpected')).toBe('new');
+  });
+
+  it('returns safe parser errors and does not expose raw database errors', async () => {
+    const malformed = await request(app).post('/api/analytics').set('Content-Type', 'application/json').send('{bad');
+    expect(malformed.status).toBe(400);
+    expect(malformed.body.error).toBe('Invalid JSON request body');
+    const tooLarge = await request(app).post('/api/analytics').send({ metadata: 'x'.repeat(1_100_000) });
+    expect(tooLarge.status).toBe(413);
+    vi.spyOn(getRepository(), 'getPublishedNoteDays').mockRejectedValueOnce(new Error('internal database details'));
+    const failed = await request(app).get('/api/health');
+    expect(failed.status).toBe(500);
+    expect(failed.body.error).not.toContain('internal database details');
+    expect(failed.headers['cache-control']).toBe('no-store');
+  });
+
+  it('rejects unknown analytics names and oversized metadata; accepts notification events', async () => {
+    const event = await request(app).post('/api/analytics').send({ eventName: 'notification_view', metadata: { kind: 'job', notificationId: 'job:123' } });
+    expect(event.status).toBe(202);
+    expect((await request(app).post('/api/analytics').send({ eventName: 'unknown_event' })).status).toBe(400);
+    expect((await request(app).post('/api/analytics').send({ eventName: 'notification_view', metadata: { note: 'x'.repeat(513) } })).status).toBe(400);
+    expect((await request(app).post('/api/analytics').send({ eventName: 'notification_view', metadata: { object: {} } })).status).toBe(400);
+  });
+
+  it('protects personalized routes and rejects untrusted origins without server errors', async () => {
+    const roadmap = await request(app).get('/api/course/roadmap');
+    expect(roadmap.headers['cache-control']).toBe('no-store');
+    const forbidden = await request(app).get('/api/notes').set('Origin', 'https://untrusted.example');
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('BoundedSemaphore enforces concurrency cap and rejects queue overload with 503 Retry-After', async () => {
     const sem = new BoundedSemaphore(1, 1);
     let releaseFirst!: () => void;
