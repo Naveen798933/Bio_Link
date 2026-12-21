@@ -184,15 +184,13 @@ export function useLivePublicSettings(options?: { enabled?: boolean; refreshMs?:
     queryKey: ['cms', 'settings', 'public'],
     queryFn: async () => {
       if (!hasApi) return DEFAULT_PUBLIC_SETTINGS;
-      try {
-        const res = await apiRequest<{ settings: PublicSiteSettings }>(
-          '/api/settings/public',
-          { cache: 'no-store' }
-        );
-        return { ...DEFAULT_PUBLIC_SETTINGS, ...(res.settings ?? {}) };
-      } catch {
-        return DEFAULT_PUBLIC_SETTINGS;
-      }
+      const res = await apiRequest<{ settings: PublicSiteSettings }>(
+        '/api/settings/public',
+        { cache: 'no-store' }
+      );
+      // A failed API request must not silently enable admin-disabled features.
+      if (!res.settings || typeof res.settings !== 'object') throw new Error('Invalid settings response');
+      return { ...DEFAULT_PUBLIC_SETTINGS, ...res.settings };
     },
     staleTime: 45_000,
     refetchOnWindowFocus: true,

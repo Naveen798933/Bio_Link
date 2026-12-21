@@ -4201,7 +4201,8 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .order('priority', { ascending: false })
       .order('created_at', { ascending: false });
     if (activeOnly) q = q.eq('is_active', true);
-    const { data } = await q;
+    const { data, error } = await q;
+    if (error) throw new Error("listAnnouncements failed: " + error.message);
     const nowMs = Date.now();
     const mapped = (data ?? []).map((a) => ({
       id: String(a.id),
@@ -4220,9 +4221,9 @@ export class SupabasePlatformRepository implements PlatformRepository {
     }));
     if (!activeOnly) return mapped;
     return mapped.filter((a) => {
-      if (a.status === 'archived') return false;
+      if (a.status !== 'published') return false;
       if (a.startsAt && Date.parse(a.startsAt) > nowMs) return false;
-      if (a.endsAt && Date.parse(a.endsAt) < nowMs) return false;
+      if (a.endsAt && Date.parse(a.endsAt) <= nowMs) return false;
       return a.isActive;
     });
   }

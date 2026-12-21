@@ -56,7 +56,8 @@ export class TtlCache {
         return fresh;
       })
       .finally(() => {
-        this.inFlight.delete(key);
+        // Do not remove a newer loader started after invalidation.
+        if (this.inFlight.get(key) === promise) this.inFlight.delete(key);
       });
 
     this.inFlight.set(key, promise);
@@ -67,7 +68,11 @@ export class TtlCache {
     this.generation += 1;
     if (!prefix) {
       this.store.clear();
+      this.inFlight.clear();
       return;
+    }
+    for (const key of this.inFlight.keys()) {
+      if (key.startsWith(prefix)) this.inFlight.delete(key);
     }
     for (const key of this.store.keys()) {
       if (key.startsWith(prefix)) {
