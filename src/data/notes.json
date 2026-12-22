@@ -497,19 +497,120 @@
     "id": "day-13",
     "day": 13,
     "title": "Membership & Identity Operators",
-    "description": "Check sequence membership with in / not in and object identity with is / is not.",
-    "summary": "Membership operators check whether an element exists inside a sequence, while identity operators compare memory references.",
-    "keyTakeaways": [],
+    "description": "Learn in, not in, is and is not using collection searches, object references, and beginner-friendly Python examples.",
+    "summary": "Membership operators test whether a value occurs in a collection, such as a list, tuple, string, set or dictionary. The result is True or False. With numbers = [10, 20, 30], 20 in numbers is True because the value exists; 40 not in numbers is True because 40 is absent. For strings, membership tests a substring and is case-sensitive. For dictionaries, in checks keys by default.\n\nIdentity operators test whether two operands refer to the very same object. is returns True for the same object; is not returns True for different objects. For example, a = [1, 2, 3] creates a list and b = a binds b to that same list. Therefore a is b is True. Creating c = [1, 2, 3] creates a separate list. a == c is True because their elements match, but a is c is False, and a is not c is True.\n\nThink of a and b as two labels pointing to one box, while c points to another box with identical contents. Changing a shared mutable list through one name also affects what the other name sees. Use == for comparing ordinary values and is for identity, especially is None. Avoid using is to compare numeric or string values: object reuse by Python is not a reliable value comparison.",
+    "keyTakeaways": [
+      "Use in to test whether a value exists in a collection.",
+      "Use not in to test whether a value is absent.",
+      "Use is to test whether two references point to the same object; is not tests the opposite.",
+      "== compares values; is compares identity.",
+      "Assignment such as b = a creates another reference, not a separate list.",
+      "Use is None to test for None; use == for ordinary value comparisons."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day13.pdf",
     "videoUrl": null,
     "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
+    "status": "published",
+    "isPublic": true,
     "tags": [
       "operators",
       "membership",
       "identity"
+    ],
+    "codeSnippet": {
+      "title": "Equal values, separate lists",
+      "code": "a = [1, 2, 3]\nc = [1, 2, 3]\nprint(a == c)\nprint(a is c)\nprint(a is not c)",
+      "output": "True\nFalse\nTrue"
+    },
+    "youtubeShortUrl": "https://youtube.com/shorts/3bNiyvuwOaM?si=Aksml3wCDshFSurs",
+    "instagramReelUrl": "https://www.instagram.com/reel/DhO8TkmIRY_/?cnvx=MWNhbjY4eGNuZGVkdA==",
+    "studyNotes": "Membership Operators\nOka value collection lo undha ledha ani check cheyadaniki in / not in use chestham. numbers = [10, 20, 30] lo 20 in numbers True; 40 not in numbers True. Strings lo substring check chesthundi; dictionary lo keys check chesthundi.\n\nIdentity Operators\nRendu variables same object ni reference chesthunnaya ani is / is not check chesthayi. a = [1, 2, 3] tarvatha b = a rasthe rendu names oke list ni refer chesthayi. a is b True.\n\nEquality vs identity\nc = [1, 2, 3] separate list. a == c True, endukante values same. a is c False, endukante objects different. a is not c True.\n\nCommon mistakes\nb = a ante copy kaadhu. Numbers or strings values compare cheyadaniki == use cheyi; is use cheyyaku. None check cheyadaniki is None use cheyi. Membership case-sensitive for strings.",
+    "codingExamples": [
+      {
+        "title": "Membership in a list",
+        "code": "numbers = [10, 20, 30]\nprint(20 in numbers)",
+        "output": "True"
+      },
+      {
+        "title": "Check absence",
+        "code": "numbers = [10, 20, 30]\nprint(40 not in numbers)",
+        "output": "True"
+      },
+      {
+        "title": "Missing value",
+        "code": "numbers = [10, 20, 30]\nprint(50 in numbers)",
+        "output": "False"
+      },
+      {
+        "title": "Substring membership",
+        "code": "text = 'Python Mama'\nprint('Python' in text)\nprint('python' in text)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "Dictionary membership checks keys",
+        "code": "student = {'name': 'Naveen', 'age': 20}\nprint('name' in student)\nprint('Naveen' in student)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "Tuple membership",
+        "code": "colors = ('red', 'blue', 'green')\nprint('blue' in colors)",
+        "output": "True"
+      },
+      {
+        "title": "Shared reference",
+        "code": "a = [1, 2, 3]\nb = a\nprint(a is b)",
+        "output": "True"
+      },
+      {
+        "title": "Equal values, separate lists",
+        "code": "a = [1, 2, 3]\nc = [1, 2, 3]\nprint(a == c)\nprint(a is c)\nprint(a is not c)",
+        "output": "True\nFalse\nTrue"
+      },
+      {
+        "title": "Shared list changes",
+        "code": "a = [1, 2]\nb = a\nb.append(3)\nprint(a)\nprint(a is b)",
+        "output": "[1, 2, 3]\nTrue"
+      },
+      {
+        "title": "Check None",
+        "code": "result = None\nprint(result is None)\nprint(result is not None)",
+        "output": "True\nFalse"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What are membership operators?",
+        "answer": "in and not in test whether a value belongs to a collection. They return a Boolean."
+      },
+      {
+        "question": "What is the difference between in and not in?",
+        "answer": "in returns True for membership; not in returns True for absence."
+      },
+      {
+        "question": "What does in test for strings?",
+        "answer": "It checks for a substring. String membership is case-sensitive."
+      },
+      {
+        "question": "What does in check in a dictionary?",
+        "answer": "By default it checks keys. To check values, use value in dictionary.values()."
+      },
+      {
+        "question": "What is the difference between == and is?",
+        "answer": "== tests value equality; is tests whether both operands are the same object."
+      },
+      {
+        "question": "Does b = a copy a list?",
+        "answer": "No. It binds b to the same list object that a refers to."
+      },
+      {
+        "question": "Can a == b be True while a is b is False?",
+        "answer": "Yes. Two separately created lists with equal elements have equal values but different identities."
+      },
+      {
+        "question": "Why use is None instead of == None?",
+        "answer": "None is a singleton. is None directly tests identity and avoids custom equality behavior."
+      }
     ]
   },
   {
