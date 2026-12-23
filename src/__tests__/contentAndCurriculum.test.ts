@@ -4,9 +4,9 @@ import { homepageSections } from '../data/navigation';
 import { getSafeExternalUrl } from '../utils/validation';
 
 describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
-  it('exposes strictly Day 01 through Day 13 publicly in exact order', () => {
+  it('exposes strictly Day 01 through Day 14 publicly in exact order', () => {
     const notes = getAllNotes();
-    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     expect(notes.map((n) => n.title)).toEqual([
       'Introduction to Python',
       'Python Installation & VS Code Setup',
@@ -21,9 +21,18 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       'Logical Operators',
       'Assignment Operators',
       'Membership & Identity Operators',
+      'Strings',
     ]);
     expect(notes.every(n => n.status === 'published')).toBe(true);
-    expect(getNoteByDay(14)).toBeUndefined();
+    expect(getNoteByDay(15)).toBeUndefined();
+    expect(getNoteByDay(14)).toMatchObject({
+      instagramReelUrl: 'https://www.instagram.com/reel/DhRta87IyRO/',
+      youtubeShortUrl: 'https://youtube.com/shorts/inqh5Ya5PxQ',
+      pdfUrl: '/notes/PythonMama_Day14.pdf',
+      status: 'published',
+    });
+    expect(getNoteByDay(14)?.codingExamples).toHaveLength(10);
+    expect(getNoteByDay(14)?.interviewQa).toHaveLength(10);
     expect(getNoteByDay(13)).toMatchObject({
       instagramReelUrl: "https://www.instagram.com/reel/DhO8TkmIRY_/?cnvx=MWNhbjY4eGNuZGVkdA==",
       youtubeShortUrl: "https://youtube.com/shorts/3bNiyvuwOaM?si=Aksml3wCDshFSurs",
