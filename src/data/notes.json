@@ -617,19 +617,128 @@
     "id": "day-14",
     "day": 14,
     "title": "Strings",
-    "description": "Work with text sequences, multiline strings, escape characters, and string immutability.",
-    "summary": "Strings are immutable sequences of Unicode characters. Learn single, double, and triple-quoted strings along with escape sequences.",
-    "keyTakeaways": [],
+    "description": "Create and combine strings, repeat text, count characters, use escape sequences and understand immutability.",
+    "summary": "Strings are immutable sequences of Unicode code points. Python supports single, double and triple quotes, + for joining, * for repetition, len() for length and case-sensitive membership.",
+    "keyTakeaways": [
+      "Create strings with single, double or triple quotes.",
+      "Use + to concatenate strings and * for integer repetition.",
+      "len() counts spaces and other code points.",
+      "Use escape sequences for newlines, tabs, quotes and backslashes.",
+      "Strings are immutable; create a new value instead of changing characters in place.",
+      "Convert numbers with str() before concatenating them."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day14.pdf",
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
+    "publishedDate": "2026-12-23",
+    "status": "published",
+    "isPublic": true,
     "tags": [
       "strings",
       "text",
       "immutability"
+    ],
+    "codeSnippet": {
+      "title": "Concatenate with a space",
+      "code": "first = 'Python'\nsecond = 'Mama'\nprint(first + ' ' + second)",
+      "output": "Python Mama"
+    },
+    "youtubeShortUrl": "https://youtube.com/shorts/inqh5Ya5PxQ",
+    "instagramReelUrl": "https://www.instagram.com/reel/DhRta87IyRO/",
+    "studyNotes": "What is a string?\nA string (str) is an ordered, immutable sequence of Unicode code points. Use strings for names, messages and identifiers. A space, punctuation mark or digit inside quotes is also part of the text. Python does not have a separate character type; a single character is a string of length 1.\n\nCreating strings\nUse matching single quotes ('Python') or double quotes (\"Python\"). Both create the same value. Triple quotes allow text on multiple lines. An empty string, '', contains no characters. Use double quotes around text containing an apostrophe, or escape the apostrophe.\n\nConcatenation and repetition\nThe + operator joins strings without automatically inserting a space. Add an explicit ' ' when needed. The * operator repeats a string an integer number of times: 'Hi' * 3 produces 'HiHiHi'. A zero or negative repeat count gives an empty string. Use str() to convert a number before joining it to text.\n\nLength and membership\nlen(text) returns the number of Unicode code points, including spaces and newline characters. For ordinary English text, this is the character count. in and not in test for a substring, with case-sensitive matching.\n\nEscape sequences\nInside an ordinary string literal, \\n represents a newline, \\t represents a tab, \\\\ represents one backslash, and \\' or \\\" represents a quote. The backslash begins an escape sequence; it is not necessarily a literal backslash.\n\nImmutability\nA string cannot be changed in place. An attempt such as word[0] = 'J' raises TypeError. A new assignment like word = 'Java' is allowed because it binds the variable to a different value. Concatenation creates a string value without mutating the original.\n\nCommon mistakes\nDo not mix str and int with + unless you convert the number using str(). '10' + '20' produces '1020', not 30. Quote marks used as delimiters are not included in len(). Strings are case-sensitive. Indexing, slicing, string methods and formatting are covered in the next three lessons.",
+    "codingExamples": [
+      {
+        "title": "Create strings",
+        "code": "name = 'Python Mama'\nprint(name)\nprint(type(name).__name__)",
+        "output": "Python Mama\nstr"
+      },
+      {
+        "title": "Multiline strings",
+        "code": "message = \"\"\"Learn Python\nPractice daily\"\"\"\nprint(message)",
+        "output": "Learn Python\nPractice daily"
+      },
+      {
+        "title": "Concatenate with a space",
+        "code": "first = 'Python'\nsecond = 'Mama'\nprint(first + ' ' + second)",
+        "output": "Python Mama"
+      },
+      {
+        "title": "Repeat text",
+        "code": "print('Hi' * 3)\nprint('-' * 5)",
+        "output": "HiHiHi\n-----"
+      },
+      {
+        "title": "Find length",
+        "code": "text = 'Python Mama'\nprint(len(text))\nprint(len(''))",
+        "output": "11\n0"
+      },
+      {
+        "title": "Escape characters",
+        "code": "print(\"Hello\\nWorld\")\nprint(\"It\\'s Python\")",
+        "output": "Hello\nWorld\nIt's Python"
+      },
+      {
+        "title": "Case-sensitive membership",
+        "code": "text = 'Python Mama'\nprint('Python' in text)\nprint('python' in text)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "Join a number safely",
+        "code": "day = 14\nprint('Day ' + str(day))",
+        "output": "Day 14"
+      },
+      {
+        "title": "Reassign rather than mutate",
+        "code": "word = 'Python'\noriginal = word\nword = word + ' Mama'\nprint(original)\nprint(word)",
+        "output": "Python\nPython Mama"
+      },
+      {
+        "title": "String versus numeric addition",
+        "code": "print('10' + '20')\nprint(int('10') + int('20'))",
+        "output": "1020\n30"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is a Python string?",
+        "answer": "An immutable sequence of Unicode code points, represented by str."
+      },
+      {
+        "question": "Are single and double quotes different types?",
+        "answer": "No. 'Python' and \"Python\" are equal str values."
+      },
+      {
+        "question": "When are triple quotes useful?",
+        "answer": "For multiline string literals and text containing quotes."
+      },
+      {
+        "question": "What is string concatenation?",
+        "answer": "Joining strings with +. Spaces are added only if explicitly included."
+      },
+      {
+        "question": "What does 'ab' * 3 return?",
+        "answer": "ababab. The integer controls how many copies are produced."
+      },
+      {
+        "question": "Does len() count spaces?",
+        "answer": "Yes. len('Python Mama') is 11, including one space."
+      },
+      {
+        "question": "What is string immutability?",
+        "answer": "The existing string cannot change in place. Reassigning a variable is allowed."
+      },
+      {
+        "question": "Why does 'Age: ' + 20 fail?",
+        "answer": "The operands are different types. Use 'Age: ' + str(20)."
+      },
+      {
+        "question": "What does \\n mean?",
+        "answer": "One newline character in an ordinary string literal."
+      },
+      {
+        "question": "Is membership case-sensitive?",
+        "answer": "Yes. 'python' in 'Python' returns False."
+      }
     ]
   },
   {
