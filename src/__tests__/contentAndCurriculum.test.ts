@@ -27,7 +27,8 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
     expect(notes.every(n => n.status === 'published')).toBe(true);
     expect(getNoteByDay(16)).toBeUndefined();
     expect(getNoteByDay(15)).toMatchObject({
-      youtubeShortUrl: 'https://youtube.com/shorts/6E-1m7G-RHk',
+      instagramReelUrl: 'https://www.instagram.com/reel/DhUKkgbIYnP/?jplx=cTdza2IxdXBodzd0',
+      youtubeShortUrl: 'https://youtube.com/shorts/6E-1m7G-RHk?si=q-N5-wYRjNZhL4Qt',
       pdfUrl: '/notes/PythonMama_Day15.pdf',
       status: 'published',
     });
