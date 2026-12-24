@@ -104,6 +104,8 @@ export function HomePage() {
     .slice(-3)
     .reverse();
 
+  const publishedCount = liveNotes.filter((n) => n.status === 'published').length;
+
   const featuredJobs = liveOpportunities
     .filter((j) => j.featured && j.status === 'active')
     .slice(0, 4);
@@ -154,7 +156,7 @@ export function HomePage() {
   }, [reducedMotion]);
 
   return (
-    <div ref={heroRef} className="space-y-8 py-4 sm:py-6">
+    <div ref={heroRef} className="space-y-10 py-4 sm:py-6">
       <link rel="canonical" href="https://python-mama.vercel.app/" />
       <script type="application/ld+json">
         {JSON.stringify({
@@ -174,26 +176,66 @@ export function HomePage() {
         }).replace(/</g, '\\u003c')}
       </script>
       {/* Hero Brand Block */}
-      <section className="mx-auto flex max-w-xl flex-col items-center text-center">
+      <section className="mx-auto flex max-w-xl flex-col items-center pt-2 text-center sm:pt-6">
         <div className="pm-hero-stagger relative">
-          <div className="absolute -inset-4 rounded-full bg-gradient-to-tr from-[#38BDF8]/25 via-transparent to-[#FFD343]/25 blur-2xl" />
+          <div className="absolute -inset-5 rounded-full bg-gradient-to-tr from-[#38BDF8]/25 via-transparent to-[#FFD343]/25 blur-2xl" />
           <BrandLogo size="xl" className="relative" />
         </div>
 
-        <h1 className="pm-hero-stagger mt-5 font-display text-3xl sm:text-5xl font-bold tracking-tight text-white">
+        <span className="pm-hero-stagger mt-6 inline-flex items-center gap-2 rounded-full border border-[#FFD343]/25 bg-[#FFD343]/[0.07] px-3 py-1 text-[11px] font-semibold text-[#FFD343]">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FFD343] opacity-60 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#FFD343]" />
+          </span>
+          100 Days of Python · in Telugu
+        </span>
+
+        <h1 className="pm-hero-stagger mt-4 font-display text-4xl font-bold tracking-tight text-white sm:text-6xl">
           {brandName}
         </h1>
 
-        <p className="pm-hero-stagger mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1 text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD343] bg-clip-text text-transparent">
+        <p className="pm-hero-stagger mt-3 text-xs font-semibold uppercase tracking-[0.22em] sm:text-sm bg-gradient-to-r from-[#38BDF8] via-white to-[#FFD343] bg-clip-text text-transparent">
           {tagline}
         </p>
 
-        <p className="mt-3 max-w-sm text-sm leading-6 text-slate-300">
+        <p className="pm-hero-stagger mt-4 max-w-md text-[15px] leading-7 text-slate-300 sm:text-base">
           Learn Python in Telugu with free Tenglish notes, quizzes and step-by-step coding practice.
         </p>
 
+        {/* Primary actions */}
+        <div className="pm-hero-stagger mt-6 flex w-full flex-col items-stretch gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+          <Link
+            to="/notes/day/1"
+            className="pm-btn-yellow inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold"
+          >
+            Start Day 1 — it's free
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/quizzes/daily"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-semibold text-white transition hover:border-white/30 hover:bg-white/[0.08]"
+          >
+            <Flame className="h-4 w-4 text-[#A78BFA]" />
+            Today's Challenge
+          </Link>
+        </div>
+
+        {/* Quick stats */}
+        <dl className="pm-hero-stagger mt-7 grid w-full max-w-md grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/[0.08] bg-white/[0.025] py-3">
+          {[
+            { label: 'Lessons live', value: String(publishedCount || '—') },
+            { label: 'Day plan', value: '100' },
+            { label: 'Cost', value: 'Free' },
+          ].map((stat) => (
+            <div key={stat.label} className="px-2">
+              <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{stat.label}</dt>
+              <dd className="mt-0.5 font-display text-lg font-bold tabular-nums text-white">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+
         {/* Social & Student Profile Actions */}
-        <div className="pm-hero-stagger mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        <div className="pm-hero-stagger mt-5 flex flex-wrap items-center justify-center gap-2">
           {instaUrl && (
             <MagneticButton>
               <a
@@ -201,9 +243,9 @@ export function HomePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackEvent('instagram_click', { location: 'hero' })}
-                className="inline-flex items-center gap-2 rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2 text-xs font-semibold text-pink-200 transition hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-full border border-pink-400/25 bg-pink-500/[0.08] px-3.5 py-1.5 text-xs font-semibold text-pink-200 transition hover:border-pink-400/50"
               >
-                <Instagram className="h-4 w-4 text-pink-300" />
+                <Instagram className="h-3.5 w-3.5 text-pink-300" />
                 <span>{liveSettings?.instagramHandle || '@_python_mama'}</span>
               </a>
             </MagneticButton>
@@ -216,9 +258,9 @@ export function HomePage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackEvent('youtube_click', { location: 'hero' })}
-                className="inline-flex items-center gap-2 rounded-full border border-red-400/30 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-200 transition hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-full border border-red-400/25 bg-red-500/[0.08] px-3.5 py-1.5 text-xs font-semibold text-red-200 transition hover:border-red-400/50"
               >
-                <Youtube className="h-4 w-4 text-red-400" />
+                <Youtube className="h-3.5 w-3.5 text-red-400" />
                 <span>{liveSettings?.youtubeHandle || '@python_mamaa'}</span>
               </a>
             </MagneticButton>
@@ -226,15 +268,15 @@ export function HomePage() {
 
           <Link
             to={user ? '/dashboard' : '/login'}
-            className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8]/35 bg-[#3776AB]/20 px-4 py-2 text-xs font-semibold text-white transition hover:border-[#38BDF8]/65"
+            className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8]/25 bg-[#3776AB]/15 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-[#38BDF8]/55"
           >
-            <User className="h-4 w-4 text-[#38BDF8]" />
+            <User className="h-3.5 w-3.5 text-[#38BDF8]" />
             {user ? 'Student Dashboard' : 'Student Sign In'}
           </Link>
         </div>
 
         {/* Mascot Welcome */}
-        <div className="pm-hero-stagger mt-4">
+        <div className="pm-hero-stagger mt-5">
           <PythonMascot state="welcome" compact />
         </div>
       </section>
@@ -284,8 +326,9 @@ export function HomePage() {
       {/* Primary 3 Cylindrical Navigation Cards */}
       <section
         aria-label="Explore Python Mama"
-        className="mx-auto w-full max-w-2xl space-y-4"
+        className="mx-auto w-full max-w-2xl space-y-3.5"
       >
+        <h2 className="pm-eyebrow px-1">Explore</h2>
         {enabledSections.map((section, idx) => {
           const Icon = SECTION_ICONS[section.icon] ?? Code2;
           const isYellow = section.accent === 'yellow';
@@ -314,9 +357,9 @@ export function HomePage() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg sm:text-2xl font-bold text-white transition-colors group-hover:text-[#38BDF8]">
+                      <h3 className="font-display text-lg sm:text-2xl font-bold text-white transition-colors group-hover:text-[#38BDF8]">
                         {section.title}
-                      </h2>
+                      </h3>
                       {section.badge && (
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
@@ -367,17 +410,28 @@ export function HomePage() {
       </section>
 
       {liveSettings?.showNotesSection !== false && (
-        <section className="mx-auto max-w-2xl space-y-3 rounded-2xl border border-sky-300/15 bg-[#101C30]/80 p-5">
-          <h2 className="font-display text-lg font-bold text-white">100 Days of Python · Start here</h2>
-          <p className="text-sm leading-6 text-slate-300">Python ki kothaa? Day 1 tho start cheyi. Setup ayipothe Day 3 lo nee first program rayi.</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[[1,'Introduction to Python'],[2,'Python & VS Code setup'],[3,'Hello World program'],[9,'Arithmetic operators'],[10,'Comparison operators'],[11,'Logical operators'],[12,'Assignment operators']].map(([day,label])=>(
-              <Link key={day} to={'/notes/day/'+day} className="rounded-xl bg-sky-300/5 p-3 text-sm text-sky-200 hover:bg-sky-300/15">
-                <span className="font-bold text-yellow-300">Day {day}</span> · {label}
-              </Link>
-            ))}
+        <section className="mx-auto max-w-2xl rounded-3xl border border-white/[0.08] bg-gradient-to-b from-[#101C30]/90 to-[#0B1426]/90 p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="pm-eyebrow text-[#FFD343]/90">Start here</p>
+              <h2 className="mt-1 font-display text-xl font-bold text-white">100 Days of Python</h2>
+            </div>
+            <Link className="text-xs font-semibold text-sky-300 hover:underline" to="/notes">Browse all notes →</Link>
           </div>
-          <Link className="inline-block py-2 text-sm font-bold text-sky-300" to="/notes">Browse all Python notes →</Link>
+          <p className="mt-2 text-sm leading-6 text-slate-300">Python ki kothaa? Day 1 tho start cheyi. Setup ayipothe Day 3 lo nee first program rayi.</p>
+          <ol className="mt-4 grid gap-2 sm:grid-cols-2">
+            {[[1,'Introduction to Python'],[2,'Python & VS Code setup'],[3,'Hello World program'],[9,'Arithmetic operators'],[10,'Comparison operators'],[11,'Logical operators'],[12,'Assignment operators']].map(([day,label])=>(
+              <li key={day}>
+                <Link to={'/notes/day/'+day} className="group flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-2.5 pr-3 text-sm text-slate-200 transition hover:border-[#38BDF8]/35 hover:bg-[#38BDF8]/[0.06]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFD343]/10 font-display text-xs font-bold tabular-nums text-[#FFD343]">
+                    {String(day).padStart(2,'0')}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-sky-300" />
+                </Link>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
 
@@ -409,7 +463,7 @@ export function HomePage() {
       {recentNotes.length > 0 && (
         <section className="mx-auto max-w-2xl space-y-2.5">
           <div className="flex items-center justify-between px-1">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-slate-400">
+            <h2 className="pm-eyebrow">
               Recently Published Lessons
             </h2>
             <Link
@@ -443,7 +497,7 @@ export function HomePage() {
         featuredJobs.length > 0 && (
           <section className="mx-auto max-w-2xl space-y-2.5">
             <div className="flex items-center justify-between px-1">
-              <h2 className="font-display text-sm font-bold uppercase tracking-wider text-slate-400">
+              <h2 className="pm-eyebrow">
                 Featured Career Opportunities
               </h2>
               <Link

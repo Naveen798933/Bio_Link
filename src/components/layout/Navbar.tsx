@@ -40,18 +40,18 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#080F20]/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#080F20]/75 backdrop-blur-xl supports-[backdrop-filter]:bg-[#080F20]/60">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
           <Link
             to="/"
-            className="flex min-w-0 items-center gap-2 rounded-full pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+            className="flex min-w-0 items-center gap-2.5 rounded-full pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
           >
             <BrandLogo size="sm" />
             <div className="leading-tight">
               <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white">
                 {brandName}
               </span>
-              <span className="block text-[9px] sm:text-[10px] font-medium tracking-[0.1em] sm:tracking-[0.16em] uppercase text-[#FFD343]">
+              <span className="hidden min-[360px]:block whitespace-nowrap text-[9px] sm:text-[10px] font-semibold tracking-[0.06em] sm:tracking-[0.12em] uppercase text-[#FFD343]/85">
                 {tagline}
               </span>
             </div>
@@ -59,7 +59,7 @@ export function Navbar() {
 
           {/* Desktop Capsule Navigation */}
           <nav
-            className="hidden md:flex items-center gap-0.5 lg:gap-1 rounded-full border border-white/10 bg-[#101C30]/85 p-1 shadow-lg"
+            className="hidden md:flex items-center gap-0.5 rounded-full border border-white/[0.08] bg-white/[0.03] p-1"
             aria-label="Primary navigation"
           >
             {visibleNavItems.map((item) => {
@@ -73,8 +73,9 @@ export function Navbar() {
                   to={targetRoute}
                 onFocus={()=>warmRoute(targetRoute)}
                 onPointerEnter={()=>warmRoute(targetRoute)}
-                  className={`relative flex items-center gap-2 rounded-full px-2.5 lg:px-4 py-1.5 text-sm font-medium transition-colors ${
-                    active ? 'text-white' : 'text-slate-300 hover:text-white'
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex items-center gap-2 rounded-full px-3 lg:px-4 py-1.5 text-sm font-medium transition-colors ${
+                    active ? 'text-white' : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
                   }`}
                 >
                   {active && (
@@ -85,7 +86,7 @@ export function Navbar() {
                           ? { duration: 0 }
                           : { type: 'spring', stiffness: 380, damping: 30 }
                       }
-                      className="absolute inset-0 rounded-full bg-gradient-to-r from-[#3776AB]/90 to-[#0284C7]/90 shadow-[0_0_20px_rgba(56,189,248,0.3)]"
+                      className="absolute inset-0 rounded-full border border-[#38BDF8]/30 bg-[#3776AB]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
                     />
                   )}
                   <Icon className="relative z-10 h-4 w-4" />
@@ -99,6 +100,13 @@ export function Navbar() {
 
           <div className="flex shrink-0 items-center gap-2">
           {/* Mobile Quick Quiz CTA */}
+          <Link
+            to="/quizzes/daily"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-full pm-btn-yellow px-3.5 py-1.5 text-xs font-bold"
+          >
+            <Trophy className="h-3.5 w-3.5" />
+            Daily Quiz
+          </Link>
           <Link
             to="/quizzes/daily"
             className="md:hidden inline-flex items-center gap-1.5 rounded-full border border-[#A78BFA]/40 bg-[#A78BFA]/15 px-2 sm:px-3 py-1.5 text-xs font-semibold text-[#A78BFA] transition active:scale-95"
@@ -117,7 +125,7 @@ export function Navbar() {
         className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-2.5 pb-[calc(0.65rem+var(--safe-bottom))] pt-2 pointer-events-none"
         aria-label="Mobile primary navigation"
       >
-        <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-full border border-white/15 bg-[#0A1328]/95 px-1.5 py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
+        <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around rounded-[1.4rem] border border-white/10 bg-[#0A1328]/92 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
           {visibleNavItems.map((item) => {
             const Icon = NAV_ICONS[item.icon];
             const active = isRouteActive(item.route);
@@ -129,7 +137,8 @@ export function Navbar() {
                 to={targetRoute}
                 onFocus={()=>warmRoute(targetRoute)}
                 onPointerEnter={()=>warmRoute(targetRoute)}
-                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-colors ${
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-medium transition-colors ${
                   active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -141,7 +150,7 @@ export function Navbar() {
                         ? { duration: 0 }
                         : { type: 'spring', stiffness: 400, damping: 32 }
                     }
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#3776AB]/45 to-[#FFD343]/20 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
+                    className="absolute inset-0 rounded-2xl bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
                   />
                 )}
                 <Icon
@@ -149,7 +158,7 @@ export function Navbar() {
                     active ? 'text-[#FFD343]' : 'text-slate-400'
                   }`}
                 />
-                <span className="relative z-10">{item.label}</span>
+                <span className="relative z-10">{item.id === 'profile' && !user ? 'Sign In' : item.label}</span>
               </Link>
             );
           })}
