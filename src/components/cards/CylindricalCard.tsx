@@ -63,10 +63,9 @@ export function CylindricalCard({
           : 'rgba(56, 189, 248, 0.18)';
 
   const outerClasses = [
-    'group cylinder-card cylinder-card-border cylinder-card-compact-radius block w-full text-left transition-all duration-300',
-    compact ? 'px-4 py-3.5 sm:px-6 sm:py-4' : 'px-5 py-4 sm:px-7 sm:py-5',
+    'group cylinder-card cylinder-card-border cylinder-card-compact-radius block w-full text-left transition-[transform,box-shadow] duration-300',
     interactive
-      ? 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]'
+      ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-24px_rgba(56,189,248,0.35)] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080F20]'
       : '',
     floating && !reducedMotion ? 'animate-pm-float' : '',
     className,
@@ -91,7 +90,9 @@ export function CylindricalCard({
             }
           : undefined
       }
-      className="relative overflow-hidden rounded-[inherit]"
+      className={`relative overflow-hidden rounded-[inherit] ${
+        compact ? 'px-4 py-3.5 sm:px-6 sm:py-4' : 'px-5 py-4 sm:px-7 sm:py-5'
+      }`}
     >
       {/* Curved glass specular reflection */}
       <div className="cylinder-specular" aria-hidden="true" />
@@ -107,7 +108,7 @@ export function CylindricalCard({
 
       {/* Ambient corner highlights */}
       <div
-        className="pointer-events-none absolute -left-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full blur-2xl opacity-35 transition-opacity group-hover:opacity-65"
+        className="pointer-events-none absolute -left-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full blur-3xl opacity-25 transition-opacity group-hover:opacity-50"
         aria-hidden="true"
         style={{
           backgroundColor:
@@ -119,7 +120,7 @@ export function CylindricalCard({
         }}
       />
       <div
-        className="pointer-events-none absolute -right-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full blur-2xl opacity-25 transition-opacity group-hover:opacity-55"
+        className="pointer-events-none absolute -right-10 top-1/2 h-24 w-24 -translate-y-1/2 rounded-full blur-3xl opacity-15 transition-opacity group-hover:opacity-40"
         aria-hidden="true"
         style={{
           backgroundColor:
