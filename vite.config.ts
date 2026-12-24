@@ -19,6 +19,11 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
+          // Tiny shared helpers (used by CodeMirror and Recharts) must not drag the
+          // whole charts bundle into pages that only need the editor.
+          if (id.includes('/@babel/runtime/') || id.includes('/tslib/') || id.includes('/clsx/')) {
+            return 'react-vendor';
+          }
           // Let Rollup isolate the lazy 3D scene without pulling shared React helpers into it.
           if (
             id.includes('/@uiw/react-codemirror/') ||

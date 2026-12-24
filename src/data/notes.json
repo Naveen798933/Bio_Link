@@ -22,6 +22,64 @@
       "fundamentals",
       "overview",
       "beginner"
+    ],
+    "codingExamples": [
+      {
+        "title": "Python as a calculator",
+        "code": "print(2 + 3)\nprint(10 * 4)",
+        "output": "5\n40"
+      },
+      {
+        "title": "Score of a class quiz",
+        "code": "answers = 7\ntotal = 10\nprint('Score:', answers, '/', total)",
+        "output": "Score: 7 / 10"
+      },
+      {
+        "title": "Python reads top to bottom",
+        "code": "print('Step 1')\nprint('Step 2')\nprint('Step 3')",
+        "output": "Step 1\nStep 2\nStep 3"
+      },
+      {
+        "title": "Check your Python version in code",
+        "code": "import sys\nprint(sys.version_info.major)",
+        "output": "3"
+      },
+      {
+        "title": "Text vs numbers",
+        "code": "print('5' + '5')\nprint(5 + 5)",
+        "output": "55\n10"
+      },
+      {
+        "title": "Python is readable",
+        "code": "marks = [70, 85, 90]\nprint(round(sum(marks) / len(marks), 1))",
+        "output": "81.7"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is Python?",
+        "answer": "A high-level, general-purpose programming language that is easy to read. Code runs line by line through the Python interpreter."
+      },
+      {
+        "question": "Is Python compiled or interpreted?",
+        "answer": "CPython first compiles code to bytecode, then the Python virtual machine runs that bytecode. In interviews it is usually called an interpreted language."
+      },
+      {
+        "question": "Who created Python?",
+        "answer": "Guido van Rossum. Python was first released in 1991."
+      },
+      {
+        "question": "Name three areas where Python is used.",
+        "answer": "Web development, data science / machine learning, and automation or scripting."
+      },
+      {
+        "question": "Why is Python good for beginners?",
+        "answer": "Simple syntax, readable indentation-based code, a huge standard library and a large community."
+      },
+      {
+        "question": "What is the difference between Python 2 and Python 3?",
+        "answer": "Python 2 reached end of life in 2020. Python 3 is the current version, for example print is a function: print('hi')."
+      }
     ]
   },
   {
@@ -47,6 +105,64 @@
       "setup",
       "vscode",
       "environment"
+    ],
+    "codingExamples": [
+      {
+        "title": "Confirm Python 3 is running",
+        "code": "import sys\nprint(sys.version_info >= (3, 8))",
+        "output": "True"
+      },
+      {
+        "title": "Where is the interpreter?",
+        "code": "import sys\nprint(type(sys.executable).__name__)",
+        "output": "str"
+      },
+      {
+        "title": "Your first hello.py",
+        "code": "# hello.py\nprint('Setup done!')",
+        "output": "Setup done!"
+      },
+      {
+        "title": "Platform check",
+        "code": "import platform\nprint(type(platform.system()).__name__)",
+        "output": "str"
+      },
+      {
+        "title": "Run two lines from one file",
+        "code": "print('VS Code')\nprint('Python extension ready')",
+        "output": "VS Code\nPython extension ready"
+      },
+      {
+        "title": "Built-in help works offline",
+        "code": "print(len.__name__)\nprint(callable(print))",
+        "output": "len\nTrue"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "How do you check the installed Python version?",
+        "answer": "Run python --version (or python3 --version on macOS/Linux) in the terminal."
+      },
+      {
+        "question": "What does 'Add Python to PATH' do on Windows?",
+        "answer": "It lets the terminal find python from any folder without typing the full install path."
+      },
+      {
+        "question": "Why install the Python extension in VS Code?",
+        "answer": "It gives syntax highlighting, IntelliSense, linting, debugging and a Run button for .py files."
+      },
+      {
+        "question": "What is an interpreter in VS Code?",
+        "answer": "The Python executable VS Code uses to run your file. Pick it with 'Python: Select Interpreter'."
+      },
+      {
+        "question": "What file extension do Python files use?",
+        "answer": ".py, for example hello.py."
+      },
+      {
+        "question": "What is pip?",
+        "answer": "Python's package installer. Example: pip install requests."
+      }
     ]
   },
   {
@@ -77,6 +193,64 @@
       "hello-world",
       "print",
       "beginner"
+    ],
+    "codingExamples": [
+      {
+        "title": "Hello, World!",
+        "code": "print('Hello, World!')",
+        "output": "Hello, World!"
+      },
+      {
+        "title": "Many values, one space each",
+        "code": "print('Hello', 'Python', 'Mama')",
+        "output": "Hello Python Mama"
+      },
+      {
+        "title": "Custom separator",
+        "code": "print('2026', '12', '25', sep='-')",
+        "output": "2026-12-25"
+      },
+      {
+        "title": "Stay on the same line with end",
+        "code": "print('Hello', end=' ')\nprint('World')",
+        "output": "Hello World"
+      },
+      {
+        "title": "Empty print gives a blank line",
+        "code": "print('Line 1')\nprint()\nprint('Line 3')",
+        "output": "Line 1\n\nLine 3"
+      },
+      {
+        "title": "Quotes inside text",
+        "code": "print(\"Mama's class\")\nprint('He said \"hi\"')",
+        "output": "Mama's class\nHe said \"hi\""
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What does print() do?",
+        "answer": "It writes values to the screen (standard output) and adds a new line at the end by default."
+      },
+      {
+        "question": "What is the default separator between values in print()?",
+        "answer": "A single space. Change it with sep, e.g. print('a', 'b', sep='-') shows a-b."
+      },
+      {
+        "question": "How do you print without moving to a new line?",
+        "answer": "Use end, for example print('Hi', end=' ')."
+      },
+      {
+        "question": "Is print('hello') the same as print(\"hello\")?",
+        "answer": "Yes. Single and double quotes both create a string."
+      },
+      {
+        "question": "What happens with Print('hi')?",
+        "answer": "NameError, because Python is case-sensitive and the function is print in lowercase."
+      },
+      {
+        "question": "What does print() with no arguments do?",
+        "answer": "It prints an empty line."
+      }
     ]
   },
   {
@@ -107,6 +281,64 @@
       "variables",
       "memory",
       "pep8"
+    ],
+    "codingExamples": [
+      {
+        "title": "Create and reuse a variable",
+        "code": "student = 'Maya'\nprint('Welcome', student)\nprint('Bye', student)",
+        "output": "Welcome Maya\nBye Maya"
+      },
+      {
+        "title": "Reassign a value",
+        "code": "score = 50\nscore = 75\nprint(score)",
+        "output": "75"
+      },
+      {
+        "title": "Update using the old value",
+        "code": "coins = 10\ncoins = coins + 5\nprint(coins)",
+        "output": "15"
+      },
+      {
+        "title": "Multiple assignment",
+        "code": "a, b, c = 1, 2, 3\nprint(a, b, c)",
+        "output": "1 2 3"
+      },
+      {
+        "title": "Swap two variables",
+        "code": "x, y = 'left', 'right'\nx, y = y, x\nprint(x, y)",
+        "output": "right left"
+      },
+      {
+        "title": "Names are case-sensitive",
+        "code": "name = 'Ravi'\nName = 'Sita'\nprint(name, Name)",
+        "output": "Ravi Sita"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is a variable?",
+        "answer": "A name that refers to a value stored in memory, created with =, e.g. score = 50."
+      },
+      {
+        "question": "Do you declare a type for a variable in Python?",
+        "answer": "No. Python is dynamically typed; the type comes from the value assigned."
+      },
+      {
+        "question": "What are the naming rules for variables?",
+        "answer": "Letters, digits and underscores only, cannot start with a digit, cannot be a keyword, and names are case-sensitive."
+      },
+      {
+        "question": "What is the PEP 8 style for variable names?",
+        "answer": "snake_case, for example total_marks."
+      },
+      {
+        "question": "How do you swap two variables in Python?",
+        "answer": "a, b = b, a"
+      },
+      {
+        "question": "What happens if you use a variable before assigning it?",
+        "answer": "NameError: name is not defined."
+      }
     ]
   },
   {
@@ -138,6 +370,64 @@
       "int",
       "str",
       "bool"
+    ],
+    "codingExamples": [
+      {
+        "title": "Check types with type()",
+        "code": "print(type(7).__name__)\nprint(type('07').__name__)",
+        "output": "int\nstr"
+      },
+      {
+        "title": "Float numbers",
+        "code": "price = 99.5\nprint(type(price).__name__)",
+        "output": "float"
+      },
+      {
+        "title": "Booleans",
+        "code": "is_open = True\nprint(is_open, type(is_open).__name__)",
+        "output": "True bool"
+      },
+      {
+        "title": "Same look, different type",
+        "code": "print(7 == '7')\nprint(7 == 7.0)",
+        "output": "False\nTrue"
+      },
+      {
+        "title": "None means no value yet",
+        "code": "result = None\nprint(result, type(result).__name__)",
+        "output": "None NoneType"
+      },
+      {
+        "title": "isinstance check",
+        "code": "print(isinstance(10, int))\nprint(isinstance('10', int))",
+        "output": "True\nFalse"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "Name the basic built-in data types.",
+        "answer": "int, float, str, bool and NoneType. Collections like list, tuple, set and dict come later."
+      },
+      {
+        "question": "How do you check a value's type?",
+        "answer": "type(value) or isinstance(value, int)."
+      },
+      {
+        "question": "Is '7' the same as 7?",
+        "answer": "No. '7' is a str and 7 is an int, so '7' == 7 is False."
+      },
+      {
+        "question": "What are the two bool values?",
+        "answer": "True and False, with a capital first letter."
+      },
+      {
+        "question": "What is None?",
+        "answer": "A special value meaning 'no value'. Its type is NoneType."
+      },
+      {
+        "question": "Is Python statically or dynamically typed?",
+        "answer": "Dynamically typed, and also strongly typed: '5' + 5 raises TypeError."
+      }
     ]
   },
   {
@@ -168,6 +458,64 @@
       "casting",
       "conversion",
       "types"
+    ],
+    "codingExamples": [
+      {
+        "title": "Text joins, numbers add",
+        "code": "a = '12'\nb = '5'\nprint(a + b)\nprint(int(a) + int(b))",
+        "output": "125\n17"
+      },
+      {
+        "title": "float() for decimals",
+        "code": "print(float('4.5') * 2)",
+        "output": "9.0"
+      },
+      {
+        "title": "str() to join with text",
+        "code": "age = 21\nprint('Age: ' + str(age))",
+        "output": "Age: 21"
+      },
+      {
+        "title": "int() cuts the decimal part",
+        "code": "print(int(9.99))\nprint(int(-9.99))",
+        "output": "9\n-9"
+      },
+      {
+        "title": "bool() of common values",
+        "code": "print(bool(0), bool(1), bool(''), bool('0'))",
+        "output": "False True False True"
+      },
+      {
+        "title": "Invalid conversion raises ValueError",
+        "code": "try:\n    int('12a')\nexcept ValueError as e:\n    print('ValueError')",
+        "output": "ValueError"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is type conversion?",
+        "answer": "Changing a value from one type to another, e.g. int('12') gives 12."
+      },
+      {
+        "question": "Implicit vs explicit conversion?",
+        "answer": "Implicit: Python converts automatically, e.g. 3 + 2.0 gives 5.0. Explicit: you call int(), float(), str() or bool()."
+      },
+      {
+        "question": "What does int('3.5') do?",
+        "answer": "ValueError. Use int(float('3.5')) to get 3."
+      },
+      {
+        "question": "What does int(7.9) return?",
+        "answer": "7. int() removes the decimal part; it does not round."
+      },
+      {
+        "question": "Which values are False in bool()?",
+        "answer": "0, 0.0, '' (empty string), None and empty collections. Everything else is True."
+      },
+      {
+        "question": "Why does '12' + '5' give '125'?",
+        "answer": "Both are strings, so + joins them. Convert first: int('12') + int('5') gives 17."
+      }
     ]
   },
   {
@@ -198,6 +546,64 @@
       "input",
       "output",
       "cli"
+    ],
+    "codingExamples": [
+      {
+        "title": "Read a name",
+        "code": "name = input('Your name? ')\nprint('Hello', name)",
+        "output": "Your name? Maya\nHello Maya"
+      },
+      {
+        "title": "Name and city with a separator",
+        "code": "name = input()\ncity = input()\nprint(name, city, sep=' | ')",
+        "output": "Ravi\nHyderabad\nRavi | Hyderabad"
+      },
+      {
+        "title": "input() always gives a string",
+        "code": "n = input()\nprint(type(n).__name__)",
+        "output": "42\nstr"
+      },
+      {
+        "title": "Convert input to a number",
+        "code": "a = int(input())\nb = int(input())\nprint(a + b)",
+        "output": "10\n5\n15"
+      },
+      {
+        "title": "f-string output",
+        "code": "item = 'pen'\nprice = 10\nprint(f'{item} costs {price} rupees')",
+        "output": "pen costs 10 rupees"
+      },
+      {
+        "title": "Two numbers on one line",
+        "code": "a, b = input().split()\nprint(int(a) * int(b))",
+        "output": "6 7\n42"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What type does input() return?",
+        "answer": "Always str, even if the user types a number."
+      },
+      {
+        "question": "How do you read an integer from the user?",
+        "answer": "int(input())"
+      },
+      {
+        "question": "What is the prompt argument of input()?",
+        "answer": "Text shown before the user types, e.g. input('Your name? ')."
+      },
+      {
+        "question": "How do you read two values from one line?",
+        "answer": "a, b = input().split(), then convert them if needed."
+      },
+      {
+        "question": "What is an f-string?",
+        "answer": "A string with f before the quotes where {} holds expressions, e.g. f'Hi {name}'."
+      },
+      {
+        "question": "What do sep and end do in print()?",
+        "answer": "sep sets the text between values; end sets what comes after the last value (default new line)."
+      }
     ]
   },
   {
@@ -228,7 +634,65 @@
       "title": "Follow the example",
       "code": "# The shop charges 20 for delivery.\nfee = 20\nprint(fee)",
       "output": "20"
-    }
+    },
+    "codingExamples": [
+      {
+        "title": "A comment is ignored",
+        "code": "# The shop charges 20 for delivery.\nfee = 20\nprint(fee)",
+        "output": "20"
+      },
+      {
+        "title": "Inline comment",
+        "code": "total = 100  # rupees\nprint(total)",
+        "output": "100"
+      },
+      {
+        "title": "A hash inside quotes is text",
+        "code": "print('#1 student')",
+        "output": "#1 student"
+      },
+      {
+        "title": "Indentation decides what is inside if",
+        "code": "marks = 30\nif marks >= 40:\n    print('Pass')\nprint('Done')",
+        "output": "Done"
+      },
+      {
+        "title": "Moving one line changes the output",
+        "code": "marks = 30\nif marks >= 40:\n    print('Pass')\n    print('Done')\nprint('End')",
+        "output": "End"
+      },
+      {
+        "title": "Wrong indentation is an error",
+        "code": "code = 'if True:\\nprint(1)'\ntry:\n    exec(code)\nexcept IndentationError:\n    print('IndentationError')",
+        "output": "IndentationError"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "How do you write a comment in Python?",
+        "answer": "Start the line with #. Python ignores everything after # on that line."
+      },
+      {
+        "question": "Does Python have multi-line comments?",
+        "answer": "Not officially. Use # on each line. Triple-quoted strings are often used as docstrings, not comments."
+      },
+      {
+        "question": "What is a docstring?",
+        "answer": "A triple-quoted string written as the first statement of a function, class or module to describe it."
+      },
+      {
+        "question": "Why is indentation important in Python?",
+        "answer": "Indentation defines code blocks (if, for, def). Wrong indentation changes logic or raises IndentationError."
+      },
+      {
+        "question": "How many spaces does PEP 8 recommend for indentation?",
+        "answer": "4 spaces per level."
+      },
+      {
+        "question": "Is # inside a string a comment?",
+        "answer": "No. print('#1') prints #1 because the hash is part of the text."
+      }
+    ]
   },
   {
     "id": "day-09",
@@ -258,7 +722,65 @@
       "title": "Follow the example",
       "code": "print(10 // 3)\nprint(10 % 3)",
       "output": "3\n1"
-    }
+    },
+    "codingExamples": [
+      {
+        "title": "Floor division and remainder",
+        "code": "print(10 // 3)\nprint(10 % 3)",
+        "output": "3\n1"
+      },
+      {
+        "title": "Share ten sweets among three friends",
+        "code": "sweets = 10\nfriends = 3\nprint('Each:', sweets // friends)\nprint('Left:', sweets % friends)",
+        "output": "Each: 3\nLeft: 1"
+      },
+      {
+        "title": "Minutes to hours",
+        "code": "minutes = 135\nprint(minutes // 60, 'h', minutes % 60, 'min')",
+        "output": "2 h 15 min"
+      },
+      {
+        "title": "Normal division is always float",
+        "code": "print(10 / 2)\nprint(type(10 / 2).__name__)",
+        "output": "5.0\nfloat"
+      },
+      {
+        "title": "Power operator",
+        "code": "print(2 ** 10)\nprint(9 ** 0.5)",
+        "output": "1024\n3.0"
+      },
+      {
+        "title": "Operator precedence",
+        "code": "print(2 + 3 * 4)\nprint((2 + 3) * 4)",
+        "output": "14\n20"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is the difference between / and //?",
+        "answer": "/ always gives a float (7 / 2 = 3.5). // gives floor division (7 // 2 = 3)."
+      },
+      {
+        "question": "What does % do?",
+        "answer": "Returns the remainder, e.g. 10 % 3 = 1. Useful for even/odd checks: n % 2 == 0."
+      },
+      {
+        "question": "What does -7 // 2 return?",
+        "answer": "-4. Floor division rounds down towards negative infinity."
+      },
+      {
+        "question": "What is the power operator?",
+        "answer": "**, e.g. 2 ** 3 = 8."
+      },
+      {
+        "question": "What is the order of arithmetic operations?",
+        "answer": "Parentheses, then **, then * / // %, then + and -."
+      },
+      {
+        "question": "How do you get hours and minutes from total minutes?",
+        "answer": "hours = total // 60 and minutes = total % 60, or divmod(total, 60)."
+      }
+    ]
   },
   {
     "id": "day-10",
@@ -306,6 +828,14 @@
       {
         "question": "Can a comparison change a variable?",
         "answer": "A simple numeric comparison reads the values. In score = 40 followed by score == 50 the answer is False and score remains 40."
+      },
+      {
+        "question": "What is the difference between = and ==?",
+        "answer": "= assigns a value; == compares two values and returns True or False."
+      },
+      {
+        "question": "What does 'Zoo' < 'apple' return and why?",
+        "answer": "True. Strings compare by Unicode code points, and uppercase letters come before lowercase ones."
       }
     ],
     "codingExamples": [
@@ -313,6 +843,31 @@
         "title": "Compare a range",
         "code": "score = 88\nprint(0 <= score <= 100)",
         "output": "True"
+      },
+      {
+        "title": "Equal and not equal",
+        "code": "print(5 == 5)\nprint(5 != 5)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "Pass mark check",
+        "code": "score = 40\nprint(score > 40)\nprint(score >= 40)",
+        "output": "False\nTrue"
+      },
+      {
+        "title": "Strings compare letter by letter",
+        "code": "print('apple' < 'banana')\nprint('Zoo' < 'apple')",
+        "output": "True\nTrue"
+      },
+      {
+        "title": "int and float compare by value",
+        "code": "print(1 == 1.0)",
+        "output": "True"
+      },
+      {
+        "title": "Store a comparison result",
+        "code": "age = 17\nis_adult = age >= 18\nprint(is_adult)",
+        "output": "False"
       }
     ]
   },
@@ -363,6 +918,14 @@
       {
         "question": "Does not always return a Boolean?",
         "answer": "Yes. For example, not 0 gives True and not \"False\" gives False because that string contains characters."
+      },
+      {
+        "question": "What is short-circuit evaluation?",
+        "answer": "and stops at the first falsy value, or stops at the first truthy value, so the rest is not evaluated."
+      },
+      {
+        "question": "How do you give a default value using or?",
+        "answer": "name = user_name or 'Guest' uses 'Guest' when user_name is empty."
       }
     ],
     "codingExamples": [
@@ -370,6 +933,31 @@
         "title": "Guard against division by zero",
         "code": "n = 0\nprint(n != 0 and 10 / n > 2)",
         "output": "False"
+      },
+      {
+        "title": "and needs both",
+        "code": "print(True and True)\nprint(True and False)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "or needs any one",
+        "code": "print(False or True)\nprint(False or False)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "not flips the value",
+        "code": "print(not True)\nprint(not 0)",
+        "output": "False\nTrue"
+      },
+      {
+        "title": "Short-circuit skips the error",
+        "code": "print(False and (1 / 0 > 1))",
+        "output": "False"
+      },
+      {
+        "title": "Default value with or",
+        "code": "name = ''\nprint(name or 'Guest')",
+        "output": "Guest"
       }
     ]
   },

@@ -372,7 +372,7 @@ export function NoteDetailPage() {
                     <span className="font-mono text-xs font-semibold text-[#38BDF8]">
                       {ex.title}
                     </span>
-                    <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400">
                       Example {i + 1}
                     </span>
                   </div>
@@ -480,7 +480,7 @@ export function NoteDetailPage() {
                   <Terminal className="h-3.5 w-3.5" />
                   {note.codeSnippet.title}
                 </span>
-                <span className="text-[10px] uppercase tracking-wider text-slate-500">
+                <span className="text-[10px] uppercase tracking-wider text-slate-400">
                   Python
                 </span>
               </div>

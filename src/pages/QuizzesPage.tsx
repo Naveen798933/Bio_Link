@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Award,
@@ -24,9 +24,13 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { useAuthStore } from '../stores/useAuthStore';
 import { CylindricalCard } from '../components/cards/CylindricalCard';
 import {demo,sharedSource} from '../utils/playground';
-import { PythonCodeEditor } from '../components/coding/PythonCodeEditor';
 import { PythonMascot } from '../components/mascot/PythonMascot';
 import type { AttemptResponse, Difficulty, QuizCategory } from '../types/quiz';
+
+// The editor (CodeMirror + Pyodide glue) only loads once the playground is opened.
+const PythonCodeEditor = lazy(() =>
+  import('../components/coding/PythonCodeEditor').then((m) => ({ default: m.PythonCodeEditor })),
+);
 
 const GUEST_SESSION_KEY = 'pm_guest_session_v2';
 
@@ -703,7 +707,7 @@ export function QuizzesPage() {
           </button>
         </div>
 
-        {opened&&<div hidden={!showPlayground}><PythonCodeEditor key={hash} playground initialCode={shared??demo} /></div>}
+        {opened&&<div hidden={!showPlayground}><Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-white/[0.04]" aria-label="Loading editor" />}><PythonCodeEditor key={hash} playground initialCode={shared??demo} /></Suspense></div>}
       </section>
     </div>
   );

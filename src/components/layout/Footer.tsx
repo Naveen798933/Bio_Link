@@ -68,7 +68,7 @@ export function Footer() {
         </nav>
       </div>
       <div className="mx-auto mt-8 max-w-5xl px-4 sm:px-6">
-        <p className="border-t border-white/[0.05] pt-5 text-center text-[11px] text-slate-500 md:text-left">
+        <p className="border-t border-white/[0.05] pt-5 text-center text-[11px] text-slate-400 md:text-left">
           &copy; {new Date().getFullYear()} {brandName}. Made for learners in Telugu.
         </p>
       </div>

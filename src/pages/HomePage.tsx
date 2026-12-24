@@ -83,7 +83,7 @@ export function HomePage() {
         liveSettings?.showQuizzesSection === false
       )
         return false;
-      if (item.id === 'careers' && liveSettings?.showCareersSection === false)
+      if (item.id === 'jobs-internships' && liveSettings?.showCareersSection === false)
         return false;
       return true;
     })
@@ -94,7 +94,7 @@ export function HomePage() {
           ? liveSettings?.heroBadgeNotes || item.badge
           : item.id === 'python-quizzes'
             ? liveSettings?.heroBadgeQuizzes || item.badge
-            : item.id === 'careers'
+            : item.id === 'jobs-internships'
               ? liveSettings?.heroBadgeCareers || item.badge
               : item.badge,
     }));
@@ -427,7 +427,7 @@ export function HomePage() {
                     {String(day).padStart(2,'0')}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{label}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-sky-300" />
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-300" />
                 </Link>
               </li>
             ))}

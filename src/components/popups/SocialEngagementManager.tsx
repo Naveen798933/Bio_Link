@@ -317,7 +317,7 @@ export function SocialEngagementManager() {
             <button
               type="button"
               onClick={() => closePopup(true)}
-              className="shrink-0 text-[11px] text-slate-500 underline-offset-2 hover:text-slate-300 hover:underline"
+              className="shrink-0 text-[11px] text-slate-400 underline-offset-2 hover:text-slate-300 hover:underline"
             >
               Don&apos;t show again
             </button>

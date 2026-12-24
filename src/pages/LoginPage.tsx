@@ -119,7 +119,7 @@ export function LoginPage() {
           Continue with Google
         </button>
 
-        <div className="my-4 flex items-center gap-3 text-[11px] text-slate-500">
+        <div className="my-4 flex items-center gap-3 text-[11px] text-slate-400">
           <div className="h-px flex-1 bg-white/10" />
           OR EMAIL
           <div className="h-px flex-1 bg-white/10" />
