@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getAllNotes, getNoteByDay, getVisibleJobs, getJobBySlug, isOpenOpportunity } from '../services/contentService';
+import { getAllNotes, getNoteByDay, withBundledLessonContent, getVisibleJobs, getJobBySlug, isOpenOpportunity } from '../services/contentService';
 import { homepageSections } from '../data/navigation';
 import { getSafeExternalUrl } from '../utils/validation';
 
@@ -33,6 +33,8 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       status: 'published',
     });
     expect(getNoteByDay(15)?.codingExamples).toHaveLength(10);
+    const cms = withBundledLessonContent([{ ...getNoteByDay(3)!, codingExamples: [], interviewQa: [] }]);
+    expect(cms[0].codingExamples?.length).toBe(getNoteByDay(3)?.codingExamples?.length);
     for (let day = 1; day <= 11; day++) {
       expect(getNoteByDay(day)?.codingExamples?.length).toBeGreaterThanOrEqual(6);
       expect(getNoteByDay(day)?.interviewQa?.length).toBeGreaterThanOrEqual(6);
