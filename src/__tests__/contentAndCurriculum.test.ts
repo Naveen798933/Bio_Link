@@ -33,6 +33,10 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       status: 'published',
     });
     expect(getNoteByDay(15)?.codingExamples).toHaveLength(10);
+    for (let day = 1; day <= 11; day++) {
+      expect(getNoteByDay(day)?.codingExamples?.length).toBeGreaterThanOrEqual(6);
+      expect(getNoteByDay(day)?.interviewQa?.length).toBeGreaterThanOrEqual(6);
+    }
     expect(getNoteByDay(15)?.interviewQa).toHaveLength(10);
     expect(getNoteByDay(14)).toMatchObject({
       instagramReelUrl: 'https://www.instagram.com/reel/DhRta87IyRO/',
