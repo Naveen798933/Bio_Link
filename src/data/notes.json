@@ -745,19 +745,130 @@
     "id": "day-15",
     "day": 15,
     "title": "String Indexing & Slicing",
-    "description": "Extract characters and substrings precisely using zero-based indexing, negative indices, and [start:stop:step].",
-    "summary": "Python's slice notation makes extracting substrings, reversing strings, and stepping through characters effortless.",
-    "keyTakeaways": [],
+    "description": "Read single characters with positive and negative indexes, avoid IndexError and extract substrings with [start:stop:step].",
+    "summary": "Every character in a string has a zero-based position. Indexing returns one character, negative indexes count from the end, and slicing with [start:stop:step] returns a new substring without ever raising IndexError.",
+    "keyTakeaways": [
+      "Indexes start at 0; the last character is at len(text) - 1.",
+      "Negative indexes count from the end: text[-1] is the last character.",
+      "An index outside the string raises IndexError, but an out-of-range slice does not.",
+      "text[start:stop] includes start and excludes stop.",
+      "Omitted start or stop defaults to the beginning or end of the string.",
+      "A step of -1 walks backwards, so text[::-1] reverses a string."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day15.pdf",
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
+    "publishedDate": "2026-12-24",
+    "status": "published",
+    "isPublic": true,
     "tags": [
       "strings",
       "indexing",
-      "slicing"
+      "slicing",
+      "negative-indexing",
+      "reverse-string"
+    ],
+    "codeSnippet": {
+      "title": "Reverse a string",
+      "code": "text = 'Python'\nprint(text[::-1])",
+      "output": "nohtyP"
+    },
+    "youtubeShortUrl": "https://youtube.com/shorts/6E-1m7G-RHk",
+    "instagramReelUrl": null,
+    "studyNotes": "What is indexing?\nA string is an ordered sequence, so every character has a position called an index. Python counts from 0: in 'Python', P is at index 0 and n is at index 5. Write the index in square brackets, text[0], to read one character. The result is a new string of length 1. The last valid positive index is always len(text) - 1.\n\nNegative indexing\nNegative indexes count backwards from the end. text[-1] is the last character, text[-2] is the second last, and text[-len(text)] is the first. This is useful when you need the end of a string without calculating its length first.\n\nIndexError\nReading a position that does not exist raises IndexError: string index out of range. For 'Python', valid indexes are 0 to 5 and -1 to -6, so text[6] and text[-7] both fail. An empty string has no valid index at all. Check len() before indexing when the length can change.\n\nSlicing with start and stop\nA slice text[start:stop] returns the characters from start up to, but not including, stop. 'Python'[0:2] is 'Py'. The number of characters is stop - start when both are in range. Omit start to begin at the first character and omit stop to continue to the end: text[:3] and text[3:]. text[:] copies the whole value.\n\nThe step value\nThe third part, step, controls how many positions to move each time. text[::2] takes every second character. A negative step moves from right to left, so text[::-1] returns the string reversed. With a negative step, start should be to the right of stop, for example text[4:1:-1]. A step of 0 raises ValueError.\n\nSlices are forgiving\nUnlike indexing, slicing never raises IndexError. Out-of-range bounds are clipped to the string, so 'Python'[2:100] gives 'thon' and 'Python'[10:20] gives an empty string. Negative bounds work in slices too: text[-4:] returns the last four characters.\n\nCommon mistakes\nRemember that stop is excluded: text[0:3] has three characters, not four. Indexing cannot change a string because strings are immutable; text[0] = 'J' raises TypeError. Build a new string instead, such as 'J' + text[1:]. String methods are covered in Day 16.",
+    "codingExamples": [
+      {
+        "title": "Positive indexing",
+        "code": "text = 'Python'\nprint(text[0])\nprint(text[3])\nprint(text[5])",
+        "output": "P\nh\nn"
+      },
+      {
+        "title": "Last index from len()",
+        "code": "text = 'Python'\nlast = len(text) - 1\nprint(last)\nprint(text[last])",
+        "output": "5\nn"
+      },
+      {
+        "title": "Negative indexing",
+        "code": "text = 'Python'\nprint(text[-1])\nprint(text[-2])\nprint(text[-6])",
+        "output": "n\no\nP"
+      },
+      {
+        "title": "Catch IndexError",
+        "code": "text = 'Python'\ntry:\n    print(text[6])\nexcept IndexError as error:\n    print('IndexError:', error)",
+        "output": "IndexError: string index out of range"
+      },
+      {
+        "title": "Slice with start and stop",
+        "code": "text = 'PythonMama'\nprint(text[0:6])\nprint(text[6:10])",
+        "output": "Python\nMama"
+      },
+      {
+        "title": "Omit start or stop",
+        "code": "text = 'PythonMama'\nprint(text[:6])\nprint(text[6:])\nprint(text[:])",
+        "output": "Python\nMama\nPythonMama"
+      },
+      {
+        "title": "Negative slice bounds",
+        "code": "text = 'PythonMama'\nprint(text[-4:])\nprint(text[:-4])",
+        "output": "Mama\nPython"
+      },
+      {
+        "title": "Step through characters",
+        "code": "text = 'PythonMama'\nprint(text[::2])\nprint(text[1::2])",
+        "output": "PtoMm\nyhnaa"
+      },
+      {
+        "title": "Reverse a string",
+        "code": "text = 'Python'\nprint(text[::-1])\nprint(text[4:1:-1])",
+        "output": "nohtyP\noht"
+      },
+      {
+        "title": "Slices never go out of range",
+        "code": "text = 'Python'\nprint(text[2:100])\nprint(repr(text[10:20]))\nprint(len(text[10:20]))",
+        "output": "thon\n''\n0"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is the index of the first character in a Python string?",
+        "answer": "0. Python uses zero-based indexing."
+      },
+      {
+        "question": "What is the last valid positive index of a string?",
+        "answer": "len(text) - 1. For 'Python' it is 5."
+      },
+      {
+        "question": "What does text[-1] return?",
+        "answer": "The last character of the string."
+      },
+      {
+        "question": "When does indexing raise IndexError?",
+        "answer": "When the index is outside the valid range, such as 'Python'[6]."
+      },
+      {
+        "question": "Does slicing raise IndexError for out-of-range bounds?",
+        "answer": "No. Slice bounds are clipped, so 'Python'[2:100] returns 'thon'."
+      },
+      {
+        "question": "Is the stop index included in a slice?",
+        "answer": "No. text[start:stop] includes start and excludes stop."
+      },
+      {
+        "question": "What does text[::2] return?",
+        "answer": "Every second character, starting from index 0."
+      },
+      {
+        "question": "How do you reverse a string in one line?",
+        "answer": "Use text[::-1]."
+      },
+      {
+        "question": "Can you change a character with text[0] = 'J'?",
+        "answer": "No. Strings are immutable; build a new string such as 'J' + text[1:]."
+      },
+      {
+        "question": "What happens if the slice step is 0?",
+        "answer": "Python raises ValueError: slice step cannot be zero."
+      }
     ]
   },
   {
