@@ -9,7 +9,7 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/notes/day/:day(1[0-2]|[1-9])",
+      "source": "/notes/day/:day([1-9][0-9]?|100)",
       "destination": "/lessons/:day.html"
     },
     {

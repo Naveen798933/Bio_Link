@@ -10,7 +10,7 @@ import {
 } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Analytics } from '@vercel/analytics/react';
-import { siteConfig } from './data/siteConfig';
+import { siteConfig, resolveLogoSrc } from './data/siteConfig';
 import {
   safeGetSessionStorage,
   safeSetSessionStorage,
@@ -169,7 +169,7 @@ function AppRouter() {
       <div className="min-h-screen bg-[#080F20] text-white flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-3xl border border-[#FFD43B]/35 bg-[#101C30]/95 p-7 text-center shadow-2xl">
           <img
-            src={liveSettings.logoUrl || siteConfig.logo.src}
+            src={resolveLogoSrc(liveSettings.logoUrl)}
             alt={liveSettings.brandName}
             className="mx-auto h-16 w-16 rounded-full border border-[#FFD43B]/60 object-cover"
           />

@@ -83,7 +83,7 @@ export function HomePage() {
         liveSettings?.showQuizzesSection === false
       )
         return false;
-      if (item.id === 'careers' && liveSettings?.showCareersSection === false)
+      if (item.id === 'jobs-internships' && liveSettings?.showCareersSection === false)
         return false;
       return true;
     })
@@ -94,7 +94,7 @@ export function HomePage() {
           ? liveSettings?.heroBadgeNotes || item.badge
           : item.id === 'python-quizzes'
             ? liveSettings?.heroBadgeQuizzes || item.badge
-            : item.id === 'careers'
+            : item.id === 'jobs-internships'
               ? liveSettings?.heroBadgeCareers || item.badge
               : item.badge,
     }));

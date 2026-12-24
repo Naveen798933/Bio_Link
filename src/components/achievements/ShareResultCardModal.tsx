@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Share2, X } from 'lucide-react';
-import { siteConfig } from '../../data/siteConfig';
+import { siteConfig, resolveLogoSrc } from '../../data/siteConfig';
 import { socialLinksConfig } from '../../services/contentService';
 import { useLivePublicSettings } from '../../hooks/useLiveContent';
 import { trackEvent } from '../../services/analytics';
@@ -134,7 +134,7 @@ export function ShareResultCardModal({
       ctx.drawImage(img, w / 2 - 110, 230, 220, 220);
       ctx.restore();
     };
-    img.src = liveSettings?.logoUrl || siteConfig.logo.src;
+    img.src = resolveLogoSrc(liveSettings?.logoUrl);
   }, [
     open,
     quizTitle,

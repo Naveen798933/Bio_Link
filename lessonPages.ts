@@ -91,6 +91,14 @@ export function lessonPages(): Plugin {
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Python Mama · Offline reader</title><style>body{background:#080f20;color:#eef5ff;font:17px/1.6 system-ui;max-width:680px;margin:2rem auto;padding:0 18px}h1{color:#ffda58}details{padding:16px;background:#101c30;border-radius:14px;margin:12px 0}summary,a{color:#76e4d5;cursor:pointer;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#050914;padding:12px;border-radius:10px}</style><body data-offline-reader><a href="/notes">← Back to Python Mama</a><h1>Offline reader</h1><p>Open a lesson to review key points and examples. Reconnect for quizzes, PDFs and the editor.</p>' +
         content +
         '</body></html>';
+      // Every /notes/day/1-100 URL is rewritten to /lessons/N.html (vercel.json).
+      // Days without a published lesson get the plain SPA shell so they never 404.
+      const built = new Set(
+        lessons.filter((n) => n.isPublic && n.status === 'published').map((n) => n.day),
+      );
+      for (let day = 1; day <= 100; day++) {
+        if (!built.has(day)) writeFileSync('dist/lessons/' + day + '.html', template);
+      }
       writeFileSync('dist/offline.html', reader);
       writeFileSync(
         'dist/sw.js',

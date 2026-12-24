@@ -18,7 +18,8 @@ export function AppLayout({ children, suppressNotifications = false }: { childre
       <AnimatedBackground />
       <ScrollProgressBar />
       <Navbar />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 sm:px-6 sm:pt-8">
+      {/* min-h keeps the footer below the fold while lazy pages load (prevents layout shift) */}
+      <main className="mx-auto min-h-dvh w-full max-w-5xl flex-1 px-4 pt-6 sm:px-6 sm:pt-8">
         {children}
       </main>
       <Footer />

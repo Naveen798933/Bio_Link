@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { siteConfig } from '../../data/siteConfig';
+import { siteConfig, resolveLogoSrc } from '../../data/siteConfig';
 import { useLivePublicSettings } from '../../hooks/useLiveContent';
 
 interface BrandLogoProps {
@@ -23,7 +23,7 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const { data: liveSettings } = useLivePublicSettings();
-  const logoSrc = liveSettings?.logoUrl || siteConfig.logo.src;
+  const logoSrc = resolveLogoSrc(liveSettings?.logoUrl);
   const brandAlt = liveSettings?.brandName
     ? `${liveSettings.brandName} Logo`
     : siteConfig.logo.alt;

@@ -38,3 +38,14 @@ export const siteConfig: SiteConfig = {
       'vercel',
   },
 };
+
+/**
+ * The admin "logo URL" setting often points at the original 180 KB JPG.
+ * Serve the optimised 23 KB WebP for that file; keep any other custom URL.
+ */
+export function resolveLogoSrc(url?: string | null): string {
+  if (!url || /\/logo\/python-mama-logo\.(jpe?g|png)$/i.test(url)) {
+    return siteConfig.logo.src;
+  }
+  return url;
+}

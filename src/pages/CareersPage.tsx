@@ -257,13 +257,14 @@ export function CareersPage() {
             type="button"
             onClick={() => setShowFilters((prev) => !prev)}
             aria-expanded={showFilters}
+            aria-label={showFilters ? 'Hide filters' : 'Show filters'}
             className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-3 text-xs font-semibold transition ${
               showFilters
                 ? 'border-[#38BDF8]/60 bg-[#38BDF8]/15 text-[#38BDF8]'
                 : 'border-white/15 bg-[#0A1128]/90 text-slate-200 hover:border-white/30'
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Filters</span>
           </button>
         </div>
