@@ -43,6 +43,25 @@ export function notesWithPdfs(live: NoteItem[]): NoteItem[] {
   return Array.from(byDay.values()).sort((a, b) => a.day - b.day);
 }
 
+/**
+ * The CMS rows for older days were created before coding examples and interview
+ * Q&A existed, so they come back empty. Fill those sections from the bundled
+ * notes.json whenever the bundled list is richer; richer CMS content still wins.
+ */
+export function withBundledLessonContent(live: NoteItem[]): NoteItem[] {
+  return live.map((note) => {
+    const local = notesData.find((n) => n.day === note.day);
+    if (!local) return note;
+    const pick = <T,>(cms: T[] | undefined, bundled: T[] | undefined) =>
+      (bundled?.length ?? 0) > (cms?.length ?? 0) ? bundled : cms;
+    return {
+      ...note,
+      codingExamples: pick(note.codingExamples, local.codingExamples),
+      interviewQa: pick(note.interviewQa, local.interviewQa),
+    };
+  });
+}
+
 export function getAllNotes(): NoteItem[] {
   return notesData;
 }

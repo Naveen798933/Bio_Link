@@ -10,6 +10,7 @@ import {
   isOpenOpportunity,
   getAllCompanies,
   getAllNotes,
+  withBundledLessonContent,
   getCompanyBySlug,
   getJobsForCompany,
   getJobBySlug,
@@ -71,7 +72,7 @@ export function useLiveNotes() {
       const res = await apiRequest<{ notes: NoteItem[] }>('/api/notes', {
         cache: 'no-store',
       });
-      return saveList('notes',Array.isArray(res.notes) ? res.notes : []);
+      return saveList('notes', withBundledLessonContent(Array.isArray(res.notes) ? res.notes : []));
     },
     staleTime: 30_000,
     refetchOnWindowFocus: true,
