@@ -90,16 +90,41 @@ export function isLessonQuestion(q: StoredQuestion) {
 export async function selectRandomizedQuestions(
   input: SelectQuestionsInput
 ): Promise<QuizAttemptQuestionRecord[]> {
+  const selected = await selectRandomizedQuestionsWithPool(input);
+  return selected.questions;
+}
+
+/** Read a topic-sized pool once and reuse that same snapshot for the public attempt payload. */
+export async function selectRandomizedQuestionsWithPool(
+  input: SelectQuestionsInput,
+  knownPublishedDays?: readonly number[]
+): Promise<{ questions: QuizAttemptQuestionRecord[]; questionMap: Map<string, StoredQuestion> }> {
   const repo = getRepository();
   const [publishedDays, allPublished] = await Promise.all([
-    repo.getPublishedNoteDays(),
-    repo.getQuestions({ publishedOnly: true }),
+    knownPublishedDays ?? repo.getPublishedNoteDays(),
+    repo.getQuestions({
+      publishedOnly: true,
+      ...(input.category === 'topic' && input.dayNumber && !input.fixedQuestionIds
+        ? { dayNumber: input.dayNumber }
+        : {}),
+    }),
   ]);
   const publishedDaySet = new Set(publishedDays);
   const publishedPool = allPublished.filter((q) =>
     publishedDaySet.has(q.dayNumber)
   );
+  const questions = selectFromPublishedPool(input, publishedPool);
+  const selectedIds = new Set(questions.map(q => q.questionId));
+  return {
+    questions,
+    questionMap: new Map(publishedPool.filter(q => selectedIds.has(q.id)).map(q => [q.id, q])),
+  };
+}
 
+function selectFromPublishedPool(
+  input: SelectQuestionsInput,
+  publishedPool: StoredQuestion[]
+): QuizAttemptQuestionRecord[] {
   if (input.fixedQuestionIds) {
     const mapped = input.fixedQuestionIds
       .map((id) => publishedPool.find((q) => q.id === id))

@@ -20,7 +20,7 @@ export async function gradeQuizAttempt(
   displayName?: string
 ): Promise<QuizResultSummary> {
   const repo = getRepository();
-  const allQuestions = await repo.getQuestions();
+  const allQuestions = await repo.getQuestions({ questionIds: attempt.questions.map(q => q.questionId) });
   const questionMap = new Map<string, StoredQuestion>(
     allQuestions.map((q) => [q.id, q])
   );

@@ -7,9 +7,10 @@ import { adaptiveTurnstileGuard } from '../middleware/rateLimit.js';
 import {
   isLessonQuestion,
   sanitizeAttemptQuestionFromMap,
-  selectRandomizedQuestions,
+  selectRandomizedQuestionsWithPool,
 } from '../services/randomizationEngine.js';
 import { gradeQuizAttempt } from '../services/gradingService.js';
+import { getOrSetPublicCache } from '../services/publicCache.js';
 import {
   applyQuizGamification,
   getOrCreateTodayDailyChallenge,
@@ -46,23 +47,29 @@ function assertAttemptOwnership(
 quizRouter.get('/', async (_req, res, next) => {
   try {
     const repo = getRepository();
-    const [publishedDays, allPublished] = await Promise.all([
-      repo.getPublishedNoteDays(),
-      repo.getQuestions({ publishedOnly: true }),
-    ]);
-    const daySet = new Set(publishedDays);
-    const publishedQuestions = allPublished.filter((q) =>
-      daySet.has(q.dayNumber) && isLessonQuestion(q)
-    );
-
-    const dayCounts = publishedDays.map((day) => ({
-      day,
-      questionCount: publishedQuestions.filter((q) => q.dayNumber === day).length,
-    }));
+    // Only aggregate, unpersonalized counts are cached. Question text, answer keys,
+    // attempts and grading state never enter the public cache.
+    const catalog = await getOrSetPublicCache('notes:quiz-catalog', 30_000, async () => {
+      const [publishedDays, allPublished] = await Promise.all([
+        repo.getPublishedNoteDays(),
+        repo.getQuestions({ publishedOnly: true }),
+      ]);
+      const daySet = new Set(publishedDays);
+      const counts = new Map<number, number>();
+      let totalPublishedQuestions = 0;
+      for (const q of allPublished) {
+        if (!daySet.has(q.dayNumber) || !isLessonQuestion(q)) continue;
+        counts.set(q.dayNumber, (counts.get(q.dayNumber) ?? 0) + 1);
+        totalPublishedQuestions += 1;
+      }
+      return {
+        publishedDays: publishedDays.map(day => ({ day, questionCount: counts.get(day) ?? 0 })),
+        totalPublishedQuestions,
+      };
+    });
 
     res.json({
-      publishedDays: dayCounts,
-      totalPublishedQuestions: publishedQuestions.length,
+      ...catalog,
       categories: [
         { id: 'topic', title: 'Day-wise Topic Quiz', defaultCount: 10 },
         {
@@ -184,7 +191,7 @@ quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
       ? await repo.getUserRecentlySeenQuestionIds(userId)
       : new Set<string>();
 
-    const questions = await selectRandomizedQuestions({
+    const { questions, questionMap } = await selectRandomizedQuestionsWithPool({
       category: body.category,
       dayNumber: body.dayNumber,
       difficulty: body.difficulty,
@@ -192,7 +199,7 @@ quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
       recentlySeenQuestionIds: recentlySeen,
       mistakeQuestionIds: body.mistakeQuestionIds,
       fixedQuestionIds,
-    });
+    }, publishedDays);
 
     if (questions.length === 0) {
       throw new HttpError(
@@ -229,9 +236,6 @@ quizRouter.post('/start', adaptiveTurnstileGuard, async (req, res, next) => {
 
     await repo.createQuizAttempt(attempt);
 
-    const allQuestions = await repo.getQuestions();
-    const questionMap = new Map(allQuestions.map((q) => [q.id, q]));
-
     res.status(201).json({
       attemptId: attempt.id,
       guestSessionId: attempt.guestSessionId,
@@ -259,7 +263,7 @@ quizRouter.get('/attempt/:attemptId', async (req, res, next) => {
     const guestSessionId = req.query.guestSessionId as string | undefined;
     assertAttemptOwnership(attempt, req.authUser?.id, guestSessionId);
 
-    const allQuestions = await repo.getQuestions();
+    const allQuestions = await repo.getQuestions({ questionIds: attempt.questions.map(q => q.questionId) });
     const questionMap = new Map(allQuestions.map((q) => [q.id, q]));
 
     res.json({

@@ -70,11 +70,11 @@ export function useLiveNotes() {
     queryFn: async () => {
       if (!hasApi) return getAllNotes();
       const res = await apiRequest<{ notes: NoteItem[] }>('/api/notes', {
-        cache: 'no-store',
+        cache: 'no-cache',
       });
       return saveList('notes', withBundledLessonContent(Array.isArray(res.notes) ? res.notes : []));
     },
-    staleTime: 30_000,
+    staleTime: 45_000,
     refetchOnWindowFocus: true,
     initialData: hasApi ? undefined : getAllNotes(),
   });
@@ -89,11 +89,11 @@ export function useLiveCompanies() {
       if (!hasApi) return getAllCompanies();
       const res = await apiRequest<{ companies: CompanyItem[] }>(
         '/api/companies',
-        { cache: 'no-store' }
+        { cache: 'no-cache' }
       );
       return saveList('companies',Array.isArray(res.companies) ? res.companies : []);
     },
-    staleTime: 30_000,
+    staleTime: 45_000,
     refetchOnWindowFocus: true,
     initialData: hasApi ? undefined : getAllCompanies(),
   });
@@ -101,16 +101,18 @@ export function useLiveCompanies() {
 
 export function useLiveCompanyDetail(slug?: string) {
   const hasApi = isBackendApiConfigured();
+  const queryClient = useQueryClient();
   return useQuery<CompanyItem | null>({
     queryKey: ['cms', 'companies', 'slug', slug ?? ''],
     enabled: Boolean(slug),
+    placeholderData: () => queryClient.getQueryData<CompanyItem[]>(['cms', 'companies'])?.find(c => c.slug === slug),
     queryFn: async () => {
       if (!slug) return null;
       if (!hasApi) return getCompanyBySlug(slug) ?? null;
       try {
         return await apiRequest<CompanyItem>(
           `/api/companies/${encodeURIComponent(slug)}`,
-          { cache: 'no-store' }
+          { cache: 'no-cache' }
         );
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
@@ -119,49 +121,58 @@ export function useLiveCompanyDetail(slug?: string) {
         throw err;
       }
     },
-    staleTime: 30_000,
+    staleTime: 45_000,
     refetchOnWindowFocus: true,
     initialData:
       hasApi || !slug ? undefined : (getCompanyBySlug(slug) ?? null),
   });
 }
 
+const selectOpenJobs = (jobs: JobItem[]) => jobs.filter(isOpenOpportunity);
+const selectAllJobs = (jobs: JobItem[]) => jobs;
+
 export function useLiveOpportunities(includeClosed = true, options?: { enabled?: boolean; refreshMs?: number }) {
   const hasApi = isBackendApiConfigured();
+  // Careers, home and notifications share one canonical response and in-flight request.
+  // Selection is observer-specific; the cache always retains the full list.
   return useQuery<JobItem[]>({
     enabled: options?.enabled ?? true,
     refetchInterval: options?.refreshMs ?? false,
     refetchIntervalInBackground: false,
-    queryKey: ['cms', 'opportunities', includeClosed ? 'with-closed' : 'open'],
-    placeholderData: () => readList<JobItem>('jobs')?.filter(j=>includeClosed||isOpenOpportunity(j)),
+    queryKey: ['cms', 'opportunities'],
+    placeholderData: () => readList<JobItem>('jobs'),
     queryFn: async () => {
-      if (!hasApi) return getVisibleJobs(includeClosed);
+      if (!hasApi) return getVisibleJobs(true);
       const res = await apiRequest<{ opportunities: JobItem[] }>(
         '/api/opportunities',
-        { cache: 'no-store' }
+        { cache: 'no-cache' }
       );
-      const all = saveList('jobs',Array.isArray(res.opportunities) ? res.opportunities : []);
-      if (includeClosed) return all;
-      return all.filter(isOpenOpportunity);
+      return saveList('jobs',Array.isArray(res.opportunities) ? res.opportunities : []);
     },
-    staleTime: 30_000,
+    select: includeClosed ? selectAllJobs : selectOpenJobs,
+    staleTime: 45_000,
     refetchOnWindowFocus: true,
-    initialData: hasApi ? undefined : getVisibleJobs(includeClosed),
+    initialData: hasApi ? undefined : getVisibleJobs(true),
   });
 }
 
 export function useLiveOpportunityDetail(slug?: string) {
   const hasApi = isBackendApiConfigured();
+  const queryClient = useQueryClient();
   return useQuery<JobItem | null>({
     queryKey: ['cms', 'opportunities', 'slug', slug ?? ''],
     enabled: Boolean(slug),
+    placeholderData: () => {
+      const match = queryClient.getQueryData<JobItem[]>(['cms', 'opportunities'])?.find(job => job.slug === slug);
+      return match;
+    },
     queryFn: async () => {
       if (!slug) return null;
       if (!hasApi) return getJobBySlug(slug) ?? null;
       try {
         return await apiRequest<JobItem>(
           `/api/opportunities/${encodeURIComponent(slug)}`,
-          { cache: 'no-store' }
+          { cache: 'no-cache' }
         );
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
@@ -170,7 +181,7 @@ export function useLiveOpportunityDetail(slug?: string) {
         throw err;
       }
     },
-    staleTime: 30_000,
+    staleTime: 45_000,
     refetchOnWindowFocus: true,
     initialData: hasApi || !slug ? undefined : (getJobBySlug(slug) ?? null),
   });

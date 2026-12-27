@@ -367,6 +367,7 @@ adminRouter.post('/questions', async (req, res, next) => {
     };
 
     const created = await repo.createQuestion(question);
+    invalidatePublicCache('notes:quiz-catalog');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'create_question',
@@ -407,6 +408,7 @@ adminRouter.put('/questions/:id', async (req, res, next) => {
         normalizeWhitespace: tc.normalizeWhitespace ?? true,
       })),
     });
+    invalidatePublicCache('notes:quiz-catalog');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'update_question',
@@ -428,6 +430,7 @@ adminRouter.patch('/questions/:id/status', async (req, res, next) => {
     }
     const repo = getRepository();
     const updated = await repo.updateQuestionStatus(String(req.params.id), status);
+    invalidatePublicCache('notes:quiz-catalog');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: `question_status_${status}`,
@@ -457,6 +460,7 @@ adminRouter.post('/questions/:id/duplicate', async (req, res, next) => {
       updatedAt: now,
     };
     const saved = await repo.createQuestion(cloned);
+    invalidatePublicCache('notes:quiz-catalog');
     await repo.logAdminAction({
       adminUserId: req.authUser!.id,
       action: 'duplicate_question',
@@ -510,6 +514,7 @@ adminRouter.post('/questions/bulk-import', async (req, res, next) => {
         updatedAt: now,
       };
       const saved = await repo.createQuestion(q);
+      invalidatePublicCache('notes:quiz-catalog');
       createdIds.push(saved.id);
     }
 

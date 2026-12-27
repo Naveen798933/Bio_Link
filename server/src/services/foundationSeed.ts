@@ -12,6 +12,17 @@ function rowId(key: string) {
 }
 
 export async function seedFoundation(db: SupabaseClient) {
+  // Normal Render wake-ups should not perform six sequential marker requests.
+  // If any marker is absent, keep the original ordered, idempotent seed path.
+  const markerKeys = [
+    'python_foundation_01_09_v1', 'python_lesson_cases_01_09_v1',
+    'python_operators_10_11_v1', 'python_operator_links_10_11_v1',
+    'python_assignment_12_v1', 'python_lesson_cases_tenglish_v1',
+  ];
+  const { data: markers } = await db.from('site_settings').select('key,value')
+    .in('key', markerKeys).throwOnError();
+  if (markerKeys.every(key => markers?.some(row => row.key === key && row.value === true))) return;
+
   await seedLessons(db);
   await seedCases(db);
   await seedOperators(db);

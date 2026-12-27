@@ -1222,37 +1222,60 @@ export class SupabasePlatformRepository implements PlatformRepository {
   async getQuestions(filter?: {
     dayNumber?: number;
     publishedOnly?: boolean;
+    questionIds?: string[];
   }): Promise<StoredQuestion[]> {
     const db = getDb();
-    let query = db.from('questions').select(
-      `
-      *,
-      question_versions (
+    const ids = filter?.questionIds ? [...new Set(filter.questionIds)] : undefined;
+    if (ids && ids.length === 0) return [];
+
+    const baseQuery = () => {
+      let query = db.from('questions').select(
+        `
         *,
-        question_options (*),
-        question_answer_keys (*),
-        question_test_cases (*),
-        question_explanations (*)
-      )
-    `
-    );
-
-    if (filter?.dayNumber) {
-      query = query.eq(
-        'topic_id',
-        `day-${String(filter.dayNumber).padStart(2, '0')}`
+        question_versions (
+          *,
+          question_options (*),
+          question_answer_keys (*),
+          question_test_cases (*),
+          question_explanations (*)
+        )
+      `
       );
-    }
-    if (filter?.publishedOnly) {
-      query = query.eq('publication_status', 'published');
-    }
+      if (filter?.dayNumber) {
+        query = query.eq('topic_id', `day-${String(filter.dayNumber).padStart(2, '0')}`);
+      }
+      if (filter?.publishedOnly) {
+        query = query.eq('publication_status', 'published');
+      }
+      return query;
+    };
 
-    const { data, error } = await query;
+    const query = baseQuery();
+    const { data, error } = await (ids ? query.in('external_key', ids) : query);
     if (error) throw new Error(`getQuestions failed: ${error.message}`);
-
-    return (data ?? [])
+    const mapped = (data ?? [])
       .map((row) => this.mapQuestionRow(row as Record<string, unknown>))
       .filter((q): q is StoredQuestion => Boolean(q));
+
+    // Legacy rows may not have an external key. Only query UUID IDs that were
+    // not found by the indexed key lookup; do not fall back to the entire bank.
+    if (ids) {
+      const found = new Set(mapped.map(q => q.id));
+      const missingUuids = ids.filter(id => !found.has(id) &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+      if (missingUuids.length) {
+        const fallback = await baseQuery().in('id', missingUuids);
+        if (fallback.error) throw new Error(`getQuestions failed: ${fallback.error.message}`);
+        for (const row of fallback.data ?? []) {
+          const q = this.mapQuestionRow(row as Record<string, unknown>);
+          if (q && ids.includes(q.id) && !found.has(q.id)) {
+            mapped.push(q);
+            found.add(q.id);
+          }
+        }
+      }
+    }
+    return mapped;
   }
 
   async getQuestionById(idOrKey: string): Promise<StoredQuestion | null> {
