@@ -116,6 +116,7 @@ export interface PlatformRepository {
   getQuestions(filter?: {
     dayNumber?: number;
     publishedOnly?: boolean;
+    questionIds?: string[];
   }): Promise<StoredQuestion[]>;
   listQuestionsPaginated(filters: {
     page?: number;

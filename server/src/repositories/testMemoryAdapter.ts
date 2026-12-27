@@ -582,10 +582,12 @@ export class TestMemoryRepository implements PlatformRepository {
   async getQuestions(filter?: {
     dayNumber?: number;
     publishedOnly?: boolean;
+    questionIds?: string[];
   }): Promise<StoredQuestion[]> {
     return platformStore.questions.filter((q) => {
       if (filter?.dayNumber && q.dayNumber !== filter.dayNumber) return false;
       if (filter?.publishedOnly && q.publicationStatus !== 'published') return false;
+      if (filter?.questionIds && !filter.questionIds.includes(q.id)) return false;
       return true;
     });
   }
