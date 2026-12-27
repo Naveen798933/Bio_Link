@@ -1463,38 +1463,510 @@
     "id": "day-16",
     "day": 16,
     "title": "String Methods",
-    "description": "Transform, clean, search, and split text with upper(), strip(), replace(), split(), and join().",
-    "summary": "Python ships with powerful built-in string methods that return transformed strings without mutating the original.",
-    "keyTakeaways": [],
+    "description": "Transform, clean, search and split text using built-in string methods.",
+    "summary": "A string method is called using text.method(). It returns a result without modifying the original string. Assign the returned value to save it.",
+    "keyTakeaways": [
+      "Methods and immutability: A string method is called using text.method().",
+      "Change case: upper() changes letters to uppercase, lower() changes letters to lowercase, title() capitalizes words, and capitalize() uppercases the first character while lowercasing the rest.",
+      "Remove unwanted spaces: strip() removes leading and trailing whitespace, lstrip() removes it from the left, and rstrip() removes it from the right.",
+      "Find and replace: replace(old, new) returns a string with matching occurrences replaced.",
+      "Split and join: split() separates text into a list of words; split(',') uses a comma separator.",
+      "Practical mistakes: Methods are case-sensitive unless you normalize text first."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day16.pdf",
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
+    "publishedDate": "2026-12-28",
+    "status": "published",
+    "isPublic": true,
     "tags": [
-      "strings",
-      "methods",
-      "parsing"
+      "string-methods",
+      "python",
+      "beginner"
+    ],
+    "codeSnippet": {
+      "title": "Uppercase",
+      "code": "print('python'.upper())",
+      "output": "PYTHON"
+    },
+    "youtubeShortUrl": null,
+    "instagramReelUrl": null,
+    "studyNotes": "Methods and immutability\nA string method is called using text.method(). It returns a result without modifying the original string. Assign the returned value to save it.\n\nChange case\nupper() changes letters to uppercase, lower() changes letters to lowercase, title() capitalizes words, and capitalize() uppercases the first character while lowercasing the rest. Use lower() to normalize user-entered text.\n\nRemove unwanted spaces\nstrip() removes leading and trailing whitespace, lstrip() removes it from the left, and rstrip() removes it from the right. Spaces inside the string stay unchanged.\n\nFind and replace\nreplace(old, new) returns a string with matching occurrences replaced. count(substring) counts non-overlapping occurrences. find(substring) returns the first index or -1 when not found; index() raises ValueError instead.\n\nSplit and join\nsplit() separates text into a list of words; split(',') uses a comma separator. separator.join(items) combines strings using that separator. startswith() and endswith() return Boolean values.\n\nPractical mistakes\nMethods are case-sensitive unless you normalize text first. Call methods with parentheses. Store returned strings when you need the changed result. join() requires string elements.",
+    "codingExamples": [
+      {
+        "title": "Uppercase",
+        "code": "print('python'.upper())",
+        "output": "PYTHON"
+      },
+      {
+        "title": "Lowercase",
+        "code": "print('PYTHON'.lower())",
+        "output": "python"
+      },
+      {
+        "title": "Title case",
+        "code": "print('python mama'.title())",
+        "output": "Python Mama"
+      },
+      {
+        "title": "Clean a username",
+        "code": "name = '  Naveen  '\nprint(name.strip())",
+        "output": "Naveen"
+      },
+      {
+        "title": "Replace text",
+        "code": "print('I like Java'.replace('Java', 'Python'))",
+        "output": "I like Python"
+      },
+      {
+        "title": "Find a substring",
+        "code": "print('Python Mama'.find('Mama'))\nprint('Python'.find('Java'))",
+        "output": "7\n-1"
+      },
+      {
+        "title": "Count letters",
+        "code": "print('banana'.count('a'))",
+        "output": "3"
+      },
+      {
+        "title": "Split words",
+        "code": "print('red,green,blue'.split(','))",
+        "output": "['red', 'green', 'blue']"
+      },
+      {
+        "title": "Join words",
+        "code": "print('-'.join(['Python', 'Mama']))",
+        "output": "Python-Mama"
+      },
+      {
+        "title": "Check an extension",
+        "code": "print('notes.pdf'.endswith('.pdf'))",
+        "output": "True"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is a string method?",
+        "answer": "A function available on a string object."
+      },
+      {
+        "question": "Does upper() change the original?",
+        "answer": "No, strings are immutable."
+      },
+      {
+        "question": "What does strip() remove?",
+        "answer": "Leading and trailing whitespace by default."
+      },
+      {
+        "question": "What is find() when absent?",
+        "answer": "-1."
+      },
+      {
+        "question": "How does index() differ?",
+        "answer": "It raises ValueError if absent."
+      },
+      {
+        "question": "What does split() return?",
+        "answer": "A list of strings."
+      },
+      {
+        "question": "What does join() do?",
+        "answer": "Combines string elements with a separator."
+      },
+      {
+        "question": "What does count() count?",
+        "answer": "Non-overlapping substring occurrences."
+      },
+      {
+        "question": "Are methods case-sensitive?",
+        "answer": "Most searches are case-sensitive."
+      },
+      {
+        "question": "How to check a file suffix?",
+        "answer": "Use endswith('.pdf')."
+      }
     ]
   },
   {
     "id": "day-17",
     "day": 17,
     "title": "String Formatting & F-Strings",
-    "description": "Format dynamic text, decimals, and alignment cleanly using modern Python f-strings.",
-    "summary": "F-strings (formatted string literals) evaluate expressions directly inside curly braces, providing fast, readable output formatting.",
-    "keyTakeaways": [],
+    "description": "Insert values into text and format numbers with f-strings.",
+    "summary": "Formatting combines data and readable labels, such as a receipt or a student report. An f-string begins with f immediately before the quote and evaluates expressions inside braces.",
+    "keyTakeaways": [
+      "Why formatting matters: Formatting combines data and readable labels, such as a receipt or a student report.",
+      "Variables and expressions: Use f'Hello {name}' for a variable and f'Total: {price * quantity}' for an expression.",
+      "Decimal precision: A colon inside braces begins a format specification.",
+      "Width and alignment: {value:>8} right-aligns within width 8.",
+      "Other formatting methods: str.format() fills replacement fields such as '{} scored {}'.format(name, marks).",
+      "Common mistakes: Do not omit the f prefix."
+    ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day17.pdf",
     "videoUrl": null,
-    "publishedDate": null,
-    "status": "coming_soon",
-    "isPublic": false,
+    "publishedDate": "2026-12-28",
+    "status": "published",
+    "isPublic": true,
     "tags": [
-      "strings",
-      "f-strings",
-      "formatting"
+      "string-formatting-f-strings",
+      "python",
+      "beginner"
+    ],
+    "codeSnippet": {
+      "title": "Greeting",
+      "code": "name = 'Mama'\nprint(f'Hello {name}!')",
+      "output": "Hello Mama!"
+    },
+    "youtubeShortUrl": null,
+    "instagramReelUrl": null,
+    "studyNotes": "Why formatting matters\nFormatting combines data and readable labels, such as a receipt or a student report. An f-string begins with f immediately before the quote and evaluates expressions inside braces.\n\nVariables and expressions\nUse f'Hello {name}' for a variable and f'Total: {price * quantity}' for an expression. Braces outside expression fields can be printed by doubling them: {{ and }}.\n\nDecimal precision\nA colon inside braces begins a format specification. {price:.2f} displays two digits after the decimal point. It changes display, not the stored numeric value.\n\nWidth and alignment\n{value:>8} right-aligns within width 8. Use < for left alignment, ^ for center and 04d to display an integer with leading zeros.\n\nOther formatting methods\nstr.format() fills replacement fields such as '{} scored {}'.format(name, marks). f-strings are usually easier to read for expressions.\n\nCommon mistakes\nDo not omit the f prefix. Use matching braces and valid expressions. Numeric format specifications must match the value type.",
+    "codingExamples": [
+      {
+        "title": "Greeting",
+        "code": "name = 'Mama'\nprint(f'Hello {name}!')",
+        "output": "Hello Mama!"
+      },
+      {
+        "title": "Multiple values",
+        "code": "name = 'Naveen'\nmarks = 85\nprint(f'{name}: {marks}')",
+        "output": "Naveen: 85"
+      },
+      {
+        "title": "Expression",
+        "code": "price = 50\nqty = 3\nprint(f'Total: {price * qty}')",
+        "output": "Total: 150"
+      },
+      {
+        "title": "Decimal precision",
+        "code": "price = 99.5\nprint(f'{price:.2f}')",
+        "output": "99.50"
+      },
+      {
+        "title": "Leading zeros",
+        "code": "day = 7\nprint(f'Day {day:02d}')",
+        "output": "Day 07"
+      },
+      {
+        "title": "Percentage",
+        "code": "ratio = 0.75\nprint(f'{ratio:.0%}')",
+        "output": "75%"
+      },
+      {
+        "title": "Right alignment",
+        "code": "print(f'|{42:>5}|')",
+        "output": "|   42|"
+      },
+      {
+        "title": "Braces",
+        "code": "print(f'{{Python}}')",
+        "output": "{Python}"
+      },
+      {
+        "title": "Format method",
+        "code": "print('{} scored {}'.format('Asha', 90))",
+        "output": "Asha scored 90"
+      },
+      {
+        "title": "Receipt",
+        "code": "item = 'Book'\nprice = 120.5\nprint(f'{item}: Rs. {price:.2f}')",
+        "output": "Book: Rs. 120.50"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is an f-string?",
+        "answer": "A formatted string literal prefixed by f or F."
+      },
+      {
+        "question": "What are braces used for?",
+        "answer": "They mark replacement fields."
+      },
+      {
+        "question": "Can expressions be used?",
+        "answer": "Yes, e.g. {2 + 3}."
+      },
+      {
+        "question": "What is :.2f?",
+        "answer": "A fixed-point format with two decimal places."
+      },
+      {
+        "question": "Does formatting change the number?",
+        "answer": "No. It returns formatted text."
+      },
+      {
+        "question": "How to print literal braces?",
+        "answer": "Double them."
+      },
+      {
+        "question": "What does :04d do?",
+        "answer": "Adds leading zeros to at least four digits."
+      },
+      {
+        "question": "What does :>8 do?",
+        "answer": "Right-aligns a value in a field of width 8."
+      },
+      {
+        "question": "What if the f prefix is missing?",
+        "answer": "Ordinary text is produced; placeholders are not evaluated."
+      },
+      {
+        "question": "What is an alternative?",
+        "answer": "The str.format() method."
+      }
+    ]
+  },
+  {
+    "id": "day-18",
+    "day": 18,
+    "title": "Boolean Values",
+    "description": "Understand True and False, truthiness and Boolean conversion.",
+    "summary": "bool represents two values, True and False. They are case-sensitive Python keywords, not strings. Comparisons such as 10 > 5 produce Boolean values.",
+    "keyTakeaways": [
+      "Boolean data type: bool represents two values, True and False.",
+      "Truthiness: bool(value) reports whether a value is truthy.",
+      "Comparisons and logic: Comparison operators produce Boolean results.",
+      "Practical use: Store a condition in a variable, such as has_access = age >= 18.",
+      "Common mistakes: Write True and False with capitals and without quotes."
+    ],
+    "handwrittenPages": [],
+    "pdfUrl": "/notes/PythonMama_Day18.pdf",
+    "videoUrl": null,
+    "publishedDate": "2026-12-28",
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "boolean-values",
+      "python",
+      "beginner"
+    ],
+    "codeSnippet": {
+      "title": "Boolean values",
+      "code": "print(True)\nprint(False)",
+      "output": "True\nFalse"
+    },
+    "youtubeShortUrl": null,
+    "instagramReelUrl": null,
+    "studyNotes": "Boolean data type\nbool represents two values, True and False. They are case-sensitive Python keywords, not strings. Comparisons such as 10 > 5 produce Boolean values.\n\nTruthiness\nbool(value) reports whether a value is truthy. Zero, empty strings, empty containers and None are falsy. Nonzero numbers and nonempty strings are truthy, including the strings 'False' and '0'.\n\nComparisons and logic\nComparison operators produce Boolean results. not reverses truthiness. For Boolean inputs, and is true when both operands are true, and or is true when either is true. With arbitrary objects, and/or return an operand rather than necessarily a bool.\n\nPractical use\nStore a condition in a variable, such as has_access = age >= 18. Boolean variables are useful for decisions, validation and checking whether something is empty.\n\nCommon mistakes\nWrite True and False with capitals and without quotes. bool('False') is True because the string is nonempty. Do not confuse assignment (=) with equality (==).",
+    "codingExamples": [
+      {
+        "title": "Boolean values",
+        "code": "print(True)\nprint(False)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "Boolean type",
+        "code": "print(type(True).__name__)",
+        "output": "bool"
+      },
+      {
+        "title": "Compare numbers",
+        "code": "print(10 > 5)\nprint(10 == 5)",
+        "output": "True\nFalse"
+      },
+      {
+        "title": "Convert numbers",
+        "code": "print(bool(0))\nprint(bool(-4))",
+        "output": "False\nTrue"
+      },
+      {
+        "title": "Convert text",
+        "code": "print(bool(''))\nprint(bool('False'))",
+        "output": "False\nTrue"
+      },
+      {
+        "title": "Check None",
+        "code": "print(bool(None))",
+        "output": "False"
+      },
+      {
+        "title": "Logical and",
+        "code": "print(True and False)",
+        "output": "False"
+      },
+      {
+        "title": "Logical or",
+        "code": "print(False or True)",
+        "output": "True"
+      },
+      {
+        "title": "Logical not",
+        "code": "print(not True)",
+        "output": "False"
+      },
+      {
+        "title": "Check eligibility",
+        "code": "age = 20\neligible = age >= 18\nprint(eligible)",
+        "output": "True"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What are Boolean values?",
+        "answer": "True and False."
+      },
+      {
+        "question": "What type are they?",
+        "answer": "bool."
+      },
+      {
+        "question": "Is 'False' false in bool()?",
+        "answer": "No; nonempty strings are truthy."
+      },
+      {
+        "question": "What is bool(0)?",
+        "answer": "False."
+      },
+      {
+        "question": "What is bool(-1)?",
+        "answer": "True."
+      },
+      {
+        "question": "What is bool('')?",
+        "answer": "False."
+      },
+      {
+        "question": "What is bool(None)?",
+        "answer": "False."
+      },
+      {
+        "question": "What does not do?",
+        "answer": "Reverses truthiness."
+      },
+      {
+        "question": "Do comparisons return bool?",
+        "answer": "Yes for ordinary built-in comparisons."
+      },
+      {
+        "question": "Does and always return bool?",
+        "answer": "No, it returns an operand. Boolean operands yield Boolean results."
+      }
+    ]
+  },
+  {
+    "id": "day-19",
+    "day": 19,
+    "title": "Python If Statement",
+    "description": "Run an indented block only when a condition is true.",
+    "summary": "An if statement lets a program execute code only when a condition is truthy. The syntax is if condition: followed by an indented block. Python evaluates the condition first.",
+    "keyTakeaways": [
+      "Decision making: An if statement lets a program execute code only when a condition is truthy.",
+      "Indentation and flow: Use consistent indentation, conventionally four spaces.",
+      "Conditions: Use comparisons, Boolean variables or truthy values as conditions.",
+      "Independent if statements: Two separate if statements are checked independently; both blocks may run when both conditions are true.",
+      "Common errors: Add the colon after the condition."
+    ],
+    "handwrittenPages": [],
+    "pdfUrl": "/notes/PythonMama_Day19.pdf",
+    "videoUrl": null,
+    "publishedDate": "2026-12-28",
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "python-if-statement",
+      "python",
+      "beginner"
+    ],
+    "codeSnippet": {
+      "title": "Check age",
+      "code": "age = 20\nif age >= 18:\n    print('Eligible')",
+      "output": "Eligible"
+    },
+    "youtubeShortUrl": null,
+    "instagramReelUrl": null,
+    "studyNotes": "Decision making\nAn if statement lets a program execute code only when a condition is truthy. The syntax is if condition: followed by an indented block. Python evaluates the condition first.\n\nIndentation and flow\nUse consistent indentation, conventionally four spaces. All statements at the same indentation in the block run when the condition is true. If it is false, Python skips the block and continues after it.\n\nConditions\nUse comparisons, Boolean variables or truthy values as conditions. Example: if balance >= 500: checks a minimum balance. Combine multiple requirements with and and or as needed.\n\nIndependent if statements\nTwo separate if statements are checked independently; both blocks may run when both conditions are true. Nested if statements are placed inside another indented block and are checked only if that outer block executes.\n\nCommon errors\nAdd the colon after the condition. Use == for equality and = for assignment. Indent the body consistently. An if statement can stand alone; else and elif are not required.",
+    "codingExamples": [
+      {
+        "title": "Check age",
+        "code": "age = 20\nif age >= 18:\n    print('Eligible')",
+        "output": "Eligible"
+      },
+      {
+        "title": "Skip false block",
+        "code": "age = 16\nif age >= 18:\n    print('Eligible')\nprint('Done')",
+        "output": "Done"
+      },
+      {
+        "title": "Check a Boolean",
+        "code": "is_logged_in = True\nif is_logged_in:\n    print('Welcome')",
+        "output": "Welcome"
+      },
+      {
+        "title": "Check balance",
+        "code": "balance = 800\nif balance >= 500:\n    print('Payment allowed')",
+        "output": "Payment allowed"
+      },
+      {
+        "title": "Check equality",
+        "code": "pin = 1234\nif pin == 1234:\n    print('Correct PIN')",
+        "output": "Correct PIN"
+      },
+      {
+        "title": "Check positive",
+        "code": "number = 5\nif number > 0:\n    print('Positive')",
+        "output": "Positive"
+      },
+      {
+        "title": "Check even number",
+        "code": "number = 12\nif number % 2 == 0:\n    print('Even')",
+        "output": "Even"
+      },
+      {
+        "title": "Combine conditions",
+        "code": "age = 21\nhas_id = True\nif age >= 18 and has_id:\n    print('Access granted')",
+        "output": "Access granted"
+      },
+      {
+        "title": "Independent checks",
+        "code": "marks = 92\nif marks >= 35:\n    print('Pass')\nif marks >= 90:\n    print('Excellent')",
+        "output": "Pass\nExcellent"
+      },
+      {
+        "title": "Nested if",
+        "code": "logged_in = True\nadmin = True\nif logged_in:\n    if admin:\n        print('Admin panel')",
+        "output": "Admin panel"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What does if do?",
+        "answer": "Executes its block if the condition is truthy."
+      },
+      {
+        "question": "What ends an if header?",
+        "answer": "A colon."
+      },
+      {
+        "question": "Why indentation?",
+        "answer": "It defines the block of statements."
+      },
+      {
+        "question": "What if condition is False?",
+        "answer": "The block is skipped."
+      },
+      {
+        "question": "Is else required?",
+        "answer": "No."
+      },
+      {
+        "question": "Which operator checks equality?",
+        "answer": "==."
+      },
+      {
+        "question": "Can conditions use and?",
+        "answer": "Yes, to require both truthy operands."
+      },
+      {
+        "question": "Can an if be inside another if?",
+        "answer": "Yes, with nested indentation."
+      },
+      {
+        "question": "Can two independent if blocks run?",
+        "answer": "Yes, if both conditions are true."
+      },
+      {
+        "question": "What happens after an if block?",
+        "answer": "Execution continues at the following statement outside it."
+      }
     ]
   }
 ]
