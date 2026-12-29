@@ -4,9 +4,9 @@ import { homepageSections } from '../data/navigation';
 import { getSafeExternalUrl } from '../utils/validation';
 
 describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
-  it('exposes strictly Day 01 through Day 19 publicly in exact order', () => {
+  it('exposes strictly Day 01 through Day 20 publicly in exact order', () => {
     const notes = getAllNotes();
-    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    expect(notes.map((n) => n.day)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
     expect(notes.map((n) => n.title)).toEqual([
       'Introduction to Python',
       'Python Installation & VS Code Setup',
@@ -27,10 +27,11 @@ describe('Python Mama Frontend Curriculum, Homepage & URL Safety', () => {
       'String Formatting & F-Strings',
       'Boolean Values',
       'Python If Statement',
+      'Python If-Else Statement',
     ]);
     expect(notes.every(n => n.status === 'published')).toBe(true);
-    expect(getNoteByDay(20)).toBeUndefined();
-    for (let day = 16; day <= 19; day++) {
+    expect(getNoteByDay(21)).toBeUndefined();
+    for (let day = 16; day <= 20; day++) {
       expect(getNoteByDay(day)?.codingExamples).toHaveLength(10);
       expect(getNoteByDay(day)?.interviewQa).toHaveLength(10);
     }
