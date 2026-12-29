@@ -1489,7 +1489,7 @@
       "code": "print('python'.upper())",
       "output": "PYTHON"
     },
-    "youtubeShortUrl": null,
+    "youtubeShortUrl": "https://youtube.com/shorts/PFKxRlMm33U",
     "instagramReelUrl": null,
     "studyNotes": "Methods and immutability\nA string method is called using text.method(). It returns a result without modifying the original string. Assign the returned value to save it.\n\nChange case\nupper() changes letters to uppercase, lower() changes letters to lowercase, title() capitalizes words, and capitalize() uppercases the first character while lowercasing the rest. Use lower() to normalize user-entered text.\n\nRemove unwanted spaces\nstrip() removes leading and trailing whitespace, lstrip() removes it from the left, and rstrip() removes it from the right. Spaces inside the string stay unchanged.\n\nFind and replace\nreplace(old, new) returns a string with matching occurrences replaced. count(substring) counts non-overlapping occurrences. find(substring) returns the first index or -1 when not found; index() raises ValueError instead.\n\nSplit and join\nsplit() separates text into a list of words; split(',') uses a comma separator. separator.join(items) combines strings using that separator. startswith() and endswith() return Boolean values.\n\nPractical mistakes\nMethods are case-sensitive unless you normalize text first. Call methods with parentheses. Store returned strings when you need the changed result. join() requires string elements.",
     "codingExamples": [
@@ -1617,7 +1617,7 @@
       "code": "name = 'Mama'\nprint(f'Hello {name}!')",
       "output": "Hello Mama!"
     },
-    "youtubeShortUrl": null,
+    "youtubeShortUrl": "https://youtube.com/shorts/d6f2Dxur75Q",
     "instagramReelUrl": null,
     "studyNotes": "Why formatting matters\nFormatting combines data and readable labels, such as a receipt or a student report. An f-string begins with f immediately before the quote and evaluates expressions inside braces.\n\nVariables and expressions\nUse f'Hello {name}' for a variable and f'Total: {price * quantity}' for an expression. Braces outside expression fields can be printed by doubling them: {{ and }}.\n\nDecimal precision\nA colon inside braces begins a format specification. {price:.2f} displays two digits after the decimal point. It changes display, not the stored numeric value.\n\nWidth and alignment\n{value:>8} right-aligns within width 8. Use < for left alignment, ^ for center and 04d to display an integer with leading zeros.\n\nOther formatting methods\nstr.format() fills replacement fields such as '{} scored {}'.format(name, marks). f-strings are usually easier to read for expressions.\n\nCommon mistakes\nDo not omit the f prefix. Use matching braces and valid expressions. Numeric format specifications must match the value type.",
     "codingExamples": [
@@ -1744,7 +1744,7 @@
       "code": "print(True)\nprint(False)",
       "output": "True\nFalse"
     },
-    "youtubeShortUrl": null,
+    "youtubeShortUrl": "https://youtube.com/shorts/fMdp6pMulBM",
     "instagramReelUrl": null,
     "studyNotes": "Boolean data type\nbool represents two values, True and False. They are case-sensitive Python keywords, not strings. Comparisons such as 10 > 5 produce Boolean values.\n\nTruthiness\nbool(value) reports whether a value is truthy. Zero, empty strings, empty containers and None are falsy. Nonzero numbers and nonempty strings are truthy, including the strings 'False' and '0'.\n\nComparisons and logic\nComparison operators produce Boolean results. not reverses truthiness. For Boolean inputs, and is true when both operands are true, and or is true when either is true. With arbitrary objects, and/or return an operand rather than necessarily a bool.\n\nPractical use\nStore a condition in a variable, such as has_access = age >= 18. Boolean variables are useful for decisions, validation and checking whether something is empty.\n\nCommon mistakes\nWrite True and False with capitals and without quotes. bool('False') is True because the string is nonempty. Do not confuse assignment (=) with equality (==).",
     "codingExamples": [
@@ -1871,7 +1871,7 @@
       "code": "age = 20\nif age >= 18:\n    print('Eligible')",
       "output": "Eligible"
     },
-    "youtubeShortUrl": null,
+    "youtubeShortUrl": "https://youtube.com/shorts/vP1XHqjyywU",
     "instagramReelUrl": null,
     "studyNotes": "Decision making\nAn if statement lets a program execute code only when a condition is truthy. The syntax is if condition: followed by an indented block. Python evaluates the condition first.\n\nIndentation and flow\nUse consistent indentation, conventionally four spaces. All statements at the same indentation in the block run when the condition is true. If it is false, Python skips the block and continues after it.\n\nConditions\nUse comparisons, Boolean variables or truthy values as conditions. Example: if balance >= 500: checks a minimum balance. Combine multiple requirements with and and or as needed.\n\nIndependent if statements\nTwo separate if statements are checked independently; both blocks may run when both conditions are true. Nested if statements are placed inside another indented block and are checked only if that outer block executes.\n\nCommon errors\nAdd the colon after the condition. Use == for equality and = for assignment. Indent the body consistently. An if statement can stand alone; else and elif are not required.",
     "codingExamples": [
@@ -1966,6 +1966,133 @@
       {
         "question": "What happens after an if block?",
         "answer": "Execution continues at the following statement outside it."
+      }
+    ]
+  },
+  {
+    "id": "day-20",
+    "day": 20,
+    "title": "Python If-Else Statement",
+    "description": "Choose between two actions based on a condition.",
+    "summary": "Use if-else to run one block when a condition is true and the alternative block otherwise.",
+    "keyTakeaways": [
+      "An if-else statement selects exactly one of two paths.",
+      "The if condition is evaluated for its truth value.",
+      "else has no condition and aligns with if.",
+      "Use colons and consistent four-space indentation.",
+      "Check boundary values and distinguish == from =."
+    ],
+    "handwrittenPages": [],
+    "pdfUrl": "/notes/PythonMama_Day20.pdf",
+    "videoUrl": null,
+    "publishedDate": "2026-12-29",
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "if-else",
+      "python",
+      "beginner"
+    ],
+    "codeSnippet": {
+      "title": "Pass or fail",
+      "code": "marks = 42\nif marks >= 35:\n    print('Pass')\nelse:\n    print('Fail')",
+      "output": "Pass"
+    },
+    "youtubeShortUrl": "https://youtube.com/shorts/tlgqzHURrp0",
+    "instagramReelUrl": null,
+    "studyNotes": "Two-way decisions\nIn Day 19, a standalone if executed a block only when its condition was truthy. An if-else statement adds a second path for the falsey case. Think of a student result: marks at least 35 means Pass; otherwise Fail.\n\nSyntax and flow\nWrite if condition: followed by an indented body. Align else: with if, then indent the alternative body. Python evaluates the condition once for this decision and runs exactly one branch. After that, execution continues outside the statement.\n\nTrace the example\nFor marks = 42, marks >= 35 evaluates to True, so Python prints Pass and skips else. For marks = 34, the condition is False and Python prints Fail. The boundary value 35 is included because >= means greater than or equal to.\n\nReal-world use\nA checkout can offer free delivery when the order total is at least 500. An ATM-style simulation can compare an amount with the available balance. A login simulation may compare strings. These are simplified learning examples, not production security or payment systems.\n\nCommon mistakes\nDo not write a condition after else. Include both colons and indent each body consistently (four spaces is conventional). Use == to compare equality, not =. Distinguish >= from > at boundary values. A line outside the conditional runs after either selected branch.",
+    "codingExamples": [
+      {
+        "title": "Pass or fail",
+        "code": "marks = 42\nif marks >= 35:\n    print('Pass')\nelse:\n    print('Fail')",
+        "output": "Pass"
+      },
+      {
+        "title": "Boundary case",
+        "code": "marks = 34\nif marks >= 35:\n    print('Pass')\nelse:\n    print('Fail')",
+        "output": "Fail"
+      },
+      {
+        "title": "Even or odd",
+        "code": "number = 7\nif number % 2 == 0:\n    print('Even')\nelse:\n    print('Odd')",
+        "output": "Odd"
+      },
+      {
+        "title": "Voting eligibility",
+        "code": "age = 18\nif age >= 18:\n    print('Eligible')\nelse:\n    print('Not eligible')",
+        "output": "Eligible"
+      },
+      {
+        "title": "ATM balance check",
+        "code": "balance = 500\namount = 600\nif amount <= balance:\n    print('Proceed')\nelse:\n    print('Insufficient balance')",
+        "output": "Insufficient balance"
+      },
+      {
+        "title": "Password match",
+        "code": "password = 'python'\nif password == 'python':\n    print('Access granted')\nelse:\n    print('Access denied')",
+        "output": "Access granted"
+      },
+      {
+        "title": "Free delivery",
+        "code": "total = 499\nif total >= 500:\n    print('Free delivery')\nelse:\n    print('Delivery charge applies')",
+        "output": "Delivery charge applies"
+      },
+      {
+        "title": "Boolean condition",
+        "code": "is_online = False\nif is_online:\n    print('Online')\nelse:\n    print('Offline')",
+        "output": "Offline"
+      },
+      {
+        "title": "Combine requirements",
+        "code": "age = 21\nhas_id = False\nif age >= 18 and has_id:\n    print('Enter')\nelse:\n    print('Cannot enter')",
+        "output": "Cannot enter"
+      },
+      {
+        "title": "Continue after the branch",
+        "code": "temperature = 30\nif temperature > 35:\n    print('Hot')\nelse:\n    print('Normal')\nprint('Done')",
+        "output": "Normal\nDone"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is an if-else statement?",
+        "answer": "A decision structure that runs one of two blocks according to the truth value of a condition."
+      },
+      {
+        "question": "Can both branches run?",
+        "answer": "No. In one execution of an if-else statement, exactly one branch runs."
+      },
+      {
+        "question": "Does else need a condition?",
+        "answer": "No. It handles every case where the if condition is falsey."
+      },
+      {
+        "question": "What is the difference between if and if-else?",
+        "answer": "A standalone if can skip its body; if-else always chooses one of two branches."
+      },
+      {
+        "question": "Where should else be placed?",
+        "answer": "Align it with the matching if and follow it with a colon."
+      },
+      {
+        "question": "How many spaces are recommended for the body?",
+        "answer": "Four spaces per indentation level."
+      },
+      {
+        "question": "Can a condition use logical operators?",
+        "answer": "Yes. and, or and not can combine or invert conditions."
+      },
+      {
+        "question": "What happens when marks equals 35 for marks >= 35?",
+        "answer": "The if branch executes because >= includes equality."
+      },
+      {
+        "question": "What is the difference between = and ==?",
+        "answer": "= assigns a value; == compares values for equality."
+      },
+      {
+        "question": "What happens after the chosen block?",
+        "answer": "Execution continues with the next statement outside the if-else structure."
       }
     ]
   }
