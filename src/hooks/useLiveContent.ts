@@ -199,12 +199,14 @@ async function fetchPublicOpportunitiesDirect(): Promise<JobItem[]> {
   const { data, error } = await client
     .from('opportunities')
     .select('*, companies(*)')
-    .in('status', ['active', 'demo_preview', 'closed'])
+    .in('status', ['active', 'closed'])
     .order('created_at', { ascending: false });
   if (error) throw new Error(`Direct jobs query failed: ${error.message}`);
   return (data ?? []).map((row) => mapPublicOpportunityRow(row as Record<string, unknown>));
 }
 
+const filterPublicJobs = (jobs: JobItem[]) =>
+  jobs.filter((job) => job.status === 'active' || job.status === 'closed');
 const selectOpenJobs = (jobs: JobItem[]) => jobs.filter(isOpenOpportunity);
 const selectAllJobs = (jobs: JobItem[]) => jobs;
 
@@ -217,13 +219,16 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     refetchInterval: options?.refreshMs ?? false,
     refetchIntervalInBackground: false,
     queryKey: ['cms', 'opportunities'],
-    placeholderData: () => readList<JobItem>('jobs'),
+    placeholderData: () => {
+      const cachedJobs = readList<JobItem>('jobs');
+      return cachedJobs ? filterPublicJobs(cachedJobs) : undefined;
+    },
     queryFn: async () => {
       let apiError: unknown;
       if (hasApi) {
         try {
           const res = await apiRequest<{ opportunities: JobItem[] }>('/api/opportunities');
-          const apiJobs = Array.isArray(res.opportunities) ? res.opportunities : [];
+          const apiJobs = filterPublicJobs(Array.isArray(res.opportunities) ? res.opportunities : []);
           if (apiJobs.length > 0) return saveList('jobs', apiJobs);
         } catch (error) {
           apiError = error;
@@ -232,7 +237,7 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
 
       try {
         const directJobs = await fetchPublicOpportunitiesDirect();
-        return saveList('jobs', directJobs);
+        return saveList('jobs', filterPublicJobs(directJobs));
       } catch (directError) {
         if (apiError) throw apiError;
         if (hasApi) throw directError;
@@ -244,7 +249,12 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     // Reuse persisted jobs immediately; realtime CMS sync invalidates this cache on edits.
     staleTime: 180_000,
     refetchOnWindowFocus: false,
-    initialData: readList<JobItem>('jobs') ?? (hasApi ? undefined : getVisibleJobs(true)),
+    initialData: (() => {
+      const cachedJobs = readList<JobItem>('jobs');
+      return cachedJobs
+        ? filterPublicJobs(cachedJobs)
+        : (hasApi ? undefined : filterPublicJobs(getVisibleJobs(true)));
+    })(),
   });
 }
 export function useLiveOpportunityDetail(slug?: string) {
