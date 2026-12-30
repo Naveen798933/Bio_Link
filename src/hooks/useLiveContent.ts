@@ -144,15 +144,15 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     queryFn: async () => {
       if (!hasApi) return getVisibleJobs(true);
       const res = await apiRequest<{ opportunities: JobItem[] }>(
-        '/api/opportunities',
-        { cache: 'no-cache' }
+        '/api/opportunities'
       );
       return saveList('jobs',Array.isArray(res.opportunities) ? res.opportunities : []);
     },
     select: includeClosed ? selectAllJobs : selectOpenJobs,
-    staleTime: 45_000,
-    refetchOnWindowFocus: true,
-    initialData: hasApi ? undefined : getVisibleJobs(true),
+    // Reuse persisted jobs immediately; realtime CMS sync invalidates this cache on edits.
+    staleTime: 180_000,
+    refetchOnWindowFocus: false,
+    initialData: hasApi ? readList<JobItem>('jobs') ?? undefined : getVisibleJobs(true),
   });
 }
 
