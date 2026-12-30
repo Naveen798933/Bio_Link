@@ -251,6 +251,8 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     select: includeClosed ? selectAllJobs : selectOpenJobs,
     // Reuse persisted jobs immediately; realtime CMS sync invalidates this cache on edits.
     staleTime: 180_000,
+    // Show the bundled list instantly, but always refresh it from the live source in the background.
+    initialDataUpdatedAt: 0,
     refetchOnWindowFocus: false,
     initialData: (() => {
       const cachedJobs = readList<JobItem>('jobs');
