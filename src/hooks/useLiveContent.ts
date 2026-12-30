@@ -221,7 +221,7 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     queryKey: ['cms', 'opportunities'],
     placeholderData: () => {
       const cachedJobs = readList<JobItem>('jobs');
-      return cachedJobs ? filterPublicJobs(cachedJobs) : undefined;
+      return cachedJobs?.length ? filterPublicJobs(cachedJobs) : filterPublicJobs(getVisibleJobs(true));
     },
     queryFn: async () => {
       let apiError: unknown;
@@ -237,7 +237,10 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
 
       try {
         const directJobs = await fetchPublicOpportunitiesDirect();
-        return saveList('jobs', filterPublicJobs(directJobs));
+        const publicJobs = filterPublicJobs(directJobs);
+        if (publicJobs.length > 0) return saveList('jobs', publicJobs);
+        // Temporary bundled fallback keeps verified listings visible while the live feed is repaired.
+        return saveList('jobs', filterPublicJobs(getVisibleJobs(true)));
       } catch (directError) {
         if (apiError) throw apiError;
         if (hasApi) throw directError;
@@ -251,9 +254,9 @@ export function useLiveOpportunities(includeClosed = true, options?: { enabled?:
     refetchOnWindowFocus: false,
     initialData: (() => {
       const cachedJobs = readList<JobItem>('jobs');
-      return cachedJobs
+      return cachedJobs?.length
         ? filterPublicJobs(cachedJobs)
-        : (hasApi ? undefined : filterPublicJobs(getVisibleJobs(true)));
+        : filterPublicJobs(getVisibleJobs(true));
     })(),
   });
 }
