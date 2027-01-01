@@ -1,4 +1,4 @@
-import { isPythonSandboxConfigured } from '../config/env.js';
+import { isPythonSandboxConfigured, serverEnv } from '../config/env.js';
 import { CURRICULUM_TOPICS, LEVELS, STARTER_BADGES, XP_CONFIG } from '../data/store.js';
 import { getRepository } from '../repositories/index.js';
 import { HttpError } from '../middleware/errorHandler.js';
@@ -233,98 +233,59 @@ export async function applyOfficialDailyScoreOutcome(params: {
 }> {
   const { attempt, result } = params;
   if (attempt.mode !== 'official' || !attempt.userId || !attempt.topicId) {
-    return {
-      passed: false,
-      officialScore: 0,
-      lockedNow: false,
-      totalOfficialPoints: 0,
-      unlockedNextDay: null,
-    };
+    return { passed: false, officialScore: 0, lockedNow: false, totalOfficialPoints: 0, unlockedNextDay: null };
   }
 
   const dayNumber = Number(attempt.topicId.replace('day-', ''));
   if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > MAX_COURSE_DAYS) {
-    return {
-      passed: false,
-      officialScore: 0,
-      lockedNow: false,
-      totalOfficialPoints: 0,
-      unlockedNextDay: null,
-    };
+    return { passed: false, officialScore: 0, lockedNow: false, totalOfficialPoints: 0, unlockedNextDay: null };
   }
 
   const repo = getRepository();
-  // Official daily scoring: strictly 1 point per fully correct answer (0..10)
   const scoreOutOfTen = Math.min(10, Math.max(0, result.correctCount));
   result.marksObtained = scoreOutOfTen;
   result.maxMarks = 10;
   result.percentage = Number(((scoreOutOfTen / 10) * 100).toFixed(1));
 
   if (scoreOutOfTen < OFFICIAL_DAY_PASS_MARKS) {
-    const existingCompletions = await repo.getOfficialCompletions(
-      attempt.userId,
-      COURSE_ID
-    );
-    const totalPts = existingCompletions.reduce(
-      (sum, c) => sum + c.officialScore,
-      0
-    );
+    const existingCompletions = await repo.getOfficialCompletions(attempt.userId, COURSE_ID);
     return {
       passed: false,
       officialScore: scoreOutOfTen,
       lockedNow: false,
-      totalOfficialPoints: totalPts,
+      totalOfficialPoints: existingCompletions.reduce((sum, completion) => sum + completion.officialScore, 0),
       unlockedNextDay: null,
     };
   }
 
-  // Pass >= 6/10 -> atomically lock official completion (idempotent if already locked)
-  const lockOutcome = await repo.lockOfficialDailyCompletion({
+  // Completion, course points, XP and streak now commit together and replay by attempt ID.
+  const applied = await repo.applyOfficialDailyOnce({
     userId: attempt.userId,
+    attemptId: attempt.id,
     courseId: COURSE_ID,
     dayNumber,
-    passingAttemptId: attempt.id,
     officialScore: scoreOutOfTen,
+    xpAward: XP_CONFIG.completeTopicQuiz + scoreOutOfTen * 3,
+    streakBonusXp: XP_CONFIG.sevenDayStreakBonus,
+    levels: LEVELS,
+    timezone: serverEnv.platformTimezone || 'Asia/Kolkata',
   });
 
-  if (lockOutcome.inserted) {
-    const xpAward = XP_CONFIG.completeTopicQuiz + scoreOutOfTen * 3;
-    const xpRes = await repo.awardXpIdempotent(
-      attempt.userId,
-      'official_daily_pass',
-      xpAward,
-      `official_pass:${attempt.userId}:day-${dayNumber}`,
-      { dayNumber, officialScore: scoreOutOfTen }
-    );
-    await recordQualifyingActivityAndStreak(
-      attempt.userId,
-      'official_daily_pass'
-    );
-    result.xpEarned = xpRes.awarded;
-    result.levelAfter = {
-      level: xpRes.profile.currentLevel,
-      title: xpRes.profile.levelTitle,
-      totalXp: xpRes.profile.totalXp,
-    };
-    result.streakAfter = xpRes.profile.currentStreak;
-  }
+  result.xpEarned = applied.xpEarned;
+  result.levelAfter = {
+    level: applied.currentLevel,
+    title: resolveLevel(applied.totalXp).title,
+    totalXp: applied.totalXp,
+  };
+  result.streakAfter = applied.currentStreak;
 
-  const allCompletions = await repo.getOfficialCompletions(
-    attempt.userId,
-    COURSE_ID
-  );
-  const totalPts = allCompletions.reduce((sum, c) => sum + c.officialScore, 0);
   const publishedDays = await repo.getPublishedNoteDays();
-  const unlockedNextDay = publishedDays.includes(dayNumber + 1)
-    ? dayNumber + 1
-    : null;
-
   return {
     passed: true,
-    officialScore: lockOutcome.record.officialScore,
-    lockedNow: lockOutcome.inserted,
-    totalOfficialPoints: totalPts,
-    unlockedNextDay,
+    officialScore: applied.officialScore,
+    lockedNow: applied.lockedNow,
+    totalOfficialPoints: applied.totalOfficialPoints,
+    unlockedNextDay: publishedDays.includes(dayNumber + 1) ? dayNumber + 1 : null,
   };
 }
 

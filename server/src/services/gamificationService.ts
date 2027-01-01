@@ -88,123 +88,27 @@ export async function applyQuizGamification(
   result: QuizResultSummary
 ): Promise<{ xpEarned: number; newBadges: string[]; profile: StudentProfile }> {
   const repo = getRepository();
-  let totalAwarded = 0;
-  const newBadges: string[] = [];
-  const isRetry = result.category === 'retry_mistakes';
-
-  if (!isRetry) {
-    const answerXp = result.correctCount * XP_CONFIG.correctQuizAnswer;
-    totalAwarded += (
-      await repo.awardXpIdempotent(
-        userId,
-        'quiz_correct_answers',
-        answerXp,
-        `quiz_answers:${result.attemptId}`
-      )
-    ).awarded;
-
-    const completionXp =
-      result.category === 'daily'
-        ? XP_CONFIG.completeDailyChallenge
-        : result.category.startsWith('mock')
-          ? XP_CONFIG.completeMockTest
-          : XP_CONFIG.completeTopicQuiz;
-
-    totalAwarded += (
-      await repo.awardXpIdempotent(
-        userId,
-        `quiz_complete_${result.category}`,
-        completionXp,
-        `quiz_complete:${result.attemptId}`
-      )
-    ).awarded;
-
-    if (result.percentage === 100 && result.totalQuestions > 0) {
-      totalAwarded += (
-        await repo.awardXpIdempotent(
-          userId,
-          'perfect_score_bonus',
-          XP_CONFIG.perfectQuizBonus,
-          `quiz_perfect:${result.attemptId}`
-        )
-      ).awarded;
-
-      if (await repo.grantBadge(userId, 'perfect_score')) {
-        newBadges.push('perfect_score');
-      }
-    }
-  }
-
-  const streakUpdate = await recordQualifyingActivityAndStreak(
+  // The database RPC commits XP, streak, revision deltas and badge grants together.
+  // Its attempt-keyed event row makes concurrent submits and post-crash retries safe.
+  const applied = await repo.applyQuizGamificationOnce(
     userId,
-    `quiz_${result.category}`
+    result,
+    LEVELS,
+    XP_CONFIG,
+    serverEnv.platformTimezone || 'Asia/Kolkata'
   );
-  totalAwarded += streakUpdate.bonusAwarded;
-
-  // Update revision records
-  const existingStats = await repo.getRevisionStats(userId);
-  const statMap = new Map(existingStats.map((s) => [s.conceptId, s]));
-
-  for (const item of result.review) {
-    const prev = statMap.get(item.conceptId) ?? {
-      topicId: item.topicId,
-      conceptId: item.conceptId,
-      incorrectCount: 0,
-      correctedCount: 0,
-      mastered: false,
-      lastPracticedAt: result.submittedAt,
-    };
-    if (item.isCorrect) {
-      prev.correctedCount += 1;
-      if (prev.correctedCount >= 2 && prev.correctedCount >= prev.incorrectCount) {
-        prev.mastered = true;
-      }
-    } else if (item.isAttempted) {
-      prev.incorrectCount += 1;
-      prev.mastered = false;
-    }
-    prev.lastPracticedAt = result.submittedAt;
-    statMap.set(item.conceptId, prev);
-    await repo.upsertRevisionStat(userId, prev);
-  }
 
   const profile = await repo.getOrCreateProfile(userId);
+  profile.currentLevel = applied.currentLevel;
+  profile.levelTitle = resolveLevel(applied.totalXp).title;
+  profile.totalXp = applied.totalXp;
+  profile.currentStreak = applied.currentStreak;
 
-  if (await repo.grantBadge(userId, 'quiz_rookie')) newBadges.push('quiz_rookie');
-  if (
-    result.category.startsWith('mock') &&
-    (await repo.grantBadge(userId, 'mock_test_warrior'))
-  ) {
-    newBadges.push('mock_test_warrior');
-  }
-  if (
-    profile.currentStreak >= 7 &&
-    (await repo.grantBadge(userId, 'consistent_learner'))
-  ) {
-    newBadges.push('consistent_learner');
-  }
-  if (
-    profile.currentStreak >= 30 &&
-    (await repo.grantBadge(userId, 'monthly_champion'))
-  ) {
-    newBadges.push('monthly_champion');
-  }
-  if (
-    profile.totalXp >= 6000 &&
-    (await repo.grantBadge(userId, 'python_champion'))
-  ) {
-    newBadges.push('python_champion');
-  }
-  if (
-    isRetry &&
-    result.accuracy >= 70 &&
-    (await repo.grantBadge(userId, 'comeback_hero'))
-  ) {
-    newBadges.push('comeback_hero');
-  }
-
-  const refreshed = await repo.getOrCreateProfile(userId);
-  return { xpEarned: totalAwarded, newBadges, profile: refreshed };
+  return {
+    xpEarned: applied.xpEarned,
+    newBadges: applied.newBadges,
+    profile,
+  };
 }
 
 export async function getOrCreateTodayDailyChallenge(): Promise<DailyChallengeRecord> {
