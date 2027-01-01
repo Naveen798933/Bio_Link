@@ -294,7 +294,6 @@ declare
   v_today date := (now() at time zone coalesce(nullif(p_timezone, ''), 'Asia/Kolkata'))::date;
   v_next_streak integer := 0;
   v_awarded integer := 0;
-  v_badge_level integer;
   v_key text;
 begin
   if p_user_id is null or p_attempt_id is null or p_day_number < 1 or p_day_number > 100
