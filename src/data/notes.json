@@ -2095,5 +2095,341 @@
         "answer": "Execution continues with the next statement outside the if-else structure."
       }
     ]
+  },
+  {
+    "id": "day-21",
+    "day": 21,
+    "title": "Python Elif Statement",
+    "description": "Use elif to test multiple conditions in order and choose the first matching result.",
+    "summary": "A student's marks can fall into different grade ranges. Python checks each condition from top to bottom and runs the first matching block.",
+    "keyTakeaways": [
+      "Use elif when there are multiple alternative conditions.",
+      "Conditions are checked from top to bottom; only the first matching branch runs.",
+      "The final else is optional and handles all remaining cases."
+    ],
+    "handwrittenPages": [],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": "2027-01-01",
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "elif",
+      "if-elif-else",
+      "conditions",
+      "control-flow"
+    ],
+    "codeSnippet": {
+      "title": "Follow the example",
+      "code": "marks = 82\nif marks >= 90:\n    print('A Grade')\nelif marks >= 75:\n    print('B Grade')\nelif marks >= 60:\n    print('C Grade')\nelse:\n    print('Needs Improvement')",
+      "output": "B Grade"
+    },
+    "codingExamples": [
+      {
+        "title": "Grade calculator",
+        "code": "marks = 82\nif marks >= 90:\n    print('A')\nelif marks >= 75:\n    print('B')\nelif marks >= 60:\n    print('C')\nelse:\n    print('D')",
+        "output": "B"
+      },
+      {
+        "title": "Positive, negative or zero",
+        "code": "n = -4\nif n > 0:\n    print('Positive')\nelif n < 0:\n    print('Negative')\nelse:\n    print('Zero')",
+        "output": "Negative"
+      },
+      {
+        "title": "Traffic light",
+        "code": "light = 'yellow'\nif light == 'red':\n    print('Stop')\nelif light == 'yellow':\n    print('Wait')\nelif light == 'green':\n    print('Go')\nelse:\n    print('Invalid')",
+        "output": "Wait"
+      },
+      {
+        "title": "Age category",
+        "code": "age = 18\nif age < 13:\n    print('Child')\nelif age < 20:\n    print('Teenager')\nelse:\n    print('Adult')",
+        "output": "Teenager"
+      },
+      {
+        "title": "Discount slab",
+        "code": "amount = 2500\nif amount >= 5000:\n    discount = 20\nelif amount >= 2000:\n    discount = 10\nelse:\n    discount = 0\nprint(discount, '%')",
+        "output": "10 %"
+      },
+      {
+        "title": "First matching branch",
+        "code": "value = 75\nif value >= 50:\n    print('Pass')\nelif value >= 70:\n    print('Good')\nelse:\n    print('Fail')",
+        "output": "Pass"
+      },
+      {
+        "title": "Combine conditions",
+        "code": "age = 20\nhas_id = True\nif age < 18:\n    print('Not eligible')\nelif age >= 18 and has_id:\n    print('Eligible')\nelse:\n    print('ID required')",
+        "output": "Eligible"
+      },
+      {
+        "title": "No else required",
+        "code": "temperature = 30\nif temperature > 35:\n    print('Hot')\nelif temperature >= 25:\n    print('Warm')",
+        "output": "Warm"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is elif?",
+        "answer": "elif means else if. It checks another condition when earlier conditions are False."
+      },
+      {
+        "question": "Can we use multiple elif blocks?",
+        "answer": "Yes. Any number of elif blocks can appear between if and optional else."
+      },
+      {
+        "question": "Is else compulsory?",
+        "answer": "No. The else block is optional."
+      },
+      {
+        "question": "How are elif conditions checked?",
+        "answer": "From top to bottom; the first True branch runs and the remaining branches are skipped."
+      },
+      {
+        "question": "Can elif appear without if?",
+        "answer": "No. An elif must follow an if or another elif."
+      },
+      {
+        "question": "What if no condition is True and else is absent?",
+        "answer": "No block in that conditional chain runs."
+      },
+      {
+        "question": "Difference between separate if statements and if-elif?",
+        "answer": "Separate if statements are checked independently; an if-elif chain executes only its first matching branch."
+      },
+      {
+        "question": "Can elif use logical operators?",
+        "answer": "Yes. Conditions can use and, or and not."
+      }
+    ],
+    "studyNotes": "ELIF STATEMENT\n\nSyntax:\nif condition1:\n    statements\nelif condition2:\n    statements\nelif condition3:\n    statements\nelse:\n    statements\n\nPython checks the if condition first. If False, it checks each elif in order. The first True block executes. If none match, else runs when present. Keep indentation consistent. Put higher or more specific ranges first when ranges overlap.\n\nReal-time uses: grades, traffic signals, ticket prices and discount slabs.\n\nChallenge: Take a person's age and print Child, Teenager or Adult using if-elif-else."
+  },
+  {
+    "id": "day-22",
+    "day": 22,
+    "title": "Nested If Conditions",
+    "description": "Place one if statement inside another to check a second requirement only after the first condition passes.",
+    "summary": "Event entry first checks the age rule. Only when the age requirement passes, the program checks whether the person has a valid ticket.",
+    "keyTakeaways": [
+      "A nested if is an if statement inside another conditional block.",
+      "The inner condition is checked only when execution reaches its outer block.",
+      "Indentation shows which if statement owns each block."
+    ],
+    "handwrittenPages": [],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": "2027-01-01",
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "nested-if",
+      "conditions",
+      "control-flow",
+      "indentation"
+    ],
+    "codeSnippet": {
+      "title": "Follow the example",
+      "code": "age = 18\nhas_ticket = True\nif age >= 18:\n    if has_ticket:\n        print('Entry allowed')\n    else:\n        print('Ticket required')\nelse:\n    print('Age restriction')",
+      "output": "Entry allowed"
+    },
+    "codingExamples": [
+      {
+        "title": "Age and ticket",
+        "code": "age = 18\nhas_ticket = True\nif age >= 18:\n    if has_ticket:\n        print('Entry allowed')\n    else:\n        print('Ticket required')\nelse:\n    print('Age restriction')",
+        "output": "Entry allowed"
+      },
+      {
+        "title": "Login and admin access",
+        "code": "logged_in = True\nis_admin = False\nif logged_in:\n    if is_admin:\n        print('Admin dashboard')\n    else:\n        print('User dashboard')\nelse:\n    print('Please login')",
+        "output": "User dashboard"
+      },
+      {
+        "title": "Pass and distinction",
+        "code": "marks = 92\nif marks >= 35:\n    if marks >= 90:\n        print('Pass with distinction')\n    else:\n        print('Pass')\nelse:\n    print('Fail')",
+        "output": "Pass with distinction"
+      },
+      {
+        "title": "Positive even or odd",
+        "code": "number = 8\nif number > 0:\n    if number % 2 == 0:\n        print('Positive even')\n    else:\n        print('Positive odd')\nelse:\n    print('Zero or negative')",
+        "output": "Positive even"
+      },
+      {
+        "title": "Username and password",
+        "code": "username = 'naveen'\npassword = 'python123'\nif username == 'naveen':\n    if password == 'python123':\n        print('Login successful')\n    else:\n        print('Wrong password')\nelse:\n    print('User not found')",
+        "output": "Login successful"
+      },
+      {
+        "title": "Shopping discount",
+        "code": "member = True\namount = 1200\nif member:\n    if amount >= 1000:\n        print('Discount applied')\n    else:\n        print('Spend more')\nelse:\n    print('Join membership')",
+        "output": "Discount applied"
+      },
+      {
+        "title": "Inner else branch",
+        "code": "age = 17\nif age >= 18:\n    if age >= 60:\n        print('Senior')\n    else:\n        print('Adult')\nelse:\n    print('Minor')",
+        "output": "Minor"
+      },
+      {
+        "title": "Nested check with two values",
+        "code": "balance = 500\namount = 300\nif balance > 0:\n    if amount <= balance:\n        print('Withdraw success')\n    else:\n        print('Insufficient balance')\nelse:\n    print('Account empty')",
+        "output": "Withdraw success"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is a nested if?",
+        "answer": "An if statement written inside another if or else block."
+      },
+      {
+        "question": "When does the inner if execute?",
+        "answer": "Only when execution enters the outer block containing it."
+      },
+      {
+        "question": "Why is indentation important?",
+        "answer": "It shows which statements belong to the outer and inner blocks."
+      },
+      {
+        "question": "Can we nest multiple if statements?",
+        "answer": "Yes, but too much nesting can reduce readability."
+      },
+      {
+        "question": "Nested if vs elif?",
+        "answer": "Nested if checks a condition inside a selected outer block; elif checks alternative conditions in the same chain."
+      },
+      {
+        "question": "Can else belong to an inner if?",
+        "answer": "Yes. Its indentation determines whether it belongs to the inner or outer if."
+      },
+      {
+        "question": "Give a real-world example.",
+        "answer": "An event system checks age first, then checks whether the person has a valid ticket."
+      },
+      {
+        "question": "Can logical operators replace nested if?",
+        "answer": "Sometimes. Conditions can be combined with and/or when the logic allows it."
+      }
+    ],
+    "studyNotes": "NESTED IF CONDITIONS\n\nSyntax:\nif outer_condition:\n    if inner_condition:\n        statements\n    else:\n        statements\nelse:\n    statements\n\nPython checks the outer condition first. If it is True, execution enters that block and checks the inner condition. If the outer condition is False, the inner if is skipped. An else matches the nearest if at the same indentation level.\n\nReal-time uses: login validation, event entry, ATM checks and shopping discounts.\n\nChallenge: Ask for age and ID availability. First check age >= 18, then check the ID inside that block."
+  },
+  {
+    "id": "day-23",
+    "day": 23,
+    "title": "Python For Loop",
+    "description": "Repeat a block of code for each item in a sequence or for each number produced by range().",
+    "summary": "Instead of writing the same print statement five times, use a for loop to repeat it automatically. A loop saves time and keeps code clean.",
+    "keyTakeaways": [
+      "A for loop repeats a block for each item in an iterable.",
+      "range(stop) starts at 0 and stops before stop.",
+      "Indentation decides which statements repeat inside the loop."
+    ],
+    "handwrittenPages": [],
+    "pdfUrl": null,
+    "videoUrl": null,
+    "publishedDate": "2027-01-01",
+    "status": "published",
+    "isPublic": true,
+    "tags": [
+      "for-loop",
+      "range",
+      "iteration",
+      "loops"
+    ],
+    "codeSnippet": {
+      "title": "Follow the example",
+      "code": "for number in range(1, 6):\n    print(number)",
+      "output": "1\n2\n3\n4\n5"
+    },
+    "codingExamples": [
+      {
+        "title": "Repeat a message five times",
+        "code": "for i in range(5):\n    print('Python Mama')",
+        "output": "Python Mama\nPython Mama\nPython Mama\nPython Mama\nPython Mama"
+      },
+      {
+        "title": "Numbers from 1 to 5",
+        "code": "for number in range(1, 6):\n    print(number)",
+        "output": "1\n2\n3\n4\n5"
+      },
+      {
+        "title": "Even numbers",
+        "code": "for number in range(2, 11, 2):\n    print(number)",
+        "output": "2\n4\n6\n8\n10"
+      },
+      {
+        "title": "Sum from 1 to 5",
+        "code": "total = 0\nfor number in range(1, 6):\n    total += number\nprint(total)",
+        "output": "15"
+      },
+      {
+        "title": "Shopping cart",
+        "code": "items = ['Milk', 'Bread', 'Eggs']\nfor item in items:\n    print(item)",
+        "output": "Milk\nBread\nEggs"
+      },
+      {
+        "title": "Attendance list",
+        "code": "students = ['Ravi', 'Sita', 'Maya']\nfor student in students:\n    print(student, '- Present')",
+        "output": "Ravi - Present\nSita - Present\nMaya - Present"
+      },
+      {
+        "title": "Reverse counting",
+        "code": "for number in range(5, 0, -1):\n    print(number)",
+        "output": "5\n4\n3\n2\n1"
+      },
+      {
+        "title": "Loop through characters",
+        "code": "for letter in 'MAMA':\n    print(letter)",
+        "output": "M\nA\nM\nA"
+      },
+      {
+        "title": "Multiplication table",
+        "code": "number = 3\nfor i in range(1, 6):\n    print(number, 'x', i, '=', number * i)",
+        "output": "3 x 1 = 3\n3 x 2 = 6\n3 x 3 = 9\n3 x 4 = 12\n3 x 5 = 15"
+      },
+      {
+        "title": "Stop with break",
+        "code": "for number in range(1, 6):\n    if number == 4:\n        break\n    print(number)",
+        "output": "1\n2\n3"
+      }
+    ],
+    "interviewQa": [
+      {
+        "question": "What is a for loop?",
+        "answer": "It iterates over items in an iterable and executes the loop body once for each item."
+      },
+      {
+        "question": "What does range(5) generate?",
+        "answer": "0, 1, 2, 3 and 4. The stop value 5 is excluded."
+      },
+      {
+        "question": "range(5) vs range(1, 6)?",
+        "answer": "The first produces 0 through 4; the second produces 1 through 5."
+      },
+      {
+        "question": "What are range() arguments?",
+        "answer": "range(start, stop, step). Start and step are optional; stop is required."
+      },
+      {
+        "question": "Is stop included?",
+        "answer": "No. The stop value is excluded."
+      },
+      {
+        "question": "How do you loop through a list?",
+        "answer": "Use for item in my_list: and indent the repeated statements."
+      },
+      {
+        "question": "What does break do?",
+        "answer": "It immediately terminates the nearest enclosing loop."
+      },
+      {
+        "question": "What does continue do?",
+        "answer": "It skips the rest of the current iteration and moves to the next one."
+      },
+      {
+        "question": "What if range() has a negative step?",
+        "answer": "It counts down, for example range(5, 0, -1) produces 5, 4, 3, 2, 1."
+      },
+      {
+        "question": "What is an iterable?",
+        "answer": "An object that provides its items one at a time, such as a list, tuple, string, set or range."
+      }
+    ],
+    "studyNotes": "FOR LOOP\n\nSyntax:\nfor variable in iterable:\n    statements\n\nrange() examples:\n- range(5) produces 0, 1, 2, 3, 4.\n- range(1, 6) produces 1, 2, 3, 4, 5.\n- range(2, 11, 2) produces 2, 4, 6, 8, 10.\n\nrange(start, stop, step): start is included, stop is excluded, and step controls the increment or decrement. A for loop gets the next item, assigns it to the loop variable, runs the indented body, and repeats until items finish. break stops the loop; continue skips to the next iteration.\n\nReal-time uses: attendance, shopping-cart items, totals and multiplication tables.\n\nChallenge: Print numbers 1 to 10 and calculate their sum. Expected sum: 55."
   }
 ]
