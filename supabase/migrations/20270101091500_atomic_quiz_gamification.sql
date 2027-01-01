@@ -37,7 +37,7 @@ declare
   v_percentage numeric := coalesce((p_result->>'percentage')::numeric, 0);
   v_accuracy numeric := coalesce((p_result->>'accuracy')::numeric, 0);
   v_submitted_at timestamptz := coalesce((p_result->>'submittedAt')::timestamptz, now());
-  v_today date := (now() at time zone coalesce(nullif(p_timezone, ''), 'Asia/Kolkata'))::date;
+  v_today date := (v_submitted_at at time zone coalesce(nullif(p_timezone, ''), 'Asia/Kolkata'))::date;
   v_total_xp integer;
   v_current_level integer;
   v_next_level integer;
