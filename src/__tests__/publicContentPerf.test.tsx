@@ -38,7 +38,7 @@ describe('Public opportunity query deduplication', () => {
     await waitFor(() => expect(result.current.all.data).toEqual(opportunities));
     expect(result.current.open.data).toEqual([opportunities[0]]);
     expect(apiRequest).toHaveBeenCalledTimes(1);
-    expect(apiRequest).toHaveBeenCalledWith('/api/opportunities', { cache: 'no-cache' });
+    expect(apiRequest).toHaveBeenCalledWith('/api/opportunities');
     expect(client.getQueryData(['cms', 'opportunities'])).toEqual(opportunities);
     unmount();
     client.clear();
