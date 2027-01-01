@@ -89,4 +89,43 @@ describe('quiz gamification idempotency', () => {
     expect(profile.earnedBadges.map((badge) => badge.badgeId)).toContain('perfect_score');
     expect(profile.earnedBadges.map((badge) => badge.badgeId)).toContain('quiz_rookie');
   });
+  it('locks an official daily pass and its rewards only once across retries and competing attempts', async () => {
+    const repo = getRepository();
+    const userId = 'official-idempotency-user-' + crypto.randomUUID();
+    const params = {
+      userId,
+      attemptId: crypto.randomUUID(),
+      courseId: '100-days-of-python',
+      dayNumber: 1,
+      officialScore: 8,
+      xpAward: XP_CONFIG.completeTopicQuiz + 8 * 3,
+      streakBonusXp: XP_CONFIG.sevenDayStreakBonus,
+      levels: LEVELS,
+      timezone: 'Asia/Kolkata',
+    };
+
+    const [first, concurrentRetry] = await Promise.all([
+      repo.applyOfficialDailyOnce(params),
+      repo.applyOfficialDailyOnce(params),
+    ]);
+    const laterRetry = await repo.applyOfficialDailyOnce(params);
+    const competingAttempt = await repo.applyOfficialDailyOnce({
+      ...params,
+      attemptId: crypto.randomUUID(),
+      officialScore: 9,
+    });
+
+    expect(concurrentRetry).toEqual(first);
+    expect(laterRetry).toEqual(first);
+    expect(first.lockedNow).toBe(true);
+    expect(first.officialScore).toBe(8);
+    expect(competingAttempt.lockedNow).toBe(false);
+    expect(competingAttempt.officialScore).toBe(8);
+    expect(competingAttempt.xpEarned).toBe(0);
+
+    const completions = await repo.getOfficialCompletions(userId, params.courseId);
+    expect(completions).toHaveLength(1);
+    expect(await repo.getXpTransactions(userId)).toHaveLength(1);
+  });
+
 });
