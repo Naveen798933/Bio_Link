@@ -928,7 +928,8 @@ export class TestMemoryRepository implements PlatformRepository {
     currentStreak: number,
     longestStreak: number,
     lastActiveDate: string,
-    activityDate: string
+    activityDate: string,
+    _activityType?: string
   ): Promise<void> {
     const profile = platformStore.getOrCreateProfile(userId);
     profile.currentStreak = currentStreak;
