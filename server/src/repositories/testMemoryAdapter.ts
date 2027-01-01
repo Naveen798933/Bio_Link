@@ -55,6 +55,13 @@ export class TestMemoryRepository implements PlatformRepository {
   private officialCompletions = new Map<string, OfficialDailyCompletion>();
   private grandAttempts = new Map<string, GrandTestAttemptRecord>();
   private grandResults = new Map<string, GrandTestResultSummary>();
+  private quizGamificationEvents = new Map<string, Promise<{
+    xpEarned: number;
+    newBadges: string[];
+    currentLevel: number;
+    totalXp: number;
+    currentStreak: number;
+  }>>();
   private certTemplate: CertificateTemplateRecord = {
     id: 'python-mama-official-v1',
     name: 'Python Mama Official Certificate (Gold & Navy)',
@@ -799,6 +806,117 @@ export class TestMemoryRepository implements PlatformRepository {
     profile.currentLevel = current.level;
     profile.levelTitle = current.title;
     return { awarded: xpAmount, profile };
+  }
+
+  async applyQuizGamificationOnce(
+    userId: string,
+    result: QuizResultSummary,
+    levels: Array<{ level: number; title: string; minXp: number }>,
+    xpConfig: {
+      correctQuizAnswer: number;
+      completeTopicQuiz: number;
+      completeDailyChallenge: number;
+      completeMockTest: number;
+      perfectQuizBonus: number;
+      sevenDayStreakBonus: number;
+    },
+    timezone: string
+  ): Promise<{
+    xpEarned: number;
+    newBadges: string[];
+    currentLevel: number;
+    totalXp: number;
+    currentStreak: number;
+  }> {
+    const key = result.attemptId;
+    const pending = this.quizGamificationEvents.get(key);
+    if (pending) return pending;
+
+    const operation = (async () => {
+      let xpEarned = 0;
+      const newBadges: string[] = [];
+      const isRetry = result.category === 'retry_mistakes';
+      const award = async (type: string, amount: number, idempotencyKey: string) => {
+        const response = await this.awardXpIdempotent(userId, type, amount, idempotencyKey);
+        xpEarned += response.awarded;
+      };
+
+      if (!isRetry) {
+        await award('quiz_correct_answers', result.correctCount * xpConfig.correctQuizAnswer, `quiz_answers:${key}`);
+        const completionXp = result.category === 'daily'
+          ? xpConfig.completeDailyChallenge
+          : result.category.startsWith('mock')
+            ? xpConfig.completeMockTest
+            : xpConfig.completeTopicQuiz;
+        await award(`quiz_complete_${result.category}`, completionXp, `quiz_complete:${key}`);
+        if (result.percentage === 100 && result.totalQuestions > 0) {
+          await award('perfect_score_bonus', xpConfig.perfectQuizBonus, `quiz_perfect:${key}`);
+          if (await this.grantBadge(userId, 'perfect_score')) newBadges.push('perfect_score');
+        }
+      }
+
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone || 'Asia/Kolkata',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(new Date(result.submittedAt));
+      const profileBefore = await this.getOrCreateProfile(userId);
+      let currentStreak = profileBefore.currentStreak;
+      if (profileBefore.lastActiveDate !== today) {
+        const [year, month, day] = today.split('-').map(Number);
+        const yesterday = new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+        currentStreak = profileBefore.lastActiveDate === yesterday ? profileBefore.currentStreak + 1 : 1;
+        await this.updateStreak(userId, currentStreak, Math.max(profileBefore.longestStreak, currentStreak), today, today, `quiz_${result.category}`);
+        if (currentStreak % 7 === 0) {
+          await award('streak_bonus_7d', xpConfig.sevenDayStreakBonus, `streak:${userId}:${today}:${currentStreak}`);
+        }
+      }
+
+      const stats = await this.getRevisionStats(userId);
+      const statMap = new Map(stats.map(item => [item.conceptId, item]));
+      for (const item of result.review) {
+        const previous = statMap.get(item.conceptId) ?? {
+          topicId: item.topicId, conceptId: item.conceptId, incorrectCount: 0,
+          correctedCount: 0, mastered: false, lastPracticedAt: result.submittedAt,
+        };
+        if (item.isCorrect) {
+          previous.correctedCount += 1;
+          if (previous.correctedCount >= 2 && previous.correctedCount >= previous.incorrectCount) previous.mastered = true;
+        } else if (item.isAttempted) {
+          previous.incorrectCount += 1;
+          previous.mastered = false;
+        }
+        previous.lastPracticedAt = result.submittedAt;
+        statMap.set(item.conceptId, previous);
+        await this.upsertRevisionStat(userId, previous);
+      }
+
+      if (await this.grantBadge(userId, 'quiz_rookie')) newBadges.push('quiz_rookie');
+      if (result.category.startsWith('mock') && await this.grantBadge(userId, 'mock_test_warrior')) newBadges.push('mock_test_warrior');
+      const profile = await this.getOrCreateProfile(userId);
+      if (profile.currentStreak >= 7 && await this.grantBadge(userId, 'consistent_learner')) newBadges.push('consistent_learner');
+      if (profile.currentStreak >= 30 && await this.grantBadge(userId, 'monthly_champion')) newBadges.push('monthly_champion');
+      if (profile.totalXp >= 6000 && await this.grantBadge(userId, 'python_champion')) newBadges.push('python_champion');
+      if (isRetry && result.accuracy >= 70 && await this.grantBadge(userId, 'comeback_hero')) newBadges.push('comeback_hero');
+
+      const refreshed = await this.getOrCreateProfile(userId);
+      let resolved = levels[0];
+      for (const level of levels) if (refreshed.totalXp >= level.minXp) resolved = level;
+      return {
+        xpEarned,
+        newBadges,
+        currentLevel: resolved.level,
+        totalXp: refreshed.totalXp,
+        currentStreak: refreshed.currentStreak,
+      };
+    })();
+
+    this.quizGamificationEvents.set(key, operation);
+    try {
+      return await operation;
+    } catch (error) {
+      this.quizGamificationEvents.delete(key);
+      throw error;
+    }
   }
 
   async getXpTransactions(userId: string): Promise<XpTransaction[]> {
