@@ -853,6 +853,35 @@ export class SupabasePlatformRepository implements PlatformRepository {
     if (error) throw new Error(`markNoteCompleted failed: ${error.message}`);
   }
 
+  async unmarkNoteCompleted(userId: string, day: number): Promise<void> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    const { error } = await db
+      .from('note_progress')
+      .update({ completed: false, completed_at: null, last_visited_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('topic_id', topicId);
+    if (error) throw new Error(`unmarkNoteCompleted failed: ${error.message}`);
+  }
+
+  async setNoteBookmark(userId: string, day: number, bookmarked: boolean): Promise<void> {
+    const db = getDb();
+    const topicId = `day-${String(day).padStart(2, '0')}`;
+    if (bookmarked) {
+      const { error } = await db
+        .from('bookmarks')
+        .upsert({ user_id: userId, topic_id: topicId }, { onConflict: 'user_id,topic_id' });
+      if (error) throw new Error(`setNoteBookmark failed: ${error.message}`);
+      return;
+    }
+    const { error } = await db
+      .from('bookmarks')
+      .delete()
+      .eq('user_id', userId)
+      .eq('topic_id', topicId);
+    if (error) throw new Error(`setNoteBookmark failed: ${error.message}`);
+  }
+
   async toggleNoteBookmark(userId: string, day: number): Promise<boolean> {
     const db = getDb();
     const topicId = `day-${String(day).padStart(2, '0')}`;
