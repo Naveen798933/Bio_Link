@@ -319,6 +319,26 @@ export interface PlatformRepository {
     passingAttemptId: string;
     officialScore: number;
   }): Promise<{ inserted: boolean; record: OfficialDailyCompletion }>;
+
+  applyOfficialDailyOnce(params: {
+    userId: string;
+    attemptId: string;
+    courseId: string;
+    dayNumber: number;
+    officialScore: number;
+    xpAward: number;
+    streakBonusXp: number;
+    levels: Array<{ level: number; title: string; minXp: number }>;
+    timezone: string;
+  }): Promise<{
+    officialScore: number;
+    lockedNow: boolean;
+    totalOfficialPoints: number;
+    xpEarned: number;
+    currentLevel: number;
+    totalXp: number;
+    currentStreak: number;
+  }>;
   correctOfficialDailyScore(params: {
     userId: string;
     courseId: string;
