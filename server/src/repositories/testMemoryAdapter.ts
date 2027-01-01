@@ -490,6 +490,15 @@ export class TestMemoryRepository implements PlatformRepository {
     return !exists;
   }
 
+  async setSavedOpportunity(userId: string, opportunityId: string, saved: boolean): Promise<void> {
+    const profile = platformStore.getOrCreateProfile(userId);
+    const exists = profile.savedOpportunityIds.includes(opportunityId);
+    if (saved && !exists) profile.savedOpportunityIds.push(opportunityId);
+    if (!saved && exists) {
+      profile.savedOpportunityIds = profile.savedOpportunityIds.filter((id) => id !== opportunityId);
+    }
+  }
+
   async toggleSavedOpportunity(
     userId: string,
     opportunityId: string
