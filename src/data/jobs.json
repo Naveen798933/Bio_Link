@@ -1,5 +1,763 @@
 [
   {
+    "id": "6c248336-20a7-415c-91f2-7d111f9085ad",
+    "slug": "amazon-quality-assurance-tech-1-10595858",
+    "companyId": "amazon",
+    "role": "Quality Assurance Tech 1",
+    "opportunityType": "job",
+    "location": "Bengaluru, Karnataka",
+    "locations": [
+      "Bengaluru, Karnataka"
+    ],
+    "workMode": "On-site",
+    "experience": "Entry-level; no minimum years specified",
+    "isFresherEligible": true,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [],
+    "eligibleBatches": [],
+    "qualification": "Enrolled in or completed a Bachelor’s degree or above in Computer Science, Computer Engineering or related fields at time of application",
+    "branches": [],
+    "skills": [],
+    "preferredSkills": [],
+    "description": "Amazon is hiring a Quality Assurance Tech 1 to validate software through manual and automated testing and help improve quality engineering processes.",
+    "responsibilities": [
+      "Create test plans and test cases",
+      "Perform functional, regression and integration testing",
+      "Develop automated tests and identify system quality issues",
+      "Collaborate with software development teams"
+    ],
+    "requirements": [
+      "Knowledge of C/C++, Python, Java or Perl",
+      "Computer science fundamentals including OOP, operating systems, algorithms and data structures",
+      "Project or technical internship experience preferred"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Official listing does not specify a graduation batch or closing date. Enrolled/completed degree is accepted; applicants should confirm current availability and full-time eligibility on Amazon Jobs."
+    ],
+    "applyUrl": "https://www.amazon.jobs/en/jobs/10595858/quality-assurance-tech-1",
+    "applicationPlatform": "Amazon Jobs",
+    "sourceUrl": "https://www.amazon.jobs/en/jobs/10595858/quality-assurance-tech-1",
+    "publishedAt": "2026-12-30 20:19:40.648793+00",
+    "createdAt": "2026-12-30 20:19:40.648793+00",
+    "postedDate": "2026-11-13",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:19:40.648793+00",
+    "status": "active",
+    "featured": false,
+    "department": "Systems, Quality & Security Engineering"
+  },
+  {
+    "id": "e293b697-18f2-4453-946c-a610369e0648",
+    "slug": "comcast-devops-engineer-1-r446151",
+    "companyId": "comcast",
+    "role": "DevOps Engineer 1",
+    "opportunityType": "job",
+    "location": "Chennai, Tamil Nadu",
+    "locations": [
+      "Chennai, Tamil Nadu"
+    ],
+    "workMode": "On-site",
+    "experience": "0–2 years",
+    "isFresherEligible": false,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [],
+    "eligibleBatches": [],
+    "qualification": "Bachelor’s degree preferred",
+    "branches": [],
+    "skills": [],
+    "preferredSkills": [],
+    "description": "Support DevOps practices, build and deployment automation, CI/CD and application operations.",
+    "responsibilities": [
+      "Assist with software development lifecycle processes",
+      "Contribute to CI/CD pipelines",
+      "Support application monitoring and operational stability"
+    ],
+    "requirements": [
+      "Bachelor’s degree preferred",
+      "0–2 years relevant work experience",
+      "DevOps and automation fundamentals"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Official listing posted 22 Dec 2026; experience range is 0–2 years. Fresher eligibility is not explicitly stated, so not marked fresher eligible."
+    ],
+    "applyUrl": "https://jobs.comcast.com/job/chennai/devops-engineer-1/45483/104955449792",
+    "applicationPlatform": "Comcast Careers",
+    "sourceUrl": "https://jobs.comcast.com/job/chennai/devops-engineer-1/45483/104955449792",
+    "publishedAt": "2026-12-30 20:18:51.776879+00",
+    "createdAt": "2026-12-30 20:18:51.776879+00",
+    "postedDate": "2026-12-22",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:18:51.776879+00",
+    "status": "active",
+    "featured": false,
+    "department": "DevOps"
+  },
+  {
+    "id": "7bafbb31-96fc-49c6-999e-62e6683e7988",
+    "slug": "amazon-programmer-analyst-10445885",
+    "companyId": "amazon",
+    "role": "Programmer/Analyst",
+    "opportunityType": "job",
+    "location": "Hyderabad, Telangana",
+    "locations": [
+      "Hyderabad, Telangana"
+    ],
+    "workMode": "On-site",
+    "experience": "Not specified",
+    "isFresherEligible": false,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [],
+    "eligibleBatches": [],
+    "qualification": "Bachelor’s degree or higher in Computer Science, Engineering or equivalent",
+    "branches": [],
+    "skills": [],
+    "preferredSkills": [],
+    "description": "Develop and maintain software projects and tools supporting Amazon network operations.",
+    "responsibilities": [
+      "Develop and enhance software projects",
+      "Automate manual configuration processes",
+      "Debug and troubleshoot application-level issues"
+    ],
+    "requirements": [
+      "Java, C++, C# or scripting such as SQL/Python",
+      "Data structures and algorithms",
+      "Software engineering practices: testing, version control, build and deployment"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Official Amazon portal currently displays Apply now. The job page does not specify an experience range or graduation batch; fresher eligibility is unconfirmed."
+    ],
+    "applyUrl": "https://www.amazon.jobs/en/jobs/10445885/programmer-analyst",
+    "applicationPlatform": "Amazon Jobs",
+    "sourceUrl": "https://www.amazon.jobs/en/jobs/10445885/programmer-analyst",
+    "publishedAt": "2026-12-30 20:18:51.776879+00",
+    "createdAt": "2026-12-30 20:18:51.776879+00",
+    "postedDate": "2026-09-17",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:18:51.776879+00",
+    "status": "active",
+    "featured": false,
+    "department": "Software Development"
+  },
+  {
+    "id": "c6bf6131-d78f-411a-9c6b-5fe7090915ce",
+    "slug": "thermo-fisher-software-test-engineer-i-r-01379612",
+    "companyId": "thermo-fisher-scientific",
+    "role": "Software Test Engineer I",
+    "opportunityType": "job",
+    "location": "Hyderabad, Telangana",
+    "locations": [
+      "Hyderabad, Telangana"
+    ],
+    "workMode": "On-site",
+    "experience": "No prior experience required",
+    "isFresherEligible": true,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [],
+    "eligibleBatches": [],
+    "qualification": "Bachelor’s degree; Computer Science, Software Engineering, Electronics/Electrical Engineering or related field preferred",
+    "branches": [],
+    "skills": [],
+    "preferredSkills": [],
+    "description": "Test software for scientific instruments and laboratory automation products.",
+    "responsibilities": [
+      "Plan and execute software test strategies, test cases and test protocols",
+      "Work with cross-functional product teams",
+      "Track defects and improve software quality"
+    ],
+    "requirements": [
+      "Software testing methodologies",
+      "Python, Java or JavaScript",
+      "Selenium, TestComplete or JUnit",
+      "JIRA/TestRail, Agile, Git, CI/CD and API testing"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Official listing states a Bachelor’s degree is required and no prior experience is required. Salary and closing date not confirmed."
+    ],
+    "applyUrl": "https://jobs.thermofisher.com/global/en/job/R-01379612/Software-Test-Engineer-I",
+    "applicationPlatform": "Thermo Fisher Careers",
+    "sourceUrl": "https://jobs.thermofisher.com/global/en/job/R-01379612/Software-Test-Engineer-I",
+    "publishedAt": "2026-12-30 20:18:51.776879+00",
+    "createdAt": "2026-12-30 20:18:51.776879+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:18:51.776879+00",
+    "status": "active",
+    "featured": false,
+    "department": "Research & Development"
+  },
+  {
+    "id": "65290e5c-ca19-4dc0-9563-83b997ce54e8",
+    "slug": "paypal-machine-learning-ai-intern-274924213809",
+    "companyId": "paypal",
+    "role": "Machine Learning, AI Intern",
+    "opportunityType": "internship",
+    "location": "Bengaluru, Chennai",
+    "locations": [
+      "Bengaluru, Chennai"
+    ],
+    "workMode": "Hybrid",
+    "experience": "0–1 years",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "Current undergraduate or graduate student"
+    ],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
+    "qualification": "Current undergraduate or graduate student graduating in 2026 or 2027.",
+    "branches": [
+      "CSE",
+      "IT",
+      "AI/ML",
+      "Data Science",
+      "Related branches"
+    ],
+    "skills": [
+      "Python",
+      "SQL",
+      "Machine Learning",
+      "Deep Learning",
+      "NLP"
+    ],
+    "preferredSkills": [
+      "PyTorch",
+      "Hugging Face",
+      "LLMs",
+      "RAG",
+      "Agentic systems",
+      "Knowledge graphs"
+    ],
+    "description": "PayPal three-month hybrid internship focused on building and evaluating LLM-powered applications and agentic systems using Python and SQL.",
+    "responsibilities": [
+      "Develop and iterate on LLM-based applications including RAG and multi-agent workflows",
+      "Create evaluation frameworks for model quality, safety, latency and cost",
+      "Conduct applied research and experiments",
+      "Prepare datasets and prototype graph-based solutions"
+    ],
+    "requirements": [
+      "Current student graduating in 2026 or 2027",
+      "Foundation in ML, deep learning and NLP",
+      "Python proficiency and basic SQL",
+      "PyTorch or Hugging Face familiarity"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Listing states 3-month internship, hybrid 3 days office/2 days remote, apply-by date 20 June 2027. Verify current status on PayPal careers before applying."
+    ],
+    "applyUrl": "https://paypal.eightfold.ai/careers/job/274924213809",
+    "applicationPlatform": "PayPal Careers",
+    "sourceUrl": "https://paypal.eightfold.ai/careers/job/274924213809",
+    "publishedAt": "2026-12-30 20:17:19.700801+00",
+    "createdAt": "2026-12-30 20:17:19.700801+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:17:19.700801+00",
+    "status": "active",
+    "featured": true,
+    "department": "AI / Machine Learning"
+  },
+  {
+    "id": "1003e40f-a06b-4d48-a277-37e75f0a2e08",
+    "slug": "bank-of-america-software-engineer-class-2027-chennai",
+    "companyId": "bank-of-america",
+    "role": "Software Engineer – Class of 2027",
+    "opportunityType": "job",
+    "location": "Chennai",
+    "locations": [
+      "Chennai"
+    ],
+    "workMode": "On-site",
+    "experience": "Up to 1 year",
+    "isFresherEligible": true,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "B.Tech",
+      "B.E",
+      "M.Tech",
+      "M.E"
+    ],
+    "eligibleBatches": [
+      "2027"
+    ],
+    "qualification": "Final-year students graduating in 2027 in Computer Science, Computer Engineering, IT, Mathematics & Computing, or Data Science and AI.",
+    "branches": [
+      "CSE",
+      "Computer Engineering",
+      "IT",
+      "Mathematics & Computing",
+      "Data Science and AI"
+    ],
+    "skills": [
+      "Java",
+      "C#/.NET",
+      "C++",
+      "Python",
+      "Databases",
+      "Distributed systems"
+    ],
+    "preferredSkills": [
+      "AI/ML",
+      "Cloud",
+      "Agile",
+      "JIRA",
+      "Linux/Unix"
+    ],
+    "description": "Bank of America Global Technology full-time Software Engineer opportunity in Chennai for the 2027 graduating class through BA Continuum India.",
+    "responsibilities": [
+      "Translate requirements into technical design specifications",
+      "Write code and unit tests",
+      "Participate in CI/CD releases and issue triage",
+      "Collaborate with global technology teams"
+    ],
+    "requirements": [
+      "2027 graduating batch only",
+      "B.E/B.Tech/M.E/M.Tech in eligible computing or related disciplines",
+      "At least 60% or 6.0 CGPA in last semester",
+      "No pending backlogs",
+      "No prior work experience required"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Listing states apply-by 18 January 2027. Apply link routes through Foundit, not Bank of America’s own career portal. Confirm role and eligibility before submitting."
+    ],
+    "applyUrl": "https://www.foundit.in/seeker/single-page-registration?gd=1&jobid=157981969",
+    "applicationPlatform": "Foundit application for Bank of America",
+    "sourceUrl": "https://careersat.tech/jobs/software-engineer-bank-of-america",
+    "publishedAt": "2026-12-30 20:17:19.700801+00",
+    "createdAt": "2026-12-30 20:17:19.700801+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:17:19.700801+00",
+    "status": "active",
+    "featured": true,
+    "department": "Software Engineering"
+  },
+  {
+    "id": "be9e659b-99ce-41d5-9cf7-63c3fd27b92b",
+    "slug": "paypal-cyber-security-engineer-intern-274924182109",
+    "companyId": "paypal",
+    "role": "Cyber Security Engineer – Intern",
+    "opportunityType": "internship",
+    "location": "Bengaluru",
+    "locations": [
+      "Bengaluru"
+    ],
+    "workMode": "Hybrid",
+    "experience": "0–1 years",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "Bachelor’s degree in progress"
+    ],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
+    "qualification": "Currently pursuing a bachelor’s degree in Computer Science, IT, Cyber Security, Information Security, Data Science or related field.",
+    "branches": [
+      "CSE",
+      "IT",
+      "Cyber Security",
+      "Information Security",
+      "Data Science",
+      "Related branches"
+    ],
+    "skills": [
+      "Python",
+      "Git",
+      "Linux",
+      "Networking",
+      "HTTP",
+      "Web application security"
+    ],
+    "preferredSkills": [
+      "OWASP Top 10",
+      "Threat modelling",
+      "Vulnerability assessment",
+      "Burp Suite",
+      "Wireshark"
+    ],
+    "description": "PayPal three-month hybrid cybersecurity internship in Bengaluru. Work with security engineers to review designs, test applications and document remediation findings.",
+    "responsibilities": [
+      "Review system and feature designs for security gaps",
+      "Perform security testing on web applications and workflows",
+      "Document findings and suggest remediation",
+      "Collaborate with engineering and product teams"
+    ],
+    "requirements": [
+      "Current bachelor’s student in a relevant discipline",
+      "Python and Git fundamentals",
+      "Basic networking, OS, APIs and web architecture",
+      "Curiosity and willingness to learn"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Listing states 3-month internship, hybrid 3 days office/2 days remote, apply-by date 20 June 2027. Verify current status on PayPal careers before applying."
+    ],
+    "applyUrl": "https://paypal.eightfold.ai/careers/job/274924182109",
+    "applicationPlatform": "PayPal Careers",
+    "sourceUrl": "https://paypal.eightfold.ai/careers/job/274924182109",
+    "publishedAt": "2026-12-30 20:17:19.700801+00",
+    "createdAt": "2026-12-30 20:17:19.700801+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:17:19.700801+00",
+    "status": "active",
+    "featured": true,
+    "department": "Cybersecurity"
+  },
+  {
+    "id": "4edd0b22-f05e-45e4-bc05-93411d23be14",
+    "slug": "qualcomm-2027-campus-hire-engineer-sw-446719783573",
+    "companyId": "qualcomm",
+    "role": "2027 Campus Hire – Engineer, Software",
+    "opportunityType": "job",
+    "location": "Hyderabad, Bengaluru, Chennai and Noida",
+    "locations": [
+      "Hyderabad, Bengaluru, Chennai and Noida"
+    ],
+    "workMode": "On-site",
+    "experience": "Fresher / Campus Hire",
+    "isFresherEligible": true,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "Bachelor’s degree in Engineering, Information Systems, Computer Science or related discipline"
+    ],
+    "eligibleBatches": [
+      "2027"
+    ],
+    "qualification": "2027 graduating batch; confirm accepted degree disciplines and any academic criteria on Qualcomm’s official application page.",
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE",
+      "Related Engineering branches"
+    ],
+    "skills": [
+      "C",
+      "C++",
+      "Object-Oriented Design",
+      "Operating Systems",
+      "Data Structures",
+      "Algorithms",
+      "Linux/UNIX"
+    ],
+    "preferredSkills": [
+      "Embedded software",
+      "Device drivers",
+      "Wireless protocols",
+      "Multimedia",
+      "Android/Linux"
+    ],
+    "description": "Qualcomm 2027 Campus Hire – Engineer, Software. Full-time engineering opportunity across Hyderabad, Bengaluru, Chennai and Noida. The work covers software for mobile platforms, embedded systems and connected technologies.",
+    "responsibilities": [
+      "Design and develop software for mobile and embedded platforms",
+      "Work on multimedia, wireless and platform software",
+      "Contribute to testing, debugging and software development"
+    ],
+    "requirements": [
+      "2027 graduating batch",
+      "Relevant engineering or computer science degree",
+      "Strong programming and computer science fundamentals; review exact official requirements before applying"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Official Qualcomm careers application page found for 2027 Campus Hire Engineer_SW. Detailed job description was not text-exposed in the page crawl; candidates must verify degree, branch, marks and other eligibility on the official page."
+    ],
+    "applyUrl": "https://careers.qualcomm.com/careers/job/446719783573?domain=qualcomm.com",
+    "applicationPlatform": "Qualcomm Careers",
+    "sourceUrl": "https://careers.qualcomm.com/careers/job/446719783573?domain=qualcomm.com",
+    "publishedAt": "2026-12-30 20:16:52.907291+00",
+    "createdAt": "2026-12-30 20:16:52.907291+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:16:52.907291+00",
+    "status": "active",
+    "featured": true,
+    "department": "Software Engineering"
+  },
+  {
+    "id": "a79e3fc2-fb31-456c-8415-a3ec8464de56",
+    "slug": "amazon-systems-development-engineer-intern-2027-10498158",
+    "companyId": "amazon",
+    "role": "Systems Development Engineer Intern – 2027",
+    "opportunityType": "internship",
+    "location": "Bengaluru, Hyderabad, Chennai and Gurugram",
+    "locations": [
+      "Bengaluru, Hyderabad, Chennai and Gurugram"
+    ],
+    "workMode": "On-site",
+    "experience": "Internship; duration not stated in accessible listing",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "Bachelor’s or Master’s degree in Computer Science/Engineering or related field"
+    ],
+    "eligibleBatches": [
+      "2027"
+    ],
+    "qualification": "Enrolled in or completed a Bachelor’s degree in Computer Science or equivalent; confirm exact batch criteria on the official listing.",
+    "branches": [
+      "CSE",
+      "IT",
+      "Computer Engineering",
+      "Related branches"
+    ],
+    "skills": [
+      "Java",
+      "C/C++",
+      "Python",
+      "Operating Systems",
+      "Algorithms",
+      "Data Structures"
+    ],
+    "preferredSkills": [
+      "Distributed systems",
+      "Relational databases",
+      "Problem solving"
+    ],
+    "description": "Amazon Systems Development Engineer internship for 2027. Official listing shows Bengaluru, Hyderabad and Chennai among the locations and an Apply now option.",
+    "responsibilities": [
+      "Build and support large-scale distributed software applications and tools",
+      "Contribute to design, architecture and development of consumer products"
+    ],
+    "requirements": [
+      "Relevant CS/Engineering degree",
+      "Programming or scripting knowledge",
+      "CS fundamentals and problem-solving skills",
+      "Full-time internship availability"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Full-time commitment required. Exact batch eligibility and internship dates should be confirmed on the official application page."
+    ],
+    "applyUrl": "https://www.amazon.jobs/en/jobs/10498158/systems-development-engineer-intern-2027",
+    "applicationPlatform": "Amazon Jobs",
+    "sourceUrl": "https://www.amazon.jobs/en/jobs/10498158/systems-development-engineer-intern-2027",
+    "publishedAt": "2026-12-30 20:15:40.493829+00",
+    "createdAt": "2026-12-30 20:15:40.493829+00",
+    "postedDate": "2026-08-11",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:15:40.493829+00",
+    "status": "active",
+    "featured": true,
+    "department": "Software Development"
+  },
+  {
+    "id": "7167a142-9ab3-475c-8350-a85c8e68b2c7",
+    "slug": "accenture-customer-service-new-associate-bengaluru-s01673471",
+    "companyId": "accenture",
+    "role": "Customer Service New Associate",
+    "opportunityType": "job",
+    "location": "Bengaluru",
+    "locations": [
+      "Bengaluru"
+    ],
+    "workMode": "On-site",
+    "experience": "0–1 years",
+    "isFresherEligible": true,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "Any Graduation"
+    ],
+    "eligibleBatches": [],
+    "qualification": "Any graduate from a recognized university.",
+    "branches": [],
+    "skills": [
+      "Customer service",
+      "Communication",
+      "Retirement planning services"
+    ],
+    "preferredSkills": [
+      "Written and verbal communication",
+      "Teamwork",
+      "Problem solving"
+    ],
+    "description": "Accenture full-time Customer Service New Associate opening in Bengaluru. The role supports retirement planning services and may involve rotational shifts.",
+    "responsibilities": [
+      "Support retirement solution servicing and participant/member enquiries",
+      "Handle routine tasks under team guidance"
+    ],
+    "requirements": [
+      "Any graduation",
+      "0–1 years experience",
+      "Ability to work rotational shifts if required"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Not a software engineering role. Official listing shows 0–1 years experience and Any Graduation."
+    ],
+    "applyUrl": "https://www.accenture.com/in-en/careers/jobdetails?id=AIOC-S01673471_en",
+    "applicationPlatform": "Accenture Careers",
+    "sourceUrl": "https://www.accenture.com/in-en/careers/jobdetails?id=AIOC-S01673471_en",
+    "publishedAt": "2026-12-30 20:15:32.445365+00",
+    "createdAt": "2026-12-30 20:15:32.445365+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:15:32.445365+00",
+    "status": "active",
+    "featured": false,
+    "department": "Customer Service"
+  },
+  {
+    "id": "4f66c6af-0a1d-4773-979c-0980c8f414e3",
+    "slug": "accenture-it-service-management-new-associate-bengaluru-s01679527",
+    "companyId": "accenture",
+    "role": "IT Service Management New Associate",
+    "opportunityType": "job",
+    "location": "Bengaluru",
+    "locations": [
+      "Bengaluru"
+    ],
+    "workMode": "On-site",
+    "experience": "0–1 years",
+    "isFresherEligible": true,
+    "employmentType": "Full-time",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "Any Graduation"
+    ],
+    "eligibleBatches": [],
+    "qualification": "Any graduation.",
+    "branches": [],
+    "skills": [
+      "Sales Operations",
+      "Data Analysis",
+      "Reporting",
+      "Process Optimization"
+    ],
+    "preferredSkills": [
+      "Analytical skills",
+      "Communication",
+      "Teamwork"
+    ],
+    "description": "Accenture full-time New Associate opening in Bengaluru. Despite the title, the official description focuses on sales operations and execution analytics.",
+    "responsibilities": [
+      "Support sales operations processes",
+      "Analyze sales and performance data",
+      "Help improve workflows and process effectiveness"
+    ],
+    "requirements": [
+      "Any graduation",
+      "0–1 years experience",
+      "Flexible schedule; rotational shifts may be required"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Not a software engineering role. Official listing shows 0–1 years experience and Any Graduation; role description is sales operations analytics."
+    ],
+    "applyUrl": "https://www.accenture.com/in-en/careers/jobdetails?id=AIOC-S01679527_en",
+    "applicationPlatform": "Accenture Careers",
+    "sourceUrl": "https://www.accenture.com/in-en/careers/jobdetails?id=AIOC-S01679527_en",
+    "publishedAt": "2026-12-30 20:15:32.445365+00",
+    "createdAt": "2026-12-30 20:15:32.445365+00",
+    "postedDate": "2026-12-30",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:15:32.445365+00",
+    "status": "active",
+    "featured": false,
+    "department": "Operations"
+  },
+  {
+    "id": "637dc814-89f7-463f-850b-02e23c3c9099",
+    "slug": "amazon-sde-i-intern-2027-10572995",
+    "companyId": "amazon",
+    "role": "SDE I Intern – 2027",
+    "opportunityType": "internship",
+    "location": "Bengaluru, Hyderabad, Chennai and other India locations",
+    "locations": [
+      "Bengaluru, Hyderabad, Chennai and other India locations"
+    ],
+    "workMode": "On-site",
+    "experience": "6-month internship; 24–26 weeks",
+    "isFresherEligible": true,
+    "employmentType": "Internship",
+    "salary": null,
+    "stipend": null,
+    "eligibleDegrees": [
+      "B.E./B.Tech",
+      "M.E./M.Tech",
+      "Computer Science",
+      "Computer Engineering or related field"
+    ],
+    "eligibleBatches": [
+      "2027"
+    ],
+    "qualification": "Currently enrolled in a Bachelor’s or Master’s degree in Computer Science, Computer Engineering or related field; graduation year 2027.",
+    "branches": [
+      "CSE",
+      "IT",
+      "Computer Engineering",
+      "Related branches"
+    ],
+    "skills": [
+      "Python",
+      "Java",
+      "C/C++",
+      "Data Structures",
+      "Algorithms",
+      "Object-Oriented Design"
+    ],
+    "preferredSkills": [
+      "Distributed systems",
+      "Databases",
+      "Technical internship experience"
+    ],
+    "description": "Amazon 6-month Software Development Engineer internship for 2027 graduates. Full-time, in-person internship with start dates between January and June 2027.",
+    "responsibilities": [
+      "Design and build software in distributed computing environments",
+      "Develop scalable storage, indexing and query systems",
+      "Collaborate with experienced engineers in an agile environment"
+    ],
+    "requirements": [
+      "2027 graduation year required",
+      "Currently enrolled in a relevant Bachelor’s or Master’s degree",
+      "Knowledge of CS fundamentals and one programming language"
+    ],
+    "selectionProcess": [],
+    "additionalRequirements": [
+      "Full-time 40 hours/week for 24–26 consecutive weeks. Candidate must be available for the entire internship duration; university availability declaration may be required."
+    ],
+    "applyUrl": "https://www.amazon.jobs/en/jobs/10572995/sde-i-intern-amazon-university-talent-acquisition",
+    "applicationPlatform": "Amazon Jobs",
+    "sourceUrl": "https://www.amazon.jobs/en/jobs/10572995/sde-i-intern-amazon-university-talent-acquisition",
+    "publishedAt": "2026-12-30 20:15:32.445365+00",
+    "createdAt": "2026-12-30 20:15:32.445365+00",
+    "postedDate": "2026-10-08",
+    "expiryDate": null,
+    "lastVerifiedAt": "2026-12-30 20:15:32.445365+00",
+    "status": "active",
+    "featured": true,
+    "department": "Software Development"
+  },
+  {
     "id": "demo-amazon-sde",
     "slug": "amazon-software-development-engineer-demo",
     "companyId": "amazon",
@@ -12,11 +770,30 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2024", "2025", "2026"],
+    "eligibleBatches": [
+      "2024",
+      "2025",
+      "2026"
+    ],
     "qualification": "B.E. / B.Tech / M.Tech in Computer Science or related field",
-    "branches": ["CSE", "IT", "ECE", "Related Engineering"],
-    "skills": ["Python", "Data Structures", "Algorithms", "System Design", "AWS"],
-    "preferredSkills": ["Distributed Systems", "REST APIs", "Linux"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE",
+      "Related Engineering"
+    ],
+    "skills": [
+      "Python",
+      "Data Structures",
+      "Algorithms",
+      "System Design",
+      "AWS"
+    ],
+    "preferredSkills": [
+      "Distributed Systems",
+      "REST APIs",
+      "Linux"
+    ],
     "description": "Illustrative preview role demonstrating how full-time software engineering opportunities appear on Python Mama. Verify live vacancies directly on Amazon's official careers portal.",
     "responsibilities": [
       "Design, develop, and maintain scalable backend services and APIs",
@@ -58,11 +835,27 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2024", "2025", "2026"],
+    "eligibleBatches": [
+      "2024",
+      "2025",
+      "2026"
+    ],
     "qualification": "Bachelor's degree in Quantitative, Engineering, or Business discipline",
-    "branches": ["All Branches"],
-    "skills": ["SQL", "Python", "Excel", "Data Visualization", "Analytics"],
-    "preferredSkills": ["QuickSight", "Tableau", "Statistical Modeling"],
+    "branches": [
+      "All Branches"
+    ],
+    "skills": [
+      "SQL",
+      "Python",
+      "Excel",
+      "Data Visualization",
+      "Analytics"
+    ],
+    "preferredSkills": [
+      "QuickSight",
+      "Tableau",
+      "Statistical Modeling"
+    ],
     "description": "Illustrative preview role showing analytics job presentation. Always check Amazon's official careers portal for current openings.",
     "responsibilities": [
       "Analyze operational datasets using SQL and Python to surface business insights",
@@ -99,11 +892,26 @@
     "employmentType": "Internship",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2026", "2027"],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
     "qualification": "Currently pursuing B.Tech / B.E. / M.Tech / MCA",
-    "branches": ["CSE", "IT", "ECE"],
-    "skills": ["Python", "DSA", "OOP", "Git"],
-    "preferredSkills": ["Cloud Fundamentals", "Unit Testing"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "skills": [
+      "Python",
+      "DSA",
+      "OOP",
+      "Git"
+    ],
+    "preferredSkills": [
+      "Cloud Fundamentals",
+      "Unit Testing"
+    ],
     "description": "Illustrative internship preview card demonstrating student internship details on Python Mama.",
     "responsibilities": [
       "Work alongside senior engineers on production microservices",
@@ -139,11 +947,27 @@
     "employmentType": "Internship",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2026", "2027"],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
     "qualification": "Pursuing Bachelor's or Master's in Data Science, CS, or Analytics",
-    "branches": ["CSE", "IT", "Data Science", "Mathematics"],
-    "skills": ["Python", "SQL", "Pandas", "Excel"],
-    "preferredSkills": ["Data Storytelling", "Statistics"],
+    "branches": [
+      "CSE",
+      "IT",
+      "Data Science",
+      "Mathematics"
+    ],
+    "skills": [
+      "Python",
+      "SQL",
+      "Pandas",
+      "Excel"
+    ],
+    "preferredSkills": [
+      "Data Storytelling",
+      "Statistics"
+    ],
     "description": "Illustrative internship preview card for aspiring data analysts.",
     "responsibilities": [
       "Clean and analyze structured datasets using Python and SQL",
@@ -179,10 +1003,23 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2025", "2026"],
+    "eligibleBatches": [
+      "2025",
+      "2026"
+    ],
     "qualification": "Bachelor's degree or equivalent practical experience",
-    "branches": ["CSE", "IT", "ECE", "All Technical Streams"],
-    "skills": ["Python", "Algorithms", "Data Structures", "Distributed Systems"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE",
+      "All Technical Streams"
+    ],
+    "skills": [
+      "Python",
+      "Algorithms",
+      "Data Structures",
+      "Distributed Systems"
+    ],
     "description": "Illustrative preview card for early-career software engineering roles. Check Google Careers for genuine live openings.",
     "responsibilities": [
       "Build scalable services powering consumer and cloud platforms",
@@ -218,10 +1055,21 @@
     "employmentType": "Internship",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2026", "2027"],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
     "qualification": "Currently enrolled in B.Tech / B.E. / Dual Degree",
-    "branches": ["CSE", "IT", "ECE"],
-    "skills": ["Python", "DSA", "Problem Solving"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "skills": [
+      "Python",
+      "DSA",
+      "Problem Solving"
+    ],
     "description": "Illustrative student internship preview card.",
     "responsibilities": [
       "Contribute to production engineering projects with mentorship",
@@ -257,10 +1105,23 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2024", "2025", "2026"],
+    "eligibleBatches": [
+      "2024",
+      "2025",
+      "2026"
+    ],
     "qualification": "B.Tech / M.Tech / MCA in Computer Science or equivalent",
-    "branches": ["CSE", "IT", "ECE"],
-    "skills": ["Python", "TypeScript", "Azure", "System Design"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "skills": [
+      "Python",
+      "TypeScript",
+      "Azure",
+      "System Design"
+    ],
     "description": "Illustrative preview card demonstrating Microsoft software role formatting.",
     "responsibilities": [
       "Architect and deliver cloud-native services on Azure",
@@ -296,10 +1157,22 @@
     "employmentType": "Internship",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2026", "2027"],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
     "qualification": "Pursuing B.E. / B.Tech / M.Tech",
-    "branches": ["CSE", "IT", "ECE"],
-    "skills": ["Python", "DSA", "Git", "APIs"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "skills": [
+      "Python",
+      "DSA",
+      "Git",
+      "APIs"
+    ],
     "description": "Illustrative remote-capable internship preview card.",
     "responsibilities": [
       "Build and test engineering prototypes with a mentorship team"
@@ -333,10 +1206,20 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2025", "2026"],
+    "eligibleBatches": [
+      "2025",
+      "2026"
+    ],
     "qualification": "B.Tech / B.E. / MCA",
-    "branches": ["All Engineering Branches"],
-    "skills": ["Python", "SQL", "Cloud Basics", "Communication"],
+    "branches": [
+      "All Engineering Branches"
+    ],
+    "skills": [
+      "Python",
+      "SQL",
+      "Cloud Basics",
+      "Communication"
+    ],
     "description": "Illustrative consulting & technology analyst preview card.",
     "responsibilities": [
       "Support enterprise cloud transformation and Python automation engagements"
@@ -370,10 +1253,21 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2024", "2025", "2026"],
+    "eligibleBatches": [
+      "2024",
+      "2025",
+      "2026"
+    ],
     "qualification": "B.E. / B.Tech / M.E. / M.Tech / MCA",
-    "branches": ["All Streams"],
-    "skills": ["Python", "Java", "SQL", "SDLC"],
+    "branches": [
+      "All Streams"
+    ],
+    "skills": [
+      "Python",
+      "Java",
+      "SQL",
+      "SDLC"
+    ],
     "description": "Illustrative entry-level engineering role preview card.",
     "responsibilities": [
       "Develop, test, and support enterprise software applications"
@@ -408,10 +1302,24 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2022", "2023", "2024"],
+    "eligibleBatches": [
+      "2022",
+      "2023",
+      "2024"
+    ],
     "qualification": "B.E. / B.Tech in CS, ECE, or Electrical",
-    "branches": ["CSE", "ECE", "EEE"],
-    "skills": ["Python", "FastAPI", "Docker", "MQTT", "Linux"],
+    "branches": [
+      "CSE",
+      "ECE",
+      "EEE"
+    ],
+    "skills": [
+      "Python",
+      "FastAPI",
+      "Docker",
+      "MQTT",
+      "Linux"
+    ],
     "description": "Illustrative experienced Python engineering role preview card.",
     "responsibilities": [
       "Build industrial telemetry ingestion pipelines and Python automation tools"
@@ -445,10 +1353,22 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2025", "2026"],
+    "eligibleBatches": [
+      "2025",
+      "2026"
+    ],
     "qualification": "B.E. / B.Tech in CS, IT, or Electronics",
-    "branches": ["CSE", "IT", "ECE"],
-    "skills": ["Python", "REST APIs", "MySQL", "Linux"],
+    "branches": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "skills": [
+      "Python",
+      "REST APIs",
+      "MySQL",
+      "Linux"
+    ],
     "description": "Illustrative graduate trainee role preview card.",
     "responsibilities": [
       "Assist in developing scalable backend APIs for digital services"
@@ -482,10 +1402,21 @@
     "employmentType": "Internship",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2026", "2027"],
+    "eligibleBatches": [
+      "2026",
+      "2027"
+    ],
     "qualification": "Final / Pre-final year Engineering student",
-    "branches": ["CSE", "IT"],
-    "skills": ["Python", "Java", "Data Structures", "SQL"],
+    "branches": [
+      "CSE",
+      "IT"
+    ],
+    "skills": [
+      "Python",
+      "Java",
+      "Data Structures",
+      "SQL"
+    ],
     "description": "Illustrative fintech internship preview card.",
     "responsibilities": [
       "Work on high-throughput fintech backend tooling and automated testing"
@@ -519,10 +1450,22 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2025", "2026"],
+    "eligibleBatches": [
+      "2025",
+      "2026"
+    ],
     "qualification": "B.E. / B.Tech / M.Tech / MCA",
-    "branches": ["CSE", "IT", "All Engineering"],
-    "skills": ["Python", "DSA", "Full-Stack", "Cloud"],
+    "branches": [
+      "CSE",
+      "IT",
+      "All Engineering"
+    ],
+    "skills": [
+      "Python",
+      "DSA",
+      "Full-Stack",
+      "Cloud"
+    ],
     "description": "Illustrative specialist engineering preview card.",
     "responsibilities": [
       "Build full-stack and Python-driven enterprise modules"
@@ -556,10 +1499,20 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2025", "2026"],
+    "eligibleBatches": [
+      "2025",
+      "2026"
+    ],
     "qualification": "B.E. / B.Tech / M.E. / M.Tech / MCA / M.Sc",
-    "branches": ["All Streams"],
-    "skills": ["Python", "SQL", "Data Engineering", "APIs"],
+    "branches": [
+      "All Streams"
+    ],
+    "skills": [
+      "Python",
+      "SQL",
+      "Data Engineering",
+      "APIs"
+    ],
     "description": "Illustrative TCS career preview card.",
     "responsibilities": [
       "Implement Python automation scripts and data integration pipelines"
@@ -593,10 +1546,23 @@
     "employmentType": "Full-Time",
     "salary": null,
     "stipend": null,
-    "eligibleBatches": ["2022", "2023", "2024"],
+    "eligibleBatches": [
+      "2022",
+      "2023",
+      "2024"
+    ],
     "qualification": "B.E. / B.Tech in Computer Science, Electronics, or Instrumentation",
-    "branches": ["CSE", "ECE", "E&I"],
-    "skills": ["Python", "PyTest", "CI/CD", "Automation"],
+    "branches": [
+      "CSE",
+      "ECE",
+      "E&I"
+    ],
+    "skills": [
+      "Python",
+      "PyTest",
+      "CI/CD",
+      "Automation"
+    ],
     "description": "Illustrative industrial automation software role preview card.",
     "responsibilities": [
       "Develop Python-based automated verification suites for industrial control systems"

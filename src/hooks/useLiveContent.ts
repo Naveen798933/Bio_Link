@@ -128,34 +128,140 @@ export function useLiveCompanyDetail(slug?: string) {
   });
 }
 
+function mapPublicCompanyRow(row: Record<string, unknown>): CompanyItem {
+  return {
+    id: String(row.id ?? ''),
+    slug: String(row.slug ?? ''),
+    name: String(row.name ?? ''),
+    logo: (row.logo_url ?? null) as string | null,
+    brandColor: String(row.brand_color ?? '#3776AB'),
+    industry: String(row.industry ?? 'Technology'),
+    shortDescription: String(row.short_description ?? ''),
+    fullDescription: String(row.full_description ?? ''),
+    businessActivities: (row.business_activities ?? undefined) as string | undefined,
+    website: (row.website_url ?? null) as string | null,
+    careersUrl: (row.careers_url ?? null) as string | null,
+    isActive: Boolean(row.is_active),
+    isIllustrative: Boolean(row.is_illustrative),
+  };
+}
+
+function mapPublicOpportunityRow(row: Record<string, unknown>): JobItem {
+  const companyRow = Array.isArray(row.companies)
+    ? row.companies[0] as Record<string, unknown> | undefined
+    : row.companies as Record<string, unknown> | undefined;
+  const locations = Array.isArray(row.locations) ? row.locations.map(String) : [];
+  const status = String(row.status ?? 'active');
+  return {
+    id: String(row.id ?? ''),
+    slug: String(row.slug ?? ''),
+    companyId: String(row.company_id ?? companyRow?.id ?? ''),
+    role: String(row.role ?? ''),
+    opportunityType: (row.opportunity_type === 'internship' ? 'internship' : 'job'),
+    location: String(row.location ?? locations[0] ?? 'Not Disclosed'),
+    locations: locations.length ? locations : [String(row.location ?? 'Not Disclosed')],
+    workMode: (row.work_mode ?? 'Not Disclosed') as JobItem['workMode'],
+    experience: String(row.experience ?? 'Not Disclosed'),
+    isFresherEligible: Boolean(row.is_fresher_eligible),
+    employmentType: String(row.employment_type ?? 'Full-Time'),
+    salary: (row.salary ?? null) as string | null,
+    stipend: (row.stipend ?? null) as string | null,
+    eligibleDegrees: Array.isArray(row.eligible_degrees) ? row.eligible_degrees as string[] : [],
+    eligibleBatches: Array.isArray(row.eligible_batches) ? row.eligible_batches as string[] : [],
+    qualification: (row.qualification ?? null) as string | null,
+    branches: Array.isArray(row.branches) ? row.branches as string[] : [],
+    skills: Array.isArray(row.skills) ? row.skills as string[] : [],
+    preferredSkills: Array.isArray(row.preferred_skills) ? row.preferred_skills as string[] : [],
+    description: String(row.description ?? ''),
+    responsibilities: Array.isArray(row.responsibilities) ? row.responsibilities as string[] : [],
+    requirements: Array.isArray(row.requirements) ? row.requirements as string[] : [],
+    selectionProcess: Array.isArray(row.selection_process) ? row.selection_process as string[] : [],
+    additionalRequirements: row.additional_requirements ? [String(row.additional_requirements)] : [],
+    applyUrl: (row.apply_url ?? null) as string | null,
+    applicationPlatform: (row.application_platform ?? null) as string | null,
+    sourceUrl: (row.source_url ?? null) as string | null,
+    publishedAt: (row.published_at ?? null) as string | null,
+    scheduledPublishAt: (row.scheduled_publish_at ?? null) as string | null,
+    createdAt: (row.created_at ?? null) as string | null,
+    postedDate: (row.posted_date ?? null) as string | null,
+    expiryDate: (row.expiry_date ?? null) as string | null,
+    lastVerifiedAt: (row.last_verified_at ?? null) as string | null,
+    status: status as JobItem['status'],
+    featured: Boolean(row.featured),
+    department: (row.department ?? null) as string | null,
+    company: companyRow ? mapPublicCompanyRow(companyRow) : undefined,
+  };
+}
+
+async function fetchPublicOpportunitiesDirect(): Promise<JobItem[]> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Public Supabase client is not configured');
+  const { data, error } = await client
+    .from('opportunities')
+    .select('*, companies(*)')
+    .in('status', ['active', 'closed'])
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Direct jobs query failed: ${error.message}`);
+  return (data ?? []).map((row) => mapPublicOpportunityRow(row as Record<string, unknown>));
+}
+
+const filterPublicJobs = (jobs: JobItem[]) =>
+  jobs.filter((job) => job.status === 'active' || job.status === 'closed');
 const selectOpenJobs = (jobs: JobItem[]) => jobs.filter(isOpenOpportunity);
 const selectAllJobs = (jobs: JobItem[]) => jobs;
 
 export function useLiveOpportunities(includeClosed = true, options?: { enabled?: boolean; refreshMs?: number }) {
   const hasApi = isBackendApiConfigured();
   // Careers, home and notifications share one canonical response and in-flight request.
-  // Selection is observer-specific; the cache always retains the full list.
+  // Prefer the API, but bypass a suspended Render service with the public Supabase read policy.
   return useQuery<JobItem[]>({
     enabled: options?.enabled ?? true,
     refetchInterval: options?.refreshMs ?? false,
     refetchIntervalInBackground: false,
     queryKey: ['cms', 'opportunities'],
-    placeholderData: () => readList<JobItem>('jobs'),
+    placeholderData: () => {
+      const cachedJobs = readList<JobItem>('jobs');
+      return cachedJobs?.length ? filterPublicJobs(cachedJobs) : filterPublicJobs(getVisibleJobs(true));
+    },
     queryFn: async () => {
-      if (!hasApi) return getVisibleJobs(true);
-      const res = await apiRequest<{ opportunities: JobItem[] }>(
-        '/api/opportunities',
-        { cache: 'no-cache' }
-      );
-      return saveList('jobs',Array.isArray(res.opportunities) ? res.opportunities : []);
+      let apiError: unknown;
+      if (hasApi) {
+        try {
+          const res = await apiRequest<{ opportunities: JobItem[] }>('/api/opportunities');
+          const apiJobs = filterPublicJobs(Array.isArray(res.opportunities) ? res.opportunities : []);
+          if (apiJobs.length > 0) return saveList('jobs', apiJobs);
+        } catch (error) {
+          apiError = error;
+        }
+      }
+
+      try {
+        const directJobs = await fetchPublicOpportunitiesDirect();
+        const publicJobs = filterPublicJobs(directJobs);
+        if (publicJobs.length > 0) return saveList('jobs', publicJobs);
+        // Temporary bundled fallback keeps verified listings visible while the live feed is repaired.
+        return saveList('jobs', filterPublicJobs(getVisibleJobs(true)));
+      } catch (directError) {
+        if (apiError) throw apiError;
+        if (hasApi) throw directError;
+        // Preserve the bundled public feed if remote configuration is unavailable.
+        return getVisibleJobs(true);
+      }
     },
     select: includeClosed ? selectAllJobs : selectOpenJobs,
-    staleTime: 45_000,
-    refetchOnWindowFocus: true,
-    initialData: hasApi ? undefined : getVisibleJobs(true),
+    // Reuse persisted jobs immediately; realtime CMS sync invalidates this cache on edits.
+    staleTime: 180_000,
+    // Show the bundled list instantly, but always refresh it from the live source in the background.
+    initialDataUpdatedAt: 0,
+    refetchOnWindowFocus: false,
+    initialData: (() => {
+      const cachedJobs = readList<JobItem>('jobs');
+      return cachedJobs?.length
+        ? filterPublicJobs(cachedJobs)
+        : filterPublicJobs(getVisibleJobs(true));
+    })(),
   });
 }
-
 export function useLiveOpportunityDetail(slug?: string) {
   const hasApi = isBackendApiConfigured();
   const queryClient = useQueryClient();
