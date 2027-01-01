@@ -170,6 +170,27 @@ export interface PlatformRepository {
     idempotencyKey: string,
     metadata?: Record<string, unknown>
   ): Promise<{ awarded: number; profile: StudentProfile }>;
+
+  applyQuizGamificationOnce(
+    userId: string,
+    result: QuizResultSummary,
+    levels: Array<{ level: number; title: string; minXp: number }>,
+    xpConfig: {
+      correctQuizAnswer: number;
+      completeTopicQuiz: number;
+      completeDailyChallenge: number;
+      completeMockTest: number;
+      perfectQuizBonus: number;
+      sevenDayStreakBonus: number;
+    },
+    timezone: string
+  ): Promise<{
+    xpEarned: number;
+    newBadges: string[];
+    currentLevel: number;
+    totalXp: number;
+    currentStreak: number;
+  }>;
   getXpTransactions(userId: string): Promise<XpTransaction[]>;
   updateStreak(
     userId: string,
