@@ -370,7 +370,7 @@ begin
         values (p_user_id, 'streak_bonus_7d', p_streak_bonus_xp, v_key,
           jsonb_build_object('attemptId', p_attempt_id, 'streak', v_next_streak))
         on conflict (idempotency_key) do nothing;
-        if found then v_total_xp := v_total_xp + p_streak_bonus_xp; v_awarded := v_awarded + p_streak_bonus_xp; end if;
+        if found then v_total_xp := v_total_xp + p_streak_bonus_xp; end if;
       end if;
     else
       v_next_streak := v_current_streak;
