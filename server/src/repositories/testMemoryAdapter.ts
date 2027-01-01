@@ -55,6 +55,10 @@ export class TestMemoryRepository implements PlatformRepository {
   private officialCompletions = new Map<string, OfficialDailyCompletion>();
   private grandAttempts = new Map<string, GrandTestAttemptRecord>();
   private grandResults = new Map<string, GrandTestResultSummary>();
+  private officialGamificationEvents = new Map<string, Promise<{
+    officialScore: number; lockedNow: boolean; totalOfficialPoints: number;
+    xpEarned: number; currentLevel: number; totalXp: number; currentStreak: number;
+  }>>();
   private quizGamificationEvents = new Map<string, Promise<{
     xpEarned: number;
     newBadges: string[];
@@ -1300,6 +1304,86 @@ export class TestMemoryRepository implements PlatformRepository {
     };
     this.officialCompletions.set(key, record);
     return { inserted: true, record };
+  }
+
+  async applyOfficialDailyOnce(params: {
+    userId: string;
+    attemptId: string;
+    courseId: string;
+    dayNumber: number;
+    officialScore: number;
+    xpAward: number;
+    streakBonusXp: number;
+    levels: Array<{ level: number; title: string; minXp: number }>;
+    timezone: string;
+  }): Promise<{
+    officialScore: number; lockedNow: boolean; totalOfficialPoints: number;
+    xpEarned: number; currentLevel: number; totalXp: number; currentStreak: number;
+  }> {
+    const pending = this.officialGamificationEvents.get(params.attemptId);
+    if (pending) return pending;
+
+    const operation = (async () => {
+      const locked = await this.lockOfficialDailyCompletion({
+        userId: params.userId,
+        courseId: params.courseId,
+        dayNumber: params.dayNumber,
+        passingAttemptId: params.attemptId,
+        officialScore: params.officialScore,
+      });
+      let xpEarned = 0;
+      if (locked.inserted) {
+        const xp = await this.awardXpIdempotent(
+          params.userId,
+          'official_daily_pass',
+          params.xpAward,
+          `official_pass:${params.userId}:day-${params.dayNumber}`,
+          { dayNumber: params.dayNumber, officialScore: params.officialScore }
+        );
+        xpEarned += xp.awarded;
+
+        const profileBefore = await this.getOrCreateProfile(params.userId);
+        const today = new Intl.DateTimeFormat('en-CA', {
+          timeZone: params.timezone || 'Asia/Kolkata',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+        }).format(new Date());
+        if (profileBefore.lastActiveDate !== today) {
+          const [year, month, day] = today.split('-').map(Number);
+          const yesterday = new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+          const streak = profileBefore.lastActiveDate === yesterday ? profileBefore.currentStreak + 1 : 1;
+          await this.updateStreak(params.userId, streak, Math.max(profileBefore.longestStreak, streak), today, today, 'official_daily_pass');
+          if (streak > 0 && streak % 7 === 0) {
+            const bonus = await this.awardXpIdempotent(
+              params.userId, 'streak_bonus_7d', params.streakBonusXp,
+              `streak:${params.userId}:${today}:${streak}`
+            );
+            xpEarned += bonus.awarded;
+          }
+        }
+      }
+
+      const profile = await this.getOrCreateProfile(params.userId);
+      const completions = await this.getOfficialCompletions(params.userId, params.courseId);
+      let level = params.levels[0];
+      for (const candidate of params.levels) if (profile.totalXp >= candidate.minXp) level = candidate;
+      return {
+        officialScore: locked.record.officialScore,
+        lockedNow: locked.inserted,
+        totalOfficialPoints: completions.reduce((sum, completion) => sum + completion.officialScore, 0),
+        xpEarned,
+        currentLevel: level.level,
+        totalXp: profile.totalXp,
+        currentStreak: profile.currentStreak,
+      };
+    })();
+
+    this.officialGamificationEvents.set(params.attemptId, operation);
+    try {
+      return await operation;
+    } catch (error) {
+      this.officialGamificationEvents.delete(params.attemptId);
+      throw error;
+    }
   }
 
   async correctOfficialDailyScore(params: {
