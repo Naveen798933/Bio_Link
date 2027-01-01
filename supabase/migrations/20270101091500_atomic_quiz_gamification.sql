@@ -280,7 +280,7 @@ create or replace function public.pm_apply_official_daily_once(
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   saved_response jsonb;
   v_locked_score integer;
@@ -416,7 +416,8 @@ begin
 
   return saved_response;
 end;
-$;
+$$;
+
 
 revoke all on function public.pm_apply_official_daily_once(uuid,uuid,text,integer,integer,integer,integer,jsonb,text)
   from public, anon, authenticated;
