@@ -226,6 +226,73 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
     expect(secretAsJwt.status).toBe(401);
   });
 
+  it('syncs note progress and bookmarks idempotently without retroactive XP', async () => {
+    const studentHeaders = {
+      'x-test-user-id': 'progress-sync-student-1',
+      'x-test-roles': 'student',
+      'x-test-user-name': 'Progress Student',
+    };
+
+    const before = await request(app)
+      .get('/api/student/dashboard')
+      .set(studentHeaders);
+    expect(before.status).toBe(200);
+    const initialXp = before.body.profile.totalXp;
+
+    const importedProgress = await request(app)
+      .post('/api/student/notes/1/progress')
+      .set(studentHeaders);
+    expect(importedProgress.status).toBe(200);
+    expect(importedProgress.body.completed).toBe(true);
+
+    const bookmarkFirst = await request(app)
+      .post('/api/student/notes/1/bookmark')
+      .set(studentHeaders)
+      .send({ bookmarked: true });
+    expect(bookmarkFirst.status).toBe(200);
+    expect(bookmarkFirst.body.bookmarked).toBe(true);
+
+    const bookmarkAgain = await request(app)
+      .post('/api/student/notes/1/bookmark')
+      .set(studentHeaders)
+      .send({ bookmarked: true });
+    expect(bookmarkAgain.status).toBe(200);
+    expect(bookmarkAgain.body.bookmarked).toBe(true);
+
+    const saveJob = await request(app)
+      .post('/api/student/opportunities/test-opportunity-id/save')
+      .set(studentHeaders)
+      .send({ saved: true });
+    expect(saveJob.status).toBe(200);
+    expect(saveJob.body.saved).toBe(true);
+
+    const saveJobAgain = await request(app)
+      .post('/api/student/opportunities/test-opportunity-id/save')
+      .set(studentHeaders)
+      .send({ saved: true });
+    expect(saveJobAgain.status).toBe(200);
+    expect(saveJobAgain.body.saved).toBe(true);
+
+    const afterSync = await request(app)
+      .get('/api/student/dashboard')
+      .set(studentHeaders);
+    expect(afterSync.body.profile.completedNoteDays).toContain(1);
+    expect(afterSync.body.profile.bookmarkedNoteDays).toContain(1);
+    expect(afterSync.body.profile.savedOpportunityIds).toContain('test-opportunity-id');
+    expect(afterSync.body.profile.totalXp).toBe(initialXp);
+
+    const uncompleted = await request(app)
+      .delete('/api/student/notes/1/complete')
+      .set(studentHeaders);
+    expect(uncompleted.status).toBe(200);
+    expect(uncompleted.body.completed).toBe(false);
+
+    const afterUndo = await request(app)
+      .get('/api/student/dashboard')
+      .set(studentHeaders);
+    expect(afterUndo.body.profile.completedNoteDays).not.toContain(1);
+  });
+
   it('supports friend challenges and enforces certificate eligibility', async () => {
     const studentHeaders = {
       'x-test-user-id': 'cert-student-1',
