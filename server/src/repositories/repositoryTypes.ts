@@ -91,6 +91,8 @@ export interface PlatformRepository {
     defaultRoles?: UserRole[]
   ): Promise<StudentProfile>;
   markNoteCompleted(userId: string, day: number): Promise<void>;
+  unmarkNoteCompleted(userId: string, day: number): Promise<void>;
+  setNoteBookmark(userId: string, day: number, bookmarked: boolean): Promise<void>;
   toggleNoteBookmark(userId: string, day: number): Promise<boolean>;
   toggleSavedOpportunity(userId: string, opportunityId: string): Promise<boolean>;
   listStudents(query?: string): Promise<StudentProfile[]>;
