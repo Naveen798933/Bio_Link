@@ -6,6 +6,7 @@ import { day05Questions } from './day05.js';
 import { day06Questions } from './day06.js';
 import { day07Questions } from './day07.js';
 import { day08DraftQuestions } from './day08Draft.js';
+import { day21Questions, day22Questions, day23Questions } from './day21to23.js';
 import type { StoredQuestion } from '../../types/models.js';
 
 export const initialQuestionBank: StoredQuestion[] = [
@@ -17,4 +18,7 @@ export const initialQuestionBank: StoredQuestion[] = [
   ...day06Questions,
   ...day07Questions,
   ...day08DraftQuestions,
+  ...day21Questions,
+  ...day22Questions,
+  ...day23Questions,
 ];

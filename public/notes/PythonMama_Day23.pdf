@@ -1,0 +1,407 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 2069 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(PYTHON MAMA - DAY 23) Tj
+0 -15 Td
+(Python For Loop) Tj
+0 -15 Td
+(Zero to Hero | Beginner to Advanced | Telugu Coding Series) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(LESSON SUMMARY) Tj
+0 -15 Td
+(Instead of writing the same print statement five times, use a for loop to repeat it) Tj
+0 -15 Td
+(automatically. A loop saves time and keeps code clean.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(STUDY NOTES) Tj
+0 -15 Td
+(FOR LOOP Syntax: for variable in iterable: statements range\(\) examples: - range\(5\)) Tj
+0 -15 Td
+(produces 0, 1, 2, 3, 4. - range\(1, 6\) produces 1, 2, 3, 4, 5. - range\(2, 11, 2\) produces) Tj
+0 -15 Td
+(2, 4, 6, 8, 10. range\(start, stop, step\): start is included, stop is excluded, and step) Tj
+0 -15 Td
+(controls the increment or decrement. A for loop gets the next item, assigns it to the) Tj
+0 -15 Td
+(loop variable, runs the indented body, and repeats until items finish. break stops the) Tj
+0 -15 Td
+(loop; continue skips to the next iteration. Real-time uses: attendance, shopping-cart) Tj
+0 -15 Td
+(items, totals and multiplication tables. Challenge: Print numbers 1 to 10 and calculate) Tj
+0 -15 Td
+(their sum. Expected sum: 55.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(KEY TAKEAWAYS) Tj
+0 -15 Td
+(1. A for loop repeats a block for each item in an iterable.) Tj
+0 -15 Td
+(2. range\(stop\) starts at 0 and stops before stop.) Tj
+0 -15 Td
+(3. Indentation decides which statements repeat inside the loop.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(PRACTICAL PROGRAMS) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(1. Repeat a message five times) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(for i in range\(5\):) Tj
+0 -15 Td
+(print\('Python Mama'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Python Mama) Tj
+0 -15 Td
+(Python Mama) Tj
+0 -15 Td
+(Python Mama) Tj
+0 -15 Td
+(Python Mama) Tj
+0 -15 Td
+(Python Mama) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(2. Numbers from 1 to 5) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(for number in range\(1, 6\):) Tj
+0 -15 Td
+(print\(number\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(1) Tj
+0 -15 Td
+(2) Tj
+0 -15 Td
+(3) Tj
+0 -15 Td
+(4) Tj
+0 -15 Td
+(5) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(3. Even numbers) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1246 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(CODE:) Tj
+0 -15 Td
+(for number in range\(2, 11, 2\):) Tj
+0 -15 Td
+(print\(number\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(2) Tj
+0 -15 Td
+(4) Tj
+0 -15 Td
+(6) Tj
+0 -15 Td
+(8) Tj
+0 -15 Td
+(10) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(4. Sum from 1 to 5) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(total = 0) Tj
+0 -15 Td
+(for number in range\(1, 6\):) Tj
+0 -15 Td
+(total += number) Tj
+0 -15 Td
+(print\(total\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(15) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(5. Shopping cart) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(items = ['Milk', 'Bread', 'Eggs']) Tj
+0 -15 Td
+(for item in items:) Tj
+0 -15 Td
+(print\(item\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Milk) Tj
+0 -15 Td
+(Bread) Tj
+0 -15 Td
+(Eggs) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(6. Attendance list) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(students = ['Ravi', 'Sita', 'Maya']) Tj
+0 -15 Td
+(for student in students:) Tj
+0 -15 Td
+(print\(student, '- Present'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Ravi - Present) Tj
+0 -15 Td
+(Sita - Present) Tj
+0 -15 Td
+(Maya - Present) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(7. Reverse counting) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(for number in range\(5, 0, -1\):) Tj
+0 -15 Td
+(print\(number\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(5) Tj
+0 -15 Td
+(4) Tj
+0 -15 Td
+(3) Tj
+0 -15 Td
+(2) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1438 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(1) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(8. Loop through characters) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(for letter in 'MAMA':) Tj
+0 -15 Td
+(print\(letter\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(M) Tj
+0 -15 Td
+(A) Tj
+0 -15 Td
+(M) Tj
+0 -15 Td
+(A) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(9. Multiplication table) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(number = 3) Tj
+0 -15 Td
+(for i in range\(1, 6\):) Tj
+0 -15 Td
+(print\(number, 'x', i, '=', number * i\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(3 x 1 = 3) Tj
+0 -15 Td
+(3 x 2 = 6) Tj
+0 -15 Td
+(3 x 3 = 9) Tj
+0 -15 Td
+(3 x 4 = 12) Tj
+0 -15 Td
+(3 x 5 = 15) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(10. Stop with break) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(for number in range\(1, 6\):) Tj
+0 -15 Td
+(if number == 4:) Tj
+0 -15 Td
+(break) Tj
+0 -15 Td
+(print\(number\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(1) Tj
+0 -15 Td
+(2) Tj
+0 -15 Td
+(3) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(INTERVIEW QUESTIONS AND ANSWERS) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q1. What is a for loop?) Tj
+0 -15 Td
+(Answer: It iterates over items in an iterable and executes the loop body once for each) Tj
+0 -15 Td
+(item.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q2. What does range\(5\) generate?) Tj
+0 -15 Td
+(Answer: 0, 1, 2, 3 and 4. The stop value 5 is excluded.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q3. range\(5\) vs range\(1, 6\)?) Tj
+0 -15 Td
+(Answer: The first produces 0 through 4; the second produces 1 through 5.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q4. What are range\(\) arguments?) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 1119 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(Answer: range\(start, stop, step\). Start and step are optional; stop is required.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q5. Is stop included?) Tj
+0 -15 Td
+(Answer: No. The stop value is excluded.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q6. How do you loop through a list?) Tj
+0 -15 Td
+(Answer: Use for item in my_list: and indent the repeated statements.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q7. What does break do?) Tj
+0 -15 Td
+(Answer: It immediately terminates the nearest enclosing loop.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q8. What does continue do?) Tj
+0 -15 Td
+(Answer: It skips the rest of the current iteration and moves to the next one.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q9. What if range\(\) has a negative step?) Tj
+0 -15 Td
+(Answer: It counts down, for example range\(5, 0, -1\) produces 5, 4, 3, 2, 1.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q10. What is an iterable?) Tj
+0 -15 Td
+(Answer: An object that provides its items one at a time, such as a list, tuple, string,) Tj
+0 -15 Td
+(set or range.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(PRACTICE CHALLENGE) Tj
+0 -15 Td
+(Print numbers 1 to 10 and calculate their sum. Expected sum: 55.) Tj
+ET
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000002451 00000 n 
+0000002577 00000 n 
+0000003875 00000 n 
+0000004001 00000 n 
+0000005491 00000 n 
+0000005619 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+6791
+%%EOF

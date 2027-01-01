@@ -1,0 +1,383 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 2015 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(PYTHON MAMA - DAY 21) Tj
+0 -15 Td
+(Python Elif Statement) Tj
+0 -15 Td
+(Zero to Hero | Beginner to Advanced | Telugu Coding Series) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(LESSON SUMMARY) Tj
+0 -15 Td
+(A student's marks can fall into different grade ranges. Python checks each condition) Tj
+0 -15 Td
+(from top to bottom and runs the first matching block.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(STUDY NOTES) Tj
+0 -15 Td
+(ELIF STATEMENT Syntax: if condition1: statements elif condition2: statements elif) Tj
+0 -15 Td
+(condition3: statements else: statements Python checks the if condition first. If False,) Tj
+0 -15 Td
+(it checks each elif in order. The first True block executes. If none match, else runs) Tj
+0 -15 Td
+(when present. Keep indentation consistent. Put higher or more specific ranges first when) Tj
+0 -15 Td
+(ranges overlap. Real-time uses: grades, traffic signals, ticket prices and discount) Tj
+0 -15 Td
+(slabs. Challenge: Take a person's age and print Child, Teenager or Adult using) Tj
+0 -15 Td
+(if-elif-else.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(KEY TAKEAWAYS) Tj
+0 -15 Td
+(1. Use elif when there are multiple alternative conditions.) Tj
+0 -15 Td
+(2. Conditions are checked from top to bottom; only the first matching branch runs.) Tj
+0 -15 Td
+(3. The final else is optional and handles all remaining cases.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(PRACTICAL PROGRAMS) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(1. Grade calculator) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(marks = 82) Tj
+0 -15 Td
+(if marks >= 90:) Tj
+0 -15 Td
+(print\('A'\)) Tj
+0 -15 Td
+(elif marks >= 75:) Tj
+0 -15 Td
+(print\('B'\)) Tj
+0 -15 Td
+(elif marks >= 60:) Tj
+0 -15 Td
+(print\('C'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('D'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(B) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(2. Positive, negative or zero) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(n = -4) Tj
+0 -15 Td
+(if n > 0:) Tj
+0 -15 Td
+(print\('Positive'\)) Tj
+0 -15 Td
+(elif n < 0:) Tj
+0 -15 Td
+(print\('Negative'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Zero'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1295 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(Negative) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(3. Traffic light) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(light = 'yellow') Tj
+0 -15 Td
+(if light == 'red':) Tj
+0 -15 Td
+(print\('Stop'\)) Tj
+0 -15 Td
+(elif light == 'yellow':) Tj
+0 -15 Td
+(print\('Wait'\)) Tj
+0 -15 Td
+(elif light == 'green':) Tj
+0 -15 Td
+(print\('Go'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Invalid'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Wait) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(4. Age category) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(age = 18) Tj
+0 -15 Td
+(if age < 13:) Tj
+0 -15 Td
+(print\('Child'\)) Tj
+0 -15 Td
+(elif age < 20:) Tj
+0 -15 Td
+(print\('Teenager'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Adult'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Teenager) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(5. Discount slab) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(amount = 2500) Tj
+0 -15 Td
+(if amount >= 5000:) Tj
+0 -15 Td
+(discount = 20) Tj
+0 -15 Td
+(elif amount >= 2000:) Tj
+0 -15 Td
+(discount = 10) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(discount = 0) Tj
+0 -15 Td
+(print\(discount, '%'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(10 %) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(6. First matching branch) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(value = 75) Tj
+0 -15 Td
+(if value >= 50:) Tj
+0 -15 Td
+(print\('Pass'\)) Tj
+0 -15 Td
+(elif value >= 70:) Tj
+0 -15 Td
+(print\('Good'\)) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1639 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(else:) Tj
+0 -15 Td
+(print\('Fail'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Pass) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(7. Combine conditions) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(age = 20) Tj
+0 -15 Td
+(has_id = True) Tj
+0 -15 Td
+(if age < 18:) Tj
+0 -15 Td
+(print\('Not eligible'\)) Tj
+0 -15 Td
+(elif age >= 18 and has_id:) Tj
+0 -15 Td
+(print\('Eligible'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('ID required'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Eligible) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(8. No else required) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(temperature = 30) Tj
+0 -15 Td
+(if temperature > 35:) Tj
+0 -15 Td
+(print\('Hot'\)) Tj
+0 -15 Td
+(elif temperature >= 25:) Tj
+0 -15 Td
+(print\('Warm'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Warm) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(INTERVIEW QUESTIONS AND ANSWERS) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q1. What is elif?) Tj
+0 -15 Td
+(Answer: elif means else if. It checks another condition when earlier conditions are) Tj
+0 -15 Td
+(False.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q2. Can we use multiple elif blocks?) Tj
+0 -15 Td
+(Answer: Yes. Any number of elif blocks can appear between if and optional else.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q3. Is else compulsory?) Tj
+0 -15 Td
+(Answer: No. The else block is optional.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q4. How are elif conditions checked?) Tj
+0 -15 Td
+(Answer: From top to bottom; the first True branch runs and the remaining branches are) Tj
+0 -15 Td
+(skipped.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q5. Can elif appear without if?) Tj
+0 -15 Td
+(Answer: No. An elif must follow an if or another elif.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q6. What if no condition is True and else is absent?) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 576 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(Answer: No block in that conditional chain runs.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q7. Difference between separate if statements and if-elif?) Tj
+0 -15 Td
+(Answer: Separate if statements are checked independently; an if-elif chain executes only) Tj
+0 -15 Td
+(its first matching branch.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q8. Can elif use logical operators?) Tj
+0 -15 Td
+(Answer: Yes. Conditions can use and, or and not.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(PRACTICE CHALLENGE) Tj
+0 -15 Td
+(Take a person's age and print Child, Teenager or Adult using if-elif-else.) Tj
+ET
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000002397 00000 n 
+0000002523 00000 n 
+0000003870 00000 n 
+0000003996 00000 n 
+0000005687 00000 n 
+0000005815 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+6443
+%%EOF

@@ -1,0 +1,401 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 2081 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(PYTHON MAMA - DAY 22) Tj
+0 -15 Td
+(Nested If Conditions) Tj
+0 -15 Td
+(Zero to Hero | Beginner to Advanced | Telugu Coding Series) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(LESSON SUMMARY) Tj
+0 -15 Td
+(Event entry first checks the age rule. Only when the age requirement passes, the program) Tj
+0 -15 Td
+(checks whether the person has a valid ticket.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(STUDY NOTES) Tj
+0 -15 Td
+(NESTED IF CONDITIONS Syntax: if outer_condition: if inner_condition: statements else:) Tj
+0 -15 Td
+(statements else: statements Python checks the outer condition first. If it is True,) Tj
+0 -15 Td
+(execution enters that block and checks the inner condition. If the outer condition is) Tj
+0 -15 Td
+(False, the inner if is skipped. An else matches the nearest if at the same indentation) Tj
+0 -15 Td
+(level. Real-time uses: login validation, event entry, ATM checks and shopping discounts.) Tj
+0 -15 Td
+(Challenge: Ask for age and ID availability. First check age >= 18, then check the ID) Tj
+0 -15 Td
+(inside that block.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(KEY TAKEAWAYS) Tj
+0 -15 Td
+(1. A nested if is an if statement inside another conditional block.) Tj
+0 -15 Td
+(2. The inner condition is checked only when execution reaches its outer block.) Tj
+0 -15 Td
+(3. Indentation shows which if statement owns each block.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(PRACTICAL PROGRAMS) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(1. Age and ticket) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(age = 18) Tj
+0 -15 Td
+(has_ticket = True) Tj
+0 -15 Td
+(if age >= 18:) Tj
+0 -15 Td
+(if has_ticket:) Tj
+0 -15 Td
+(print\('Entry allowed'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Ticket required'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Age restriction'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Entry allowed) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(2. Login and admin access) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(logged_in = True) Tj
+0 -15 Td
+(is_admin = False) Tj
+0 -15 Td
+(if logged_in:) Tj
+0 -15 Td
+(if is_admin:) Tj
+0 -15 Td
+(print\('Admin dashboard'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('User dashboard'\)) Tj
+0 -15 Td
+(else:) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1405 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(print\('Please login'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(User dashboard) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(3. Pass and distinction) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(marks = 92) Tj
+0 -15 Td
+(if marks >= 35:) Tj
+0 -15 Td
+(if marks >= 90:) Tj
+0 -15 Td
+(print\('Pass with distinction'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Pass'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Fail'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Pass with distinction) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(4. Positive even or odd) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(number = 8) Tj
+0 -15 Td
+(if number > 0:) Tj
+0 -15 Td
+(if number % 2 == 0:) Tj
+0 -15 Td
+(print\('Positive even'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Positive odd'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Zero or negative'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Positive even) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(5. Username and password) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(username = 'naveen') Tj
+0 -15 Td
+(password = 'python123') Tj
+0 -15 Td
+(if username == 'naveen':) Tj
+0 -15 Td
+(if password == 'python123':) Tj
+0 -15 Td
+(print\('Login successful'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Wrong password'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('User not found'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Login successful) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(6. Shopping discount) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(member = True) Tj
+0 -15 Td
+(amount = 1200) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1536 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(if member:) Tj
+0 -15 Td
+(if amount >= 1000:) Tj
+0 -15 Td
+(print\('Discount applied'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Spend more'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Join membership'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Discount applied) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(7. Inner else branch) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(age = 17) Tj
+0 -15 Td
+(if age >= 18:) Tj
+0 -15 Td
+(if age >= 60:) Tj
+0 -15 Td
+(print\('Senior'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Adult'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Minor'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Minor) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(8. Nested check with two values) Tj
+0 -15 Td
+(CODE:) Tj
+0 -15 Td
+(balance = 500) Tj
+0 -15 Td
+(amount = 300) Tj
+0 -15 Td
+(if balance > 0:) Tj
+0 -15 Td
+(if amount <= balance:) Tj
+0 -15 Td
+(print\('Withdraw success'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Insufficient balance'\)) Tj
+0 -15 Td
+(else:) Tj
+0 -15 Td
+(print\('Account empty'\)) Tj
+0 -15 Td
+(OUTPUT:) Tj
+0 -15 Td
+(Withdraw success) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(INTERVIEW QUESTIONS AND ANSWERS) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q1. What is a nested if?) Tj
+0 -15 Td
+(Answer: An if statement written inside another if or else block.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q2. When does the inner if execute?) Tj
+0 -15 Td
+(Answer: Only when execution enters the outer block containing it.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q3. Why is indentation important?) Tj
+0 -15 Td
+(Answer: It shows which statements belong to the outer and inner blocks.) Tj
+0 -15 Td
+() Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 1030 >>
+stream
+BT
+/F1 10 Tf
+50 790 Td
+(Q4. Can we nest multiple if statements?) Tj
+0 -15 Td
+(Answer: Yes, but too much nesting can reduce readability.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q5. Nested if vs elif?) Tj
+0 -15 Td
+(Answer: Nested if checks a condition inside a selected outer block; elif checks) Tj
+0 -15 Td
+(alternative conditions in the same chain.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q6. Can else belong to an inner if?) Tj
+0 -15 Td
+(Answer: Yes. Its indentation determines whether it belongs to the inner or outer if.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q7. Give a real-world example.) Tj
+0 -15 Td
+(Answer: An event system checks age first, then checks whether the person has a valid) Tj
+0 -15 Td
+(ticket.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(Q8. Can logical operators replace nested if?) Tj
+0 -15 Td
+(Answer: Sometimes. Conditions can be combined with and/or when the logic allows it.) Tj
+0 -15 Td
+() Tj
+0 -15 Td
+(PRACTICE CHALLENGE) Tj
+0 -15 Td
+(Ask for age and ID availability. First check age >= 18, then check the ID inside that) Tj
+0 -15 Td
+(block.) Tj
+ET
+endstream
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000002463 00000 n 
+0000002589 00000 n 
+0000004046 00000 n 
+0000004172 00000 n 
+0000005760 00000 n 
+0000005888 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+6971
+%%EOF
