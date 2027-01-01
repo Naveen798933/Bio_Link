@@ -36,6 +36,9 @@ export const CURRICULUM_TOPICS: Array<{ day: number; title: string }> = [
   { day: 15, title: 'String Indexing & Slicing' },
   { day: 16, title: 'String Methods' },
   { day: 17, title: 'String Formatting & F-Strings' },
+  { day: 21, title: 'Python Elif Statement' },
+  { day: 22, title: 'Nested If Conditions' },
+  { day: 23, title: 'Python For Loop' },
 ];
 
 export interface BadgeRule {
