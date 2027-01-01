@@ -229,11 +229,16 @@ studentRouter.post('/notes/:day/bookmark', async (req, res, next) => {
 
 studentRouter.post('/opportunities/:id/save', async (req, res, next) => {
   try {
-    const saved = await getRepository().toggleSavedOpportunity(
-      req.authUser!.id,
-      String(req.params.id)
-    );
-    res.json({ opportunityId: req.params.id, saved });
+    const opportunityId = String(req.params.id);
+    const requestedState = req.body?.saved;
+    if (typeof requestedState === 'boolean') {
+      await getRepository().setSavedOpportunity(req.authUser!.id, opportunityId, requestedState);
+      res.json({ opportunityId, saved: requestedState });
+      return;
+    }
+    // Backward-compatible toggle for any older clients.
+    const saved = await getRepository().toggleSavedOpportunity(req.authUser!.id, opportunityId);
+    res.json({ opportunityId, saved });
   } catch (err) {
     next(err);
   }
