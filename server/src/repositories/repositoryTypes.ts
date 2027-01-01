@@ -94,6 +94,7 @@ export interface PlatformRepository {
   unmarkNoteCompleted(userId: string, day: number): Promise<void>;
   setNoteBookmark(userId: string, day: number, bookmarked: boolean): Promise<void>;
   toggleNoteBookmark(userId: string, day: number): Promise<boolean>;
+  setSavedOpportunity(userId: string, opportunityId: string, saved: boolean): Promise<void>;
   toggleSavedOpportunity(userId: string, opportunityId: string): Promise<boolean>;
   listStudents(query?: string): Promise<StudentProfile[]>;
   listStudentsPaginated(filters: {
