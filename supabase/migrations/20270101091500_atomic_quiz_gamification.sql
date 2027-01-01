@@ -264,4 +264,164 @@ revoke all on function public.pm_apply_quiz_gamification_once(uuid,uuid,jsonb,js
 grant execute on function public.pm_apply_quiz_gamification_once(uuid,uuid,jsonb,jsonb,integer,integer,integer,integer,integer,integer,text)
   to service_role;
 
+
+-- Official daily pass: completion, course points, XP and streak are one replay-safe unit.
+create or replace function public.pm_apply_official_daily_once(
+  p_user_id uuid,
+  p_attempt_id uuid,
+  p_course_id text,
+  p_day_number integer,
+  p_official_score integer,
+  p_xp_award integer,
+  p_streak_bonus_xp integer,
+  p_levels jsonb,
+  p_timezone text default 'Asia/Kolkata'
+) returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $
+declare
+  saved_response jsonb;
+  v_locked_score integer;
+  v_inserted boolean := false;
+  v_total_points integer := 0;
+  v_total_xp integer;
+  v_next_level integer;
+  v_current_streak integer := 0;
+  v_longest_streak integer := 0;
+  v_last_active date;
+  v_today date := (now() at time zone coalesce(nullif(p_timezone, ''), 'Asia/Kolkata'))::date;
+  v_next_streak integer := 0;
+  v_awarded integer := 0;
+  v_badge_level integer;
+  v_key text;
+begin
+  if p_user_id is null or p_attempt_id is null or p_day_number < 1 or p_day_number > 100
+     or p_official_score < 6 or p_official_score > 10 then
+    raise exception 'Invalid official daily pass payload';
+  end if;
+
+  insert into public.quiz_gamification_events(attempt_id, user_id)
+  values (p_attempt_id, p_user_id)
+  on conflict (attempt_id) do nothing;
+
+  select e.response into saved_response
+  from public.quiz_gamification_events e
+  where e.attempt_id = p_attempt_id and e.user_id = p_user_id
+  for update;
+
+  if not found then raise exception 'Official quiz event ownership mismatch'; end if;
+  if saved_response is not null then return saved_response; end if;
+
+  select p.total_xp, p.current_level
+    into strict v_total_xp, v_next_level
+  from public.profiles p
+  where p.id = p_user_id
+  for update;
+
+  insert into public.learning_streaks(user_id, current_streak, longest_streak)
+  values (p_user_id, 0, 0)
+  on conflict (user_id) do nothing;
+
+  select s.current_streak, s.longest_streak, s.last_active_date
+    into v_current_streak, v_longest_streak, v_last_active
+  from public.learning_streaks s
+  where s.user_id = p_user_id
+  for update;
+
+  insert into public.official_daily_completions(
+    user_id, course_id, day_number, passing_attempt_id, official_score, max_score
+  )
+  values (p_user_id, p_course_id, p_day_number, p_attempt_id, p_official_score, 10)
+  on conflict (user_id, course_id, day_number) do nothing
+  returning official_score into v_locked_score;
+
+  v_inserted := found;
+  if v_inserted then
+    insert into public.course_point_transactions(
+      user_id, course_id, day_number, attempt_id, points, source
+    )
+    values (p_user_id, p_course_id, p_day_number, p_attempt_id, p_official_score, 'official_daily_pass')
+    on conflict (user_id, course_id, day_number, source) do nothing;
+
+    v_key := 'official_pass:' || p_user_id::text || ':day-' || p_day_number::text;
+    insert into public.xp_transactions(user_id, activity_type, xp_amount, idempotency_key, metadata)
+    values (p_user_id, 'official_daily_pass', greatest(0, p_xp_award), v_key,
+      jsonb_build_object('dayNumber', p_day_number, 'officialScore', p_official_score, 'attemptId', p_attempt_id))
+    on conflict (idempotency_key) do nothing;
+    if found then v_total_xp := v_total_xp + greatest(0, p_xp_award); v_awarded := v_awarded + greatest(0, p_xp_award); end if;
+
+    if v_last_active is distinct from v_today then
+      v_next_streak := case when v_last_active = v_today - 1 then v_current_streak + 1 else 1 end;
+      v_longest_streak := greatest(v_longest_streak, v_next_streak);
+      update public.learning_streaks
+        set current_streak = v_next_streak,
+            longest_streak = v_longest_streak,
+            last_active_date = v_today,
+            updated_at = now()
+      where user_id = p_user_id;
+      insert into public.learning_activity(user_id, activity_date, activity_type)
+      values (p_user_id, v_today, 'official_daily_pass');
+
+      if v_next_streak > 0 and mod(v_next_streak, 7) = 0 and p_streak_bonus_xp > 0 then
+        v_key := 'streak:' || p_user_id::text || ':' || v_today::text || ':' || v_next_streak::text;
+        insert into public.xp_transactions(user_id, activity_type, xp_amount, idempotency_key, metadata)
+        values (p_user_id, 'streak_bonus_7d', p_streak_bonus_xp, v_key,
+          jsonb_build_object('attemptId', p_attempt_id, 'streak', v_next_streak))
+        on conflict (idempotency_key) do nothing;
+        if found then v_total_xp := v_total_xp + p_streak_bonus_xp; v_awarded := v_awarded + p_streak_bonus_xp; end if;
+      end if;
+    else
+      v_next_streak := v_current_streak;
+    end if;
+
+    select (rule->>'level')::integer into strict v_next_level
+    from jsonb_array_elements(p_levels) as rules(rule)
+    where (rule->>'minXp')::integer <= v_total_xp
+    order by (rule->>'minXp')::integer desc limit 1;
+
+    update public.profiles
+      set total_xp = v_total_xp, current_level = v_next_level, updated_at = now()
+    where id = p_user_id;
+  else
+    select c.official_score into strict v_locked_score
+    from public.official_daily_completions c
+    where c.user_id = p_user_id and c.course_id = p_course_id and c.day_number = p_day_number;
+    v_next_streak := v_current_streak;
+  end if;
+
+  select coalesce(sum(c.official_score), 0)::integer into v_total_points
+  from public.official_daily_completions c
+  where c.user_id = p_user_id and c.course_id = p_course_id;
+
+  if not v_inserted then
+    select p.total_xp, p.current_level into v_total_xp, v_next_level
+    from public.profiles p where p.id = p_user_id;
+  end if;
+
+  saved_response := jsonb_build_object(
+    'passed', true,
+    'officialScore', v_locked_score,
+    'lockedNow', v_inserted,
+    'totalOfficialPoints', v_total_points,
+    'xpEarned', v_awarded,
+    'currentLevel', v_next_level,
+    'totalXp', v_total_xp,
+    'currentStreak', v_next_streak
+  );
+
+  update public.quiz_gamification_events
+    set response = saved_response
+  where attempt_id = p_attempt_id and user_id = p_user_id;
+
+  return saved_response;
+end;
+$;
+
+revoke all on function public.pm_apply_official_daily_once(uuid,uuid,text,integer,integer,integer,integer,jsonb,text)
+  from public, anon, authenticated;
+grant execute on function public.pm_apply_official_daily_once(uuid,uuid,text,integer,integer,integer,integer,jsonb,text)
+  to service_role;
+
 commit;
