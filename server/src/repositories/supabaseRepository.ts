@@ -900,6 +900,23 @@ export class SupabasePlatformRepository implements PlatformRepository {
     return true;
   }
 
+  async setSavedOpportunity(userId: string, opportunityId: string, saved: boolean): Promise<void> {
+    const db = getDb();
+    if (saved) {
+      const { error } = await db
+        .from('saved_opportunities')
+        .upsert({ user_id: userId, opportunity_id: opportunityId }, { onConflict: 'user_id,opportunity_id' });
+      if (error) throw new Error(`setSavedOpportunity failed: ${error.message}`);
+      return;
+    }
+    const { error } = await db
+      .from('saved_opportunities')
+      .delete()
+      .eq('user_id', userId)
+      .eq('opportunity_id', opportunityId);
+    if (error) throw new Error(`setSavedOpportunity failed: ${error.message}`);
+  }
+
   async toggleSavedOpportunity(
     userId: string,
     opportunityId: string
