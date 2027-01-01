@@ -2108,7 +2108,7 @@
       "The final else is optional and handles all remaining cases."
     ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day21.pdf",
     "videoUrl": null,
     "publishedDate": "2027-01-01",
     "status": "published",
@@ -2214,7 +2214,7 @@
       "Indentation shows which if statement owns each block."
     ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day22.pdf",
     "videoUrl": null,
     "publishedDate": "2027-01-01",
     "status": "published",
@@ -2320,7 +2320,7 @@
       "Indentation decides which statements repeat inside the loop."
     ],
     "handwrittenPages": [],
-    "pdfUrl": null,
+    "pdfUrl": "/notes/PythonMama_Day23.pdf",
     "videoUrl": null,
     "publishedDate": "2027-01-01",
     "status": "published",
