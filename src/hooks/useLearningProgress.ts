@@ -14,7 +14,7 @@ function scopedKey(key: string, userId: string | null): string {
 function validDays(days: unknown): number[] {
   if (!Array.isArray(days)) return [];
   return [...new Set(days.filter(
-    (day): day is number => Number.isInteger(day) && day >= 1 && day <= 100
+    (day): day is number => typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 100
   ))];
 }
 
