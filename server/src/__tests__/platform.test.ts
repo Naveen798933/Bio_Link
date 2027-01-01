@@ -259,11 +259,26 @@ describe('Python Mama API — Integration, Randomization, Gamification & Securit
     expect(bookmarkAgain.status).toBe(200);
     expect(bookmarkAgain.body.bookmarked).toBe(true);
 
+    const saveJob = await request(app)
+      .post('/api/student/opportunities/test-opportunity-id/save')
+      .set(studentHeaders)
+      .send({ saved: true });
+    expect(saveJob.status).toBe(200);
+    expect(saveJob.body.saved).toBe(true);
+
+    const saveJobAgain = await request(app)
+      .post('/api/student/opportunities/test-opportunity-id/save')
+      .set(studentHeaders)
+      .send({ saved: true });
+    expect(saveJobAgain.status).toBe(200);
+    expect(saveJobAgain.body.saved).toBe(true);
+
     const afterSync = await request(app)
       .get('/api/student/dashboard')
       .set(studentHeaders);
     expect(afterSync.body.profile.completedNoteDays).toContain(1);
     expect(afterSync.body.profile.bookmarkedNoteDays).toContain(1);
+    expect(afterSync.body.profile.savedOpportunityIds).toContain('test-opportunity-id');
     expect(afterSync.body.profile.totalXp).toBe(initialXp);
 
     const uncompleted = await request(app)
