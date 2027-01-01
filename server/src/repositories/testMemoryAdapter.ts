@@ -1357,7 +1357,6 @@ export class TestMemoryRepository implements PlatformRepository {
               params.userId, 'streak_bonus_7d', params.streakBonusXp,
               `streak:${params.userId}:${today}:${streak}`
             );
-            xpEarned += bonus.awarded;
           }
         }
       }
