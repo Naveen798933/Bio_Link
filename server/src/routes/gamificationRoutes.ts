@@ -178,16 +178,49 @@ studentRouter.post('/notes/:day/complete', async (req, res, next) => {
   }
 });
 
+// Guest progress can be merged into an authenticated account without awarding XP.
+studentRouter.post('/notes/:day/progress', async (req, res, next) => {
+  try {
+    const repo = getRepository();
+    const day = Number(req.params.day);
+    const publishedDays = await repo.getPublishedNoteDays();
+    if (!Number.isInteger(day) || !publishedDays.includes(day)) {
+      throw new HttpError(400, 'Invalid or unpublished lesson day');
+    }
+    await repo.markNoteCompleted(req.authUser!.id, day);
+    res.json({ day, completed: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+studentRouter.delete('/notes/:day/complete', async (req, res, next) => {
+  try {
+    const day = Number(req.params.day);
+    if (!Number.isInteger(day) || day < 1 || day > 100) {
+      throw new HttpError(400, 'Invalid day');
+    }
+    await getRepository().unmarkNoteCompleted(req.authUser!.id, day);
+    res.json({ day, completed: false });
+  } catch (err) {
+    next(err);
+  }
+});
+
 studentRouter.post('/notes/:day/bookmark', async (req, res, next) => {
   try {
     const day = Number(req.params.day);
-    if (!Number.isInteger(day) || day < 1) {
+    if (!Number.isInteger(day) || day < 1 || day > 100) {
       throw new HttpError(400, 'Invalid day');
     }
-    const bookmarked = await getRepository().toggleNoteBookmark(
-      req.authUser!.id,
-      day
-    );
+    const requestedState = req.body?.bookmarked;
+    if (typeof requestedState === 'boolean') {
+      await getRepository().setNoteBookmark(req.authUser!.id, day, requestedState);
+      res.json({ day, bookmarked: requestedState });
+      return;
+    }
+    // Backward-compatible toggle for any older clients.
+    const bookmarked = await getRepository().toggleNoteBookmark(req.authUser!.id, day);
     res.json({ day, bookmarked });
   } catch (err) {
     next(err);
