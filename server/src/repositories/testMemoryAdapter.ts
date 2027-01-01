@@ -467,6 +467,20 @@ export class TestMemoryRepository implements PlatformRepository {
     }
   }
 
+  async unmarkNoteCompleted(userId: string, day: number): Promise<void> {
+    const profile = platformStore.getOrCreateProfile(userId);
+    profile.completedNoteDays = profile.completedNoteDays.filter((item) => item !== day);
+  }
+
+  async setNoteBookmark(userId: string, day: number, bookmarked: boolean): Promise<void> {
+    const profile = platformStore.getOrCreateProfile(userId);
+    const exists = profile.bookmarkedNoteDays.includes(day);
+    if (bookmarked && !exists) profile.bookmarkedNoteDays.push(day);
+    if (!bookmarked && exists) {
+      profile.bookmarkedNoteDays = profile.bookmarkedNoteDays.filter((item) => item !== day);
+    }
+  }
+
   async toggleNoteBookmark(userId: string, day: number): Promise<boolean> {
     const profile = platformStore.getOrCreateProfile(userId);
     const exists = profile.bookmarkedNoteDays.includes(day);
