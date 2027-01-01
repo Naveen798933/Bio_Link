@@ -60,7 +60,7 @@ export function useLearningProgress() {
         const localCompleted = validDays(safeGetLocalStorage<number[]>(completedKey, []));
         const localBookmarked = validDays(safeGetLocalStorage<number[]>(bookmarkedKey, []));
 
-        // Import pre-login guest progress without granting historical XP.
+        // Import locally saved account progress without granting historical XP.
         await Promise.allSettled(
           localCompleted
             .filter((day) => !serverCompleted.includes(day))
