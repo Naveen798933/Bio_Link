@@ -1965,6 +1965,57 @@ export class SupabasePlatformRepository implements PlatformRepository {
     return { awarded: data, profile: await this.getOrCreateProfile(userId) };
   }
 
+  async applyQuizGamificationOnce(
+    userId: string,
+    result: QuizResultSummary,
+    levels: Array<{ level: number; title: string; minXp: number }>,
+    xpConfig: {
+      correctQuizAnswer: number;
+      completeTopicQuiz: number;
+      completeDailyChallenge: number;
+      completeMockTest: number;
+      perfectQuizBonus: number;
+      sevenDayStreakBonus: number;
+    },
+    timezone: string
+  ): Promise<{
+    xpEarned: number;
+    newBadges: string[];
+    currentLevel: number;
+    totalXp: number;
+    currentStreak: number;
+  }> {
+    const db = getDb();
+    const { data, error } = await db.rpc('pm_apply_quiz_gamification_once', {
+      p_user_id: userId,
+      p_attempt_id: result.attemptId,
+      p_result: result,
+      p_levels: levels,
+      p_correct_answer_xp: xpConfig.correctQuizAnswer,
+      p_topic_completion_xp: xpConfig.completeTopicQuiz,
+      p_daily_completion_xp: xpConfig.completeDailyChallenge,
+      p_mock_completion_xp: xpConfig.completeMockTest,
+      p_perfect_bonus_xp: xpConfig.perfectQuizBonus,
+      p_streak_bonus_xp: xpConfig.sevenDayStreakBonus,
+      p_timezone: timezone,
+    });
+    if (error || !data || typeof data !== 'object') {
+      throw new HttpError(503, 'Quiz progress could not be saved safely. Please retry submission.');
+    }
+    const response = data as Record<string, unknown>;
+    const currentLevel = Number(response.currentLevel);
+    const totalXp = Number(response.totalXp);
+    const currentStreak = Number(response.currentStreak);
+    const xpEarned = Number(response.xpEarned);
+    const newBadges = Array.isArray(response.newBadges)
+      ? response.newBadges.map(String)
+      : [];
+    if (![currentLevel, totalXp, currentStreak, xpEarned].every(Number.isFinite)) {
+      throw new HttpError(503, 'Quiz progress response was invalid. Please retry submission.');
+    }
+    return { xpEarned, newBadges, currentLevel, totalXp, currentStreak };
+  }
+
   async getXpTransactions(userId: string): Promise<XpTransaction[]> {
     const db = getDb();
     const { data, error } = await db
