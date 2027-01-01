@@ -118,6 +118,30 @@ export async function syncInitialSeedData(): Promise<{
     }
   }
 
+  // New curriculum lessons are inserted idempotently even after the original CMS seed marker exists.
+  // Existing admin-edited records are never overwritten.
+  if (fs.existsSync(notesJsonPath)) {
+    const latestNotes = JSON.parse(fs.readFileSync(notesJsonPath, 'utf8')) as Array<{
+      id: string; day: number; title: string; description: string; summary: string;
+      keyTakeaways: string[]; codeSnippet?: unknown; pdfUrl: string | null;
+      videoUrl: string | null; publishedDate: string | null; status: string; isPublic?: boolean;
+    }>;
+    for (const note of latestNotes.filter((item) => [21, 22, 23].includes(item.day))) {
+      const slug = note.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      await db.from('learning_topics').upsert({
+        id: note.id, course_slug: 'python', day_number: note.day, title: note.title,
+        slug, is_published: note.status === 'published' && note.isPublic !== false,
+      }, { onConflict: 'id', ignoreDuplicates: true });
+      await db.from('notes').upsert({
+        topic_id: note.id, description: note.description, summary: note.summary,
+        key_takeaways: note.keyTakeaways ?? [], code_snippet: note.codeSnippet ?? null,
+        pdf_url: note.pdfUrl, video_url: note.videoUrl, status: note.status,
+        is_public: note.isPublic !== false,
+        published_at: note.publishedDate ? new Date(note.publishedDate).toISOString() : null,
+      }, { onConflict: 'topic_id', ignoreDuplicates: true });
+    }
+  }
+
   // 3. Companies & Opportunities (seed once so deleted illustrative rows never resurrect)
   if (!alreadySeededCms) {
     const companiesPath = path.join(ROOT_DATA_DIR, 'companies.json');
